@@ -80,7 +80,7 @@ def reviewer_task() -> str:
 
 
 def grader_passes(case: str, grader: str, message: str) -> bool:
-    """Return whether the regex grader `grader` of smoke case `case` passes on `message`.
+    """Return whether regex grader `grader` of smoke case `case` passes on `message`.
 
     The CLI runs each `regex` grader's pattern on the last message; this does
     the same with Python `re`.

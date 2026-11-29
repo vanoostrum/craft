@@ -186,7 +186,7 @@ def test_finding_line_starts_with_its_label() -> None:
 
 
 def test_blocking_list_has_build_review_rule_findings() -> None:
-    """A broken rule, a new duplicate, and a crossing are build review `rule` findings."""
+    """A broken rule, a new duplicate, and a crossing are `rule` findings."""
     blocking = findings().split("**Blocking**", 1)[1].split("**Non-blocking**", 1)[0]
     lines = [line for line in blocking.splitlines() if "`rule` finding" in line]
     assert any(
