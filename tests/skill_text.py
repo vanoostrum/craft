@@ -24,6 +24,11 @@ def findings() -> str:
     return (RULES / "findings.md").read_text(encoding="utf-8")
 
 
+def build_review() -> str:
+    """Return the `## Build review` section of `findings.md`."""
+    return section(findings(), "Build review")
+
+
 def section(text: str, heading: str) -> str:
     """Return the body of the `## <heading>` section of `text`."""
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]

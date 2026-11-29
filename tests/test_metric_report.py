@@ -6,6 +6,7 @@ import re
 from tests.skill_text import (
     EVALS,
     RULES,
+    build_review,
     engineering_rules,
     findings,
     frontmatter,
@@ -46,11 +47,6 @@ def metrics() -> str:
 def metric_report() -> str:
     """Return the **Metric report** bullet of **Engineering rules** in `craft:rules`."""
     return item(engineering_rules(), "Metric report.")
-
-
-def build_review() -> str:
-    """Return `## Build review` in `findings.md`."""
-    return section(findings(), "Build review")
 
 
 # Criterion 1: the shared thresholds.

@@ -5,15 +5,19 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.skill_text import ROOT, RULES, findings, reviewer_task, section, skill, step
+from tests.skill_text import (
+    ROOT,
+    RULES,
+    build_review,
+    findings,
+    reviewer_task,
+    section,
+    skill,
+    step,
+)
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
 BLOCKING_RULE_LINES = 3
-
-
-def build_review() -> str:
-    """Return the `## Build review` section of `findings.md`."""
-    return section(findings(), "Build review")
 
 
 def item(text: str, name: str) -> str:

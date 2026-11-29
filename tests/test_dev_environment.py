@@ -5,12 +5,10 @@ import json
 import re
 from pathlib import Path
 
-from tests.skill_text import FRONTMATTER, frontmatter, section
+from tests.skill_text import EVALS, FRONTMATTER, ROOT, frontmatter, section
 from tests.test_ci import check_steps
 
-ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = ROOT / ".claude" / "skills"
-EVALS = ROOT / "plugins" / "craft" / "evals"
 HOOKS = ROOT / "plugins" / "craft" / "hooks" / "hooks.json"
 CASES = sorted(p.parent.name for p in EVALS.glob("*/prompt.md"))
 
