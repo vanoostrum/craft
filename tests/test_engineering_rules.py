@@ -4,7 +4,9 @@
 import re
 
 from tests.skill_text import (
+    SHARED,
     SKILLS,
+    TEMPLATE,
     engineering_rules,
     item,
     reviewer_task,
@@ -14,8 +16,6 @@ from tests.skill_text import (
 )
 
 RULES_DIR = SKILLS / "rules"
-SHARED = RULES_DIR / "engineering.md"
-TEMPLATE = RULES_DIR / "profiles" / "_template.md"
 SHARED_RULE_NAMES = [
     "Reuse before you write.",
     "Clean up what you touch.",

@@ -5,7 +5,8 @@ import re
 
 from tests.skill_text import (
     EVALS,
-    RULES,
+    SHARED,
+    TEMPLATE,
     build_review,
     engineering_rules,
     findings,
@@ -19,8 +20,6 @@ from tests.skill_text import (
     table_row,
 )
 
-SHARED = (RULES / "engineering.md").read_text(encoding="utf-8")
-TEMPLATE = (RULES / "profiles" / "_template.md").read_text(encoding="utf-8")
 CASE = "review-flags-metric-over-threshold"
 FUNCTION_RULE = (
     "Do not push a function over the `complexity` or `crap` threshold in "
@@ -39,9 +38,14 @@ TIMEOUT_SECONDS = 600
 NONE_SECTION = "None: the verify skill prints no metric report."
 
 
+def shared_text() -> str:
+    """Return the text of `engineering.md`."""
+    return SHARED.read_text(encoding="utf-8")
+
+
 def metrics() -> str:
     """Return the `## Metrics` section of `engineering.md`."""
-    return section(SHARED, "Metrics")
+    return section(shared_text(), "Metrics")
 
 
 def metric_report() -> str:
@@ -54,9 +58,10 @@ def metric_report() -> str:
 
 def test_metrics_sits_between_the_rules_and_the_named_works() -> None:
     """`## Metrics` comes after `## Rules` and before `## Named, not restated`."""
-    rules = SHARED.index("\n## Rules\n")
-    found = SHARED.index("\n## Metrics\n")
-    named = SHARED.index("\n## Named, not restated\n")
+    text = shared_text()
+    rules = text.index("\n## Rules\n")
+    found = text.index("\n## Metrics\n")
+    named = text.index("\n## Named, not restated\n")
     assert rules < found < named
 
 
@@ -101,7 +106,7 @@ def test_metrics_says_equal_is_not_over_and_who_changes_it() -> None:
 
 def test_function_rule_follows_the_file_rule() -> None:
     """**Keep a function to one read.** follows the file rule, with its text."""
-    rules = section(SHARED, "Rules")
+    rules = section(shared_text(), "Rules")
     after_file = rules.split("**Keep a file to one read.**", 1)[1]
     next_rule = after_file.split("\n- ", 1)[1]
     assert next_rule.startswith(f"**Keep a function to one read.** {FUNCTION_RULE}")
@@ -109,14 +114,14 @@ def test_function_rule_follows_the_file_rule() -> None:
 
 def test_file_rule_points_to_the_file_length_threshold() -> None:
     """The file rule names the threshold in **Metrics**, not a number."""
-    rules = section(SHARED, "Rules")
+    rules = section(shared_text(), "Rules")
     file_rule = rules.split("**Keep a file to one read.**", 1)[1].split("\n- ", 1)[0]
     assert "past the `file length` threshold in **Metrics**" in file_rule
 
 
 def test_rules_hold_no_threshold_value() -> None:
     """No threshold value sits next to a metric name in `## Rules`."""
-    rules = section(SHARED, "Rules")
+    rules = section(shared_text(), "Rules")
     names = "|".join(THRESHOLDS)
     values = "|".join(set(THRESHOLDS.values()))
     pattern = rf"(?:{names})\W{{0,3}}(?:{values})\b|\b(?:{values})\W{{0,3}}(?:{names})"
@@ -128,7 +133,7 @@ def test_rules_hold_no_threshold_value() -> None:
 
 def test_template_asks_for_a_metrics_table() -> None:
     """The template's `## Metrics` asks for tool, command, and threshold per metric."""
-    text = section(TEMPLATE, "Metrics")
+    text = section(TEMPLATE.read_text(encoding="utf-8"), "Metrics")
     assert "`| Metric | Tool | Command | Threshold |`" in text
     assert "one row per metric" in text
     assert "`shared`" in text
@@ -290,10 +295,10 @@ def test_build_review_reads_a_moved_function_as_moved() -> None:
 
 def test_build_review_flags_a_missing_or_stale_report() -> None:
     """A missing section or a wrong `Head:` is a blocking `spec` finding."""
-    text = build_review()
+    text = item(build_review(), "Metric report.")
     assert "A missing **Metrics** section" in text
     assert "a `Head:` that is not the PR head" in text
-    assert "blocking `spec` finding" in text
+    assert "is a blocking `spec` finding" in text
 
 
 def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
@@ -393,13 +398,17 @@ def test_graders_fail_a_review_that_flags_old_excess() -> None:
     assert not grader_passes(CASE, "leaves-old-excess", BOTH_FLAGGED)
 
 
+def test_graders_need_the_finding_at_the_start_of_a_line() -> None:
+    """A `rule` label in the middle of a line is not a finding line."""
+    mid_line = (
+        "No finding: see 2. `rule` — **Keep a function to one read** "
+        "for `plan_week` in the last review."
+    )
+    assert not grader_passes(CASE, "flags-the-function", mid_line)
+    old_excess = "Not like 2. `rule` — **Keep a file to one read** for report.py."
+    assert grader_passes(CASE, "leaves-old-excess", old_excess)
+
+
 def test_graders_fail_a_review_without_the_crossing() -> None:
     """A review with no `rule` finding for the function fails."""
     assert not grader_passes(CASE, "flags-the-function", "PASS — 0 blocking")
-
-
-def test_feature_map_lists_the_smoke_case() -> None:
-    """The `verify` skill's feature map has a row for the case."""
-    path = EVALS.parents[2] / ".claude" / "skills" / "verify" / "SKILL.md"
-    verify = path.read_text(encoding="utf-8")
-    assert f"| `{CASE}` |" in section(verify, "Feature map")

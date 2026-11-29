@@ -12,10 +12,10 @@ Rule files: the shared rules `engineering.md` in the base directory of `craft:ru
 
 ## Spec of CRAFT-950
 
-Goal: a week plan skips public holidays, and the weekly report shows the holidays it skipped.
+Goal: a week plan skips public holidays, weekend days when the tasks have weekends off, and days before the tasks' pause ends. The weekly report shows the holidays it skipped.
 
 Acceptance criteria:
-1. `plan_week` leaves out each day in `holidays`, and `weekly_report` lists them under "Skipped". Test: `tests/test_schedule.py::test_plan_week_skips_holidays`.
+1. `plan_week` leaves out each day in `holidays`, each Saturday and Sunday when `tasks.weekend` is false, and each day before `tasks.paused_until`. `weekly_report` lists the holidays under "Skipped". Test: `tests/test_schedule.py::test_plan_week_skips_holidays`.
 
 Decisions: none. Review focus: none.
 

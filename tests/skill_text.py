@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
+SHARED = RULES / "engineering.md"
+TEMPLATE = RULES / "profiles" / "_template.md"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 
