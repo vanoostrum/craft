@@ -11,6 +11,7 @@ The craft plugin reads these values. Its rules are in the `craft:rules` skill.
 | Required CI checks | `checks`, `evals` |
 | Verify skill | `project-verify` |
 | App driver skill | `verify` |
+| Stacks | none |
 
 ## Standing notes
 
