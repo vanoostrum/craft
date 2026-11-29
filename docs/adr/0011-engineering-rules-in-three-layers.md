@@ -4,7 +4,7 @@ The engineering rules are the written rules that the code of a project must foll
 
 - the **shared rules**, in the craft plugin at `plugins/craft/skills/rules/engineering.md`, for every project;
 - one **stack profile** per stack, in the craft plugin at `plugins/craft/skills/rules/profiles/<stack>.md`: `python-fastapi`, `nextjs`, `nestjs`, `swift-ios`, and `kotlin-android`;
-- the **project rules**, in the project's repo at `docs/engineering.md`: the project's own choices, each linked to the ADR, the `CLAUDE.md` line, or the code behind it.
+- the **project rules**, in the project's repo at `docs/engineering.md`: the project's own choices, each linked to the ADR, the `CLAUDE.md` line, or the code behind it, or, for a rule from a lesson, the PR it came from.
 
 The project rules win over the profile, and the profile wins over the shared rules. The `Stacks` key in `.claude/craft.md` names the profile of each path of the repo, so a repo with two stacks works now, and a project with more than one repo fits later.
 
