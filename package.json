@@ -1,0 +1,9 @@
+{
+  "name": "craft-dev",
+  "private": true,
+  "description": "Dev tools for the craft repo: jscpd for the duplication metric of the metric report.",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "jscpd": "5.4.3"
+  }
+}

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_evals_gate import git
+from tests.skill_text import git
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"

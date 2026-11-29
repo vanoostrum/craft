@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from tests.test_evals_gate import git
+from tests.skill_text import git
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
