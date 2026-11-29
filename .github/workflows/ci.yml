@@ -22,8 +22,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Install Node dependencies
+        run: npm ci
       - name: Ruff
         run: uv run ruff check .
       - name: Ruff format
@@ -34,6 +39,35 @@ jobs:
         run: uv run shellcheck plugins/craft/skills/rules/scripts/gallery-shot
       - name: Pytest
         run: uv run pytest
+
+  # The metric report of the PR, for the build review. It is not a required
+  # check, so it never blocks a merge (docs/adr/0012).
+  metrics:
+    name: metrics
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Metric report
+        shell: bash
+        run: >-
+          uv run python .claude/skills/project-verify/scripts/metric_report.py
+          --base "${{ github.event.pull_request.base.sha }}"
+          | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The eval smoke suite is the app driver (docs/adr/0001). It runs on every
   # PR, and skips the suite when the PR does not touch the plugin.
