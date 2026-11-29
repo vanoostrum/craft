@@ -2,6 +2,7 @@
 """Helpers for the tests that read the text of craft's skills and rules."""
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,20 @@ RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
 TEMPLATE = RULES / "profiles" / "_template.md"
+# The command of the `Metric report` step, in `project-verify` and in CI.
+METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+
+
+def git(repo: Path, *args: str) -> str:
+    """Run git in `repo` and return its output."""
+    return subprocess.run(  # noqa: S603 - runs git on a test repo.
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],  # noqa: S607
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
 
 
 def skill(name: str) -> str:
