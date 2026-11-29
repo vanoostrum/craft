@@ -24,7 +24,7 @@ Which errors the code catches, where, and how it reports them.
 
 ## Metrics
 
-The metric tools for complexity, CRAP, duplication, and file length, the command that runs each one, and its threshold.
+A table `| Metric | Tool | Command | Threshold |`, with one row per metric of `## Metrics` in `engineering.md`: `complexity`, `crap`, `duplication`, and `file length`. `Tool` names the tool that measures the metric, and `Command` the command that runs it. `Threshold` is `shared` to keep the threshold of `engineering.md`, or a number that replaces the shared one for the files of this stack. Below the table, name the paths that a metric skips, if any, such as the tests for `crap`.
 
 ## Sources
 
