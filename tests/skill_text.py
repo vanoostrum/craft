@@ -10,6 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
+EVALS = ROOT / "plugins" / "craft" / "evals"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 
@@ -33,6 +34,23 @@ def step(text: str, name: str) -> str:
     rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
     end = re.search(r"\n\s*\d+\. \*\*", rest)
     return rest[: end.start()] if end else rest
+
+
+def item(text: str, name: str) -> str:
+    """Return the numbered step or bullet whose bold name is `name`."""
+    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
+    end = re.search(r"\n\s*(?:\d+\.|-) \*\*", rest)
+    return rest[: end.start()] if end else rest
+
+
+def table_row(text: str, key: str) -> str:
+    """Return the table row of `text` whose first cell is `key`."""
+    return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
+
+
+def engineering_rules() -> str:
+    """Return the **Engineering rules** section of `craft:rules`."""
+    return section(skill("rules"), "Engineering rules")
 
 
 def numbered_step(text: str, name: str) -> str:
@@ -59,3 +77,20 @@ def reviewer_task() -> str:
     text = step(skill("review"), "Review in a fresh agent.")
     lines = (line.strip() for line in text.splitlines())
     return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
+
+
+def grader_passes(case: str, grader: str, message: str) -> bool:
+    """Return whether the regex grader `grader` of smoke case `case` passes on `message`.
+
+    The CLI runs each `regex` grader's pattern on the last message; this does
+    the same with Python `re`.
+    """
+    path = EVALS / case / "graders" / f"{grader}.md"
+    meta = frontmatter(path)
+    assert meta["type"] == "regex"
+    assert meta["target"] == "last_message"
+    pattern = FRONTMATTER.sub("", path.read_text(encoding="utf-8")).strip()
+    flags = re.IGNORECASE if "i" in meta.get("flags", "") else 0
+    flags |= re.DOTALL if "s" in meta.get("flags", "") else 0
+    found = re.search(pattern, message, flags) is not None
+    return not found if meta.get("match") == "not_contains" else found
