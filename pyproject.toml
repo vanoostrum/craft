@@ -61,8 +61,8 @@ python-version = "3.12"
 all = "error"
 
 [tool.pytest.ini_options]
-# The hooks run as subprocesses, as Claude Code runs them, so coverage would
-# not see them; there is no coverage report.
+# The metric report runs pytest under coverage for `crap`; see
+# [tool.coverage.run] for how it sees the hooks that tests run as subprocesses.
 testpaths = ["tests"]
 
 [tool.coverage.run]
