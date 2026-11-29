@@ -24,6 +24,7 @@ The first review of a spec, a plan, or a PR is a full review.
 - a change outside the scope;
 - in the build review only, a broken engineering rule, unless the spec has an exception for it: a `rule` finding;
 - in the build review only, a new duplicate of existing code: a `rule` finding;
+- in the build review only, a crossing in the metric report, as **Metric report** in `craft:rules` defines it, unless the spec has an exception for its rule: a `rule` finding;
 - missing or wrong app evidence;
 - for a `ui` ticket, a platform without screenshots, or a difference from the gallery;
 - a change to `design/` that is not a polish fix asked at the merge gate.
@@ -47,7 +48,7 @@ List the blocking findings under **Blocking**, then the non-blocking findings un
 The build review in `craft:review` has two parts: a **Functional part** and a **Technical part**. Each finding of the build review has exactly one label. The spec review and the plan review have no parts and no labels: their findings follow the lists above, and a broken engineering rule is no finding there.
 
 - The **Functional part** checks the PR against its spec: the criteria, **Review focus**, the **Paths** rows, app evidence, the gallery, scope, and bugs. Its findings have the label `spec`.
-- The **Technical part** checks the code against the engineering rules: the rule files, the exceptions in the spec, the search for duplicates, and the structure and fit of the change. Its findings have the label `rule`, `lens`, or `lesson`.
+- The **Technical part** checks the code against the engineering rules: the rule files, the exceptions in the spec, the search for duplicates, the metric report, and the structure and fit of the change. Its findings have the label `rule`, `lens`, or `lesson`.
 
 ### Labels
 
@@ -62,13 +63,14 @@ A finding that fits two labels takes the first of `rule`, `spec`, `lens`: it is 
 
 - **`rule`.** A `rule` finding names its rule by file and bold name, such as `engineering.md` **Reuse before you write**, or `docs/engineering.md` **<name>**. A break of a rule that the spec allows with `(exception: <rule name>)` under **Decisions** is no finding, and the Technical part names each exception that it applied. A security issue is a `rule` finding when a written rule names it, such as **No secrets in the code**, and a blocking `spec` finding otherwise. A test that breaks the test seam rule is a `rule` finding. It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold name when that file exists, and otherwise `CLAUDE.md` and the bold name of the line that holds the rule, such as `CLAUDE.md` **Test seams**.
 - **New duplicate.** New code in the PR that does the same job as code already in the repo, or as other new code in the same PR. A copy of code already in the repo is a `rule` finding against **Reuse before you write**. A copy of other new code in the same PR is a `rule` finding against **Clean up what you touch**. Each names both places, with file and line. Code with a similar shape that does a different job is at most a `lens` finding.
+- **Metric report.** The Technical part judges the report in the **Metrics** section of the PR body, as **Metric report** in `craft:rules` defines it: each crossing in the metric report is a blocking `rule` finding. It names the metric's rule from `## Metrics` in `engineering.md`, the place, the base and head values, and the threshold from the rule files, such as `` 2. `rule` — `engineering.md` **Keep a function to one read**: `src/cli.py:parse_args` complexity 9 → 13, threshold 10 — <why> ``. The reviewer does not measure: it reads the values from the report, and takes each threshold from the rule files it read, in the layer order. A function or file that is already over at the base gives no metric finding. A function that the diff shows moved with its body unchanged is no crossing. A `duplication` crossing and a new duplicate on the same clone are one finding, against the rule that **New duplicate** names. A crossing whose rule has `(exception: <rule name>)` in the spec is no finding. A missing **Metrics** section, or a `Head:` that is not the PR head, is a blocking `spec` finding. `None` and a `Not measured` line give no finding.
 - **`lens`.** A `lens` finding names one smell from Fowler's catalogue, or one principle from a work that `engineering.md` names, such as Shotgun Surgery or Ousterhout's deep modules. A finding without such a name is not reported. No style nitpicks: the linters handle style.
 - **`lesson`.** A rule candidate. Write one next to a blocking `rule` finding only when a more specific rule for this project or stack would have stopped the problem, and at most one per blocking finding. Mark it `project` or `stack`, give the proposed rule as a bold name and one sentence, and name the finding it comes from by its number. A `lesson` is not a problem in the PR: the build never fixes it, it does not change the verdict, and the owner decides on it at the merge gate. It is the one non-blocking finding that can become a rule.
 
 ### Layout
 
 1. `### Functional part`: the criteria table, each **Review focus** line, each **Paths** row, the app evidence, the gallery, the scope, and bugs.
-2. `### Technical part`: the rule files read, the exceptions of the spec that it applied, the duplicate search, and the structure and fit. With no technical findings, it says `No technical findings`.
+2. `### Technical part`: the rule files read, the exceptions of the spec that it applied, the duplicate search, the `Metric report:` line with the `Head:` of the report it judged, or `Metric report: none`, and the structure and fit. With no technical findings, it says `No technical findings`.
 3. **Blocking**, then **Non-blocking**: one list each for the whole review, numbered across both lists.
 4. In a follow-up review, **Gone**: one line for each `gone` finding, with its label, its number and a link to the review that holds it, and the reason. A `gone` finding gets no number in the new review.
 5. **Files read**.
