@@ -9,18 +9,10 @@ uses only syntax that JS and Python read the same way.
 
 import json
 import re
-from pathlib import Path
 
-from tests.skill_text import FRONTMATTER, frontmatter
+from tests.skill_text import EVALS, FRONTMATTER, frontmatter
 
-GRADERS = (
-    Path(__file__).resolve().parents[1]
-    / "plugins"
-    / "craft"
-    / "evals"
-    / "spec-loads-rules-first"
-    / "graders"
-)
+GRADERS = EVALS / "spec-loads-rules-first" / "graders"
 ORDER = GRADERS / "rules-before-other-skills.md"
 
 

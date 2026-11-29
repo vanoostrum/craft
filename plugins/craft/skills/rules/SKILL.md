@@ -84,12 +84,24 @@ The engineering rules are the written rules that a project's code must follow. T
   - a `# Engineering rules` title;
   - one line that says the project rules win over the profile and the shared rules;
   - `## <topic>` sections of rule bullets. Each bullet ends with `Source:` and the ADR, the `CLAUDE.md` line, or the code path behind it. A rule that overrides a rule of another layer ends with `Replaces: <file> **<name>**`;
+  - an optional `## Metrics` table `| Metric | Threshold |`, just before `## In CLAUDE.md`, with a threshold that replaces the one of the profile and of `engineering.md` for this project, as **Metric report** says;
   - last, a section `## In CLAUDE.md`: one bullet per rule that `CLAUDE.md` holds, such as the test seam rule, with its bold name and a link to its line in `CLAUDE.md`, and no copy of its text.
 - **Read the rules.** `craft:spec` and `craft:build` read the rules right after they load `craft:bstack`, before their first numbered step. Read each rule file with the Read tool, in full. First read `<rules>/engineering.md`: it holds for every project, so read it before anything else, also when `.claude/craft.md` is missing. Then read `Stacks` in `.claude/craft.md`, each profile that `Stacks` names, and `docs/engineering.md`. `craft:review` gives the fresh reviewer the absolute path of each of these files, with `<rules>` written out as the base directory of `craft:rules`, because the subagent does not know `<rules>`. A subagent of `craft:spec` gets the absolute paths in the same way.
 - **Skips.** Do not ask the owner about a missing rule file. Skip it, go on, and name each skip in the step comment:
   - no `Stacks` key, `none`, or no `.claude/craft.md`: `Stacks: none`;
   - a profile that `Stacks` names, without a file: `profile <stack> missing`;
   - no `docs/engineering.md`: `no docs/engineering.md`.
+- **Metric report.** The project's verify skill and CI print it. It measures the metrics of `## Metrics` in `<rules>/engineering.md` at the merge base of the PR branch with the base branch, and at the head, so the build review can judge what the PR changes. It adds no required check (`docs/adr/0012`). Each project's verify skill makes its own report, because project CI does not have the craft plugin. Its PR form, which the build review reads, has:
+  - a line `Head: <commit sha>` with the commit it measured;
+  - a line `Tools: <metric>: <tool and version>, ...`;
+  - a table `| Metric | Where | Base | Head |`, with one row per touched function and metric, and per touched file and metric. `Where` is `<path>` for a file metric and `<path>:<function>` for a function metric. `Base` is the value at the merge base, or `—` when the function or file is new;
+  - below the table, one line `Not measured: <metric> — <reason>` per metric that the project cannot measure, such as `crap` without coverage.
+
+  Its codebase form, for the codebase review, has the same `Head:`, `Tools:`, and `Not measured:` lines, and a table `| Metric | Where | Value |` with one row per function and metric, and per file and metric, of the whole repo at the head. Each form holds no thresholds: the reviewer takes them from the rule files, so a release that changes a threshold needs no change in any project.
+
+  Touched: a function is touched when the PR adds it or changes a line in it. A file is touched when the PR adds or changes it. A renamed or moved file takes its base value from the old path, through git's rename detection, and a renamed function from its old name, where the tool can tell. Only where it cannot tell does a renamed function count as new. A deleted function or file has no row.
+
+  Crossing: the head value is over the threshold, and the base value is at or under it, or `—`. A value equal to the threshold is not over it. A function or file that is already over at the base gives no metric finding, also when the PR makes it worse: that excess is for the codebase review. A function that the diff shows moved from another file or name with its body unchanged is no crossing, also when the report shows it as new. The threshold of a file or function comes from the first layer that sets it: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A profile's `shared` keeps the threshold of `engineering.md`.
 - **Rule exception.** A spec can let its ticket break one rule, with the decision `(exception: <rule name>)` under **Decisions**. The owner picks it in the grill of `craft:spec`. In a review, a break of that rule is no finding.
 
 ## Flow

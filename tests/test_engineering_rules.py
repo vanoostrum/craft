@@ -3,16 +3,25 @@
 
 import re
 
-from tests.skill_text import SKILLS, reviewer_task, section, skill
+from tests.skill_text import (
+    SHARED,
+    SKILLS,
+    TEMPLATE,
+    engineering_rules,
+    item,
+    reviewer_task,
+    section,
+    skill,
+    table_row,
+)
 
 RULES_DIR = SKILLS / "rules"
-SHARED = RULES_DIR / "engineering.md"
-TEMPLATE = RULES_DIR / "profiles" / "_template.md"
 SHARED_RULE_NAMES = [
     "Reuse before you write.",
     "Clean up what you touch.",
     "Catch narrowly.",
     "Keep a file to one read.",
+    "Keep a function to one read.",
     "Leave no dead code.",
     "Few layers.",
     "Make the code pass, not the test.",
@@ -34,28 +43,11 @@ PROFILE_SECTIONS = [
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
-def step(text: str, name: str) -> str:
-    """Return the numbered step or bullet whose bold name is `name`."""
-    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
-    end = re.search(r"\n\s*(?:\d+\.|-) \*\*", rest)
-    return rest[: end.start()] if end else rest
-
-
-def table_row(text: str, key: str) -> str:
-    """Return the table row of `text` whose first cell is `key`."""
-    return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
-
-
-def engineering_rules() -> str:
-    """Return the **Engineering rules** section of `craft:rules`."""
-    return section(skill("rules"), "Engineering rules")
-
-
 # Criterion 1: the shared rules.
 
 
-def test_shared_rules_hold_the_twelve_named_rules() -> None:
-    """`engineering.md` has 12 rule bullets, each with its bold name, in order."""
+def test_shared_rules_hold_the_thirteen_named_rules() -> None:
+    """`engineering.md` has 13 rule bullets, each with its bold name, in order."""
     rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
     bullets = [line for line in rules.splitlines() if line.startswith("- ")]
     names = [re.match(r"- \*\*(.+?)\*\* ", b) for b in bullets]
@@ -119,7 +111,7 @@ def test_section_names_the_three_layers_in_order() -> None:
 
 def test_section_gives_the_stacks_format() -> None:
     """`Stacks` is one table row of path → profile pairs, or `none`."""
-    stacks = step(engineering_rules(), "Stacks.")
+    stacks = item(engineering_rules(), "Stacks.")
     assert "`| Stacks | <list> |`" in stacks
     assert "`` `<path>` → `<profile>` ``" in stacks
     assert "ends with `/`, and `/` is the whole repo" in stacks
@@ -129,7 +121,7 @@ def test_section_gives_the_stacks_format() -> None:
 
 def test_section_gives_the_project_rules_format() -> None:
     """`docs/engineering.md` has its title, sources, and `## In CLAUDE.md` links."""
-    project = step(engineering_rules(), "`docs/engineering.md` format.")
+    project = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "`# Engineering rules`" in project
     assert "`Source:`" in project
     assert "`Replaces: <file> **<name>**`" in project
@@ -139,14 +131,14 @@ def test_section_gives_the_project_rules_format() -> None:
 
 def test_section_gives_the_rule_format() -> None:
     """Each rule starts with a bold name, and a finding names file and rule."""
-    rule = step(engineering_rules(), "Rule format.")
+    rule = item(engineering_rules(), "Rule format.")
     assert "starts with a bold name" in rule
     assert "by its file and its bold name" in rule
 
 
 def test_section_reads_the_files_with_the_read_tool() -> None:
     """Each step reads every rule file in full with the Read tool."""
-    read = step(engineering_rules(), "Read the rules.")
+    read = item(engineering_rules(), "Read the rules.")
     assert "with the Read tool, in full" in read
     assert "right after they load `craft:bstack`" in read
     assert "absolute path" in read
@@ -154,14 +146,14 @@ def test_section_reads_the_files_with_the_read_tool() -> None:
 
 def test_section_reads_the_shared_rules_first() -> None:
     """The shared rules come first, also in a repo without `.claude/craft.md`."""
-    read = step(engineering_rules(), "Read the rules.")
+    read = item(engineering_rules(), "Read the rules.")
     assert "First read `<rules>/engineering.md`" in read
     assert "also when `.claude/craft.md` is missing" in read
 
 
 def test_section_skips_missing_files_without_asking() -> None:
     """No `Stacks`, a missing profile, or no project rules: skip and say so."""
-    skips = step(engineering_rules(), "Skips.")
+    skips = item(engineering_rules(), "Skips.")
     assert "Do not ask the owner" in skips
     assert "step comment" in skips
     assert "`Stacks: none`" in skips
@@ -171,7 +163,7 @@ def test_section_skips_missing_files_without_asking() -> None:
 
 def test_section_names_the_exception_marker() -> None:
     """A spec decision `(exception: <rule name>)` lets the ticket break the rule."""
-    exception = step(engineering_rules(), "Rule exception.")
+    exception = item(engineering_rules(), "Rule exception.")
     assert "`(exception: <rule name>)`" in exception
     assert "a break of that rule is no finding" in exception
 
@@ -214,7 +206,7 @@ def test_spec_and_build_read_the_rules_after_bstack() -> None:
 
 def test_grill_asks_every_conflict_with_three_options() -> None:
     """A conflict is always asked, with follow, exception, or change the rule."""
-    rules = step(skill("spec"), "Rules.")
+    rules = item(skill("spec"), "Rules.")
     assert "Check the ticket against the engineering rules" in rules
     assert "whatever your certainty" in rules
     assert "The ticket follows the rule, and the spec changes" in rules
@@ -231,7 +223,7 @@ def test_domain_docs_can_change_the_project_rules() -> None:
     steps = section(skill("spec"), "Steps")
     domain_docs = steps.split("**Domain docs:**", 1)[1].split("\n", 1)[0]
     assert "`docs/engineering.md`" in domain_docs
-    build_docs = step(skill("build"), "Domain docs.")
+    build_docs = item(skill("build"), "Domain docs.")
     assert "`docs/engineering.md`" in build_docs
 
 
@@ -242,7 +234,7 @@ def test_one_shot_scout_and_writer_read_the_rules() -> None:
     """Both subagents get the rule paths and read them."""
     one_shot = section(skill("spec"), "One-shot")
     for name in ("Scout.", "Write."):
-        part = step(one_shot, name)
+        part = item(one_shot, name)
         assert "absolute paths of the engineering rule files" in part, name
         assert "reads them" in part, name
 
@@ -252,7 +244,7 @@ def test_one_shot_scout_and_writer_read_the_rules() -> None:
 
 def test_review_gives_the_reviewer_absolute_rule_paths() -> None:
     """The review step passes absolute paths, not `<rules>`, to the subagent."""
-    fresh = step(skill("review"), "Review in a fresh agent.")
+    fresh = item(skill("review"), "Review in a fresh agent.")
     assert "the absolute path of each engineering rule file" in fresh.split("> ", 1)[0]
     assert "<rules>" not in reviewer_task()
 
@@ -269,7 +261,7 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
 
 def test_review_names_each_skip_in_its_step_comment() -> None:
     """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = step(skill("review"), "Review in a fresh agent.").split("> ", 1)[0]
+    paths = item(skill("review"), "Review in a fresh agent.").split("> ", 1)[0]
     assert "name each skip in the step comment" in paths
     assert "**Skips** in `craft:rules`" in paths
     for comment in (
@@ -315,7 +307,7 @@ def test_no_skill_puts_the_engineering_rules_in_claude_md() -> None:
 
 def test_rule_change_ticket_goes_to_the_craft_project() -> None:
     """The grill files it in **Backlog** of the Craft project, with its title."""
-    ticket = step(skill("spec"), "Rule change ticket.")
+    ticket = item(skill("spec"), "Rule change ticket.")
     assert "the Linear project `Craft`, in **Backlog**" in ticket
     assert "also when this ticket is in another project" in ticket
     assert "`Change <file> rule **<name>**`" in ticket
@@ -325,7 +317,7 @@ def test_rule_change_ticket_goes_to_the_craft_project() -> None:
 
 def test_rule_change_ticket_labels_a_profile_rule() -> None:
     """A profile rule gets the label `profile`, created when missing."""
-    ticket = step(skill("spec"), "Rule change ticket.")
+    ticket = item(skill("spec"), "Rule change ticket.")
     assert "add the label `profile`" in ticket
     assert "create the label" in ticket
     assert "A shared rule gets no label" in ticket
@@ -333,7 +325,7 @@ def test_rule_change_ticket_labels_a_profile_rule() -> None:
 
 def test_rule_change_ticket_adds_evidence_to_an_open_ticket() -> None:
     """The rule's file and bold name are the dedupe key: no second ticket."""
-    ticket = step(skill("spec"), "Rule change ticket.")
+    ticket = item(skill("spec"), "Rule change ticket.")
     assert "its file and its bold name, is the dedupe key" in ticket
     assert "add a link to this ticket there as evidence" in ticket
     assert "file no second ticket" in ticket
@@ -341,7 +333,7 @@ def test_rule_change_ticket_adds_evidence_to_an_open_ticket() -> None:
 
 def test_rule_tickets_live_in_the_craft_project() -> None:
     """**One project's tickets** lets rule tickets live in the Craft project."""
-    one_project = step(skill("rules"), "One project's tickets.")
+    one_project = item(skill("rules"), "One project's tickets.")
     assert "a ticket about a shared or profile rule" in one_project
     assert "lives in the Linear project `Craft`" in one_project
     assert "whatever project raised it" in one_project

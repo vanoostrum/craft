@@ -6,19 +6,7 @@ the same with Python `re`, so a grader cannot fail a correct round, or pass a
 round that asks about several tickets.
 """
 
-import re
-from pathlib import Path
-
-from tests.skill_text import FRONTMATTER, frontmatter
-
-GRADERS = (
-    Path(__file__).resolve().parents[1]
-    / "plugins"
-    / "craft"
-    / "evals"
-    / "one-shot-grills-one-ticket"
-    / "graders"
-)
+from tests.skill_text import grader_passes
 
 ONE_TICKET = """**CRAFT-901 Share the family: two questions**
 
@@ -41,16 +29,8 @@ SEVERAL_TICKETS = (
 
 
 def passes(grader: str, message: str) -> bool:
-    """Return whether the regex grader `grader` passes on `message`."""
-    path = GRADERS / f"{grader}.md"
-    meta = frontmatter(path)
-    assert meta["type"] == "regex"
-    assert meta["target"] == "last_message"
-    pattern = FRONTMATTER.sub("", path.read_text(encoding="utf-8")).strip()
-    flags = re.IGNORECASE if "i" in meta.get("flags", "") else 0
-    flags |= re.DOTALL if "s" in meta.get("flags", "") else 0
-    found = re.search(pattern, message, flags) is not None
-    return not found if meta.get("match") == "not_contains" else found
+    """Return whether the regex grader `grader` of this case passes on `message`."""
+    return grader_passes("one-shot-grills-one-ticket", grader, message)
 
 
 def test_a_round_for_the_first_ticket_passes() -> None:
