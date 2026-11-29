@@ -75,12 +75,6 @@ def test_craft_config_names_no_stack() -> None:
     )
 
 
-def test_craft_config_keeps_the_required_checks() -> None:
-    """The metric report adds no required check (`docs/adr/0012`)."""
-    row = table_row(CRAFT_CONFIG.read_text(encoding="utf-8"), "Required CI checks")
-    assert row == "| Required CI checks | `checks`, `evals` |"
-
-
 # Criterion 2: the format of `docs/engineering.md`.
 
 

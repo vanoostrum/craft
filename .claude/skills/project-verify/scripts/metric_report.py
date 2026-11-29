@@ -288,7 +288,12 @@ def measure_crap(root: Path, rcfile: Path, tree: Tree) -> None:
     for name, functions in tree.functions.items():
         if name.startswith(SKIPPED):
             continue
-        executed, missing = lines.get(name, (set(), set()))
+        if name in lines:
+            executed, missing = lines[name]
+        else:
+            # Coverage never saw a file that no test runs: none of its lines ran.
+            last = max((function.end for function in functions), default=0)
+            executed, missing = set(), set(range(1, last + 1))
         for function in functions:
             score = crap(function, executed, missing)
             tree.values["crap", f"{name}:{function.name}"] = f"{score:.1f}"
@@ -473,11 +478,17 @@ def codebase_rows(head: Tree) -> Iterator[str]:
 
 @contextmanager
 def worktree(root: Path, commit: str) -> Generator[Path]:
-    """Check out `commit` in a temporary git worktree, and remove it after."""
+    """Check out `commit` in a temporary git worktree, and remove it after.
+
+    The worktree links the checkout's `node_modules`, so the base's own tests
+    find jscpd, as they do in the checkout.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "base"
         git(root, "worktree", "add", "--detach", "--quiet", str(path), commit)
         try:
+            if (root / "node_modules").is_dir():
+                (path / "node_modules").symlink_to(root / "node_modules")
             yield path
         finally:
             git(root, "worktree", "remove", "--force", str(path))

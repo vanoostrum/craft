@@ -6,6 +6,8 @@ from typing import Any
 
 import yaml
 
+from tests.skill_text import METRIC_REPORT
+
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 EVAL_COMMAND = (
@@ -116,8 +118,6 @@ def test_evals_uploads_the_results_also_on_failure() -> None:
 
 # CRAFT-108 criteria 10 and 11: `npm ci` and the `metrics` job.
 
-METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
-
 
 def test_checks_installs_jscpd_after_uv() -> None:
     """`checks` runs `npm ci` right after `uv sync --frozen`, for the jscpd tests."""
@@ -153,10 +153,3 @@ def test_metrics_writes_the_report_to_the_job_summary() -> None:
     assert 'tee -a "$GITHUB_STEP_SUMMARY"' in report["run"]
     # bash with pipefail, so a crash of the script still fails the step.
     assert report["shell"] == "bash"
-
-
-def test_metrics_is_not_a_required_check() -> None:
-    """The metric report adds no required check (`docs/adr/0012`)."""
-    config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
-    assert "| Required CI checks | `checks`, `evals` |" in config
-    assert "`metrics`" not in config

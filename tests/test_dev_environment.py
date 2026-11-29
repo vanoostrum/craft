@@ -5,7 +5,14 @@ import json
 import re
 from pathlib import Path
 
-from tests.skill_text import EVALS, FRONTMATTER, ROOT, frontmatter, section
+from tests.skill_text import (
+    EVALS,
+    FRONTMATTER,
+    METRIC_REPORT,
+    ROOT,
+    frontmatter,
+    section,
+)
 from tests.test_ci import check_steps
 
 REPO_SKILLS = ROOT / ".claude" / "skills"
@@ -122,8 +129,6 @@ def test_claude_md_and_readme_point_to_the_skills() -> None:
 
 
 # CRAFT-108 criterion 10: the `Metric report` step of `project-verify`.
-
-METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 
 
 def test_project_verify_runs_the_metric_report_after_pytest() -> None:

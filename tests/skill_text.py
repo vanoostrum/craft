@@ -14,6 +14,8 @@ RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
 TEMPLATE = RULES / "profiles" / "_template.md"
+# The command of the `Metric report` step, in `project-verify` and in CI.
+METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 

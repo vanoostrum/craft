@@ -148,6 +148,26 @@ def outer() -> int:
 
     return inner()
 '''
+UNTESTED = '''\
+"""No test imports this file."""
+
+
+def pick(n: int) -> int:
+    """Return the sign of `n`."""
+    if n > 0:
+        return 1
+    return 0
+'''
+# A test that needs the checkout's `node_modules`, as the script's own tests do.
+NODE_TEST = '''\
+"""A test that needs `node_modules` next to the repo root."""
+
+from pathlib import Path
+
+
+def test_node_modules() -> None:
+    assert (Path(__file__).parents[1] / "node_modules").is_dir()
+'''
 MOVED = "\n".join(f"VALUE_{n} = {n}" for n in range(7)) + "\n"
 OTHER = '"""Another file."""\n\nNAME = "other"\n'
 NO_ROWS = "| Metric | Where | Base | Head |\n|---|---|---|---|\n"
@@ -247,6 +267,7 @@ def pr_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "app.py": APP_CHANGED,
             "hook.py": HOOK_CHANGED,
             "dup.py": DUPLICATE,
+            "untested.py": UNTESTED,
             "tests/test_app.py": TESTS_CHANGED,
         },
         "Feature",
@@ -366,6 +387,34 @@ def test_crap_counts_the_lines_that_a_subprocess_runs(pr_report: str) -> None:
     Without the subprocess lines, `crap` would be 1^2 * 1^3 + 1 = 2.0.
     """
     assert row("crap", "hook.py:main", "1.0", "1.0") in pr_report
+
+
+def test_crap_counts_an_unimported_file_as_uncovered(pr_report: str) -> None:
+    """Coverage never sees a file that no test runs: none of its lines ran.
+
+    `pick` has complexity 2, so its `crap` is 2^2 * 1^3 + 2 = 6.0.
+    """
+    assert row("crap", "untested.py:pick", "—", "6.0") in pr_report
+
+
+def test_the_base_run_has_the_checkouts_node_modules(tmp_path: Path) -> None:
+    """The base worktree links the checkout's `node_modules`, so its tests pass."""
+    repo = base_repo(
+        tmp_path / "repo",
+        {
+            ".gitignore": "node_modules/\n",
+            "pyproject.toml": PYTEST_SETTINGS + COVERAGE_SETTINGS,
+            "app.py": APP,
+            "hook.py": HOOK,
+            "tests/test_app.py": TESTS,
+            "tests/test_node.py": NODE_TEST,
+        },
+    )
+    (repo / "node_modules").mkdir()
+    commit(repo, {"app.py": APP_CHANGED}, "Change")
+    report = run(repo, "--base", "dev")
+    assert "Not measured: crap" not in report
+    assert row("crap", "app.py:grow", "1.0", "2.1") in report
 
 
 def test_a_failing_base_test_leaves_crap_unmeasured(tmp_path: Path) -> None:
