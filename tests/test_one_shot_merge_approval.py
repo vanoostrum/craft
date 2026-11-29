@@ -157,8 +157,8 @@ def test_rf5_terminal_skips_the_check_and_tries() -> None:
 
 # Criterion 5: the merge tool.
 def test_merge_uses_the_github_merge_tool() -> None:
-    """Step 3 uses merge_pull_request with MCP tools, and gh api otherwise."""
-    step = skill("merge").split("3. **Merge.**", 1)[1].split("\n4. ", 1)[0]
+    """**Merge** uses merge_pull_request with MCP tools, and gh api otherwise."""
+    step = skill("merge").split("4. **Merge.**", 1)[1].split("\n5. ", 1)[0]
     assert "`merge_pull_request` tool" in step
     assert "`expectedHeadSha` set to the head SHA" in step
     assert "GitHub MCP tools" in step
@@ -193,10 +193,13 @@ def test_rf4_escalation_is_not_a_failed_attempt() -> None:
 
 # Criterion 7 and 13: only "merge" in the build thread moves it on.
 def test_merge_in_the_build_thread_merges() -> None:
-    """The owner's "merge" in the build thread reruns step 1 and step 2."""
+    """The owner's "merge" in the build thread reruns the steps before the merge."""
     after = merge_escalation()
     assert 'owner\'s "merge" in the build thread' in after
-    assert "Run step 1 and step 2 again" in after
+    assert (
+        "Run **Check the gate**, **Write the approved rules**, and **Check CI** again"
+        in after
+    )
     assert 'A "fixed" or "resume" for an escalated merge' in after
     assert "starts no merge session" in after
 
