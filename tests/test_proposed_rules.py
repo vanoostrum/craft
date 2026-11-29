@@ -157,6 +157,16 @@ def test_fix_reads_again_and_creates_only_when_none() -> None:
     assert "Create the document only when that new search finds none" in text
 
 
+def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
+    """Every fix runs verify, CI, the fix summary, and the follow-up review."""
+    paragraphs = fix().split("\n\n")
+    general = next(p for p in paragraphs if "Run steps 4 to 8" in p)
+    assert not general.startswith("**Watched entry.**")
+    assert "load `craft:review` again" in general
+    watched_entry = next(p for p in paragraphs if p.startswith("**Watched entry.**"))
+    assert "Run steps 4 to 8" not in watched_entry
+
+
 def test_fix_merges_a_second_document_into_the_oldest() -> None:
     """Two documents: entries move into the oldest; the newer keeps only a link."""
     text = fix()
@@ -259,6 +269,7 @@ def test_merge_gate_step_posts_proposed_rules() -> None:
         "with the line of each proposed rule and the approve sentence from "
         "**At the gate**" in text
     )
+    assert "Leave out each `gone` finding" in text
 
 
 # Criterion 5: feedback on a proposed rule is `noted`; a dropped one is `gone`.
@@ -382,6 +393,7 @@ def test_file_step_removes_the_entries_of_each_lesson() -> None:
     assert "from the document that holds it" in text
     assert "Skip an entry that is already gone" in text
     assert "Keep the entries of a `gone` lesson" in text
+    assert "For each `lesson` of the latest review that is not `gone`" in text
 
 
 def test_reviewer_picks_the_kind_and_reuses_the_bold_name() -> None:
