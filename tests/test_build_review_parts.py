@@ -9,6 +9,7 @@ from tests.skill_text import (
     ROOT,
     RULES,
     build_review,
+    bullet,
     findings,
     reviewer_task,
     section,
@@ -18,11 +19,6 @@ from tests.skill_text import (
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
 BLOCKING_RULE_LINES = 3
-
-
-def item(text: str, name: str) -> str:
-    """Return the bullet of `text` whose bold name is `name`."""
-    return text.split(f"- **{name}**", 1)[1].split("\n- ", 1)[0].split("\n\n", 1)[0]
 
 
 # Criterion 1: two parts, in the build review only.
@@ -92,7 +88,7 @@ def test_each_finding_has_one_label_in_a_fixed_order() -> None:
 
 def test_rule_finding_names_its_rule_and_respects_exceptions() -> None:
     """Review focus 2: a `rule` finding names file and rule; an exception holds."""
-    text = item(build_review(), "`rule`.")
+    text = bullet(build_review(), "`rule`.")
     assert "names its rule by file and bold name" in text
     assert "`(exception: <rule name>)`" in text
     assert "is no finding" in text
@@ -101,7 +97,7 @@ def test_rule_finding_names_its_rule_and_respects_exceptions() -> None:
 
 def test_new_duplicate_cites_the_right_rule() -> None:
     """A copy of repo code and a copy within the PR cite different rules."""
-    text = item(build_review(), "New duplicate.")
+    text = bullet(build_review(), "New duplicate.")
     assert (
         "A copy of code already in the repo is a `rule` finding against "
         "**Reuse before you write**" in text
@@ -119,29 +115,11 @@ def test_new_duplicate_cites_the_right_rule() -> None:
 
 def test_lens_finding_names_a_smell_or_principle() -> None:
     """A `lens` finding without a named smell or principle is not reported."""
-    text = item(build_review(), "`lens`.")
+    text = bullet(build_review(), "`lens`.")
     assert "names one smell" in text
     assert "or one principle" in text
     assert "A finding without such a name is not reported" in text
     assert "No style nitpicks" in text
-
-
-# Criterion 5: `lesson` findings.
-
-
-def test_lesson_sits_next_to_a_blocking_rule_finding() -> None:
-    """A `lesson` is a rule candidate the build never fixes."""
-    text = item(build_review(), "`lesson`.")
-    assert "next to a blocking `rule` finding" in text
-    assert (
-        "only when a more specific rule for this project or stack "
-        "would have stopped the problem" in text
-    )
-    assert "`project` or `stack`" in text
-    assert "a bold name and one sentence" in text
-    assert "the finding it comes from by its number" in text
-    assert "the build never fixes it" in text
-    assert "the owner decides on it at the merge gate" in text
 
 
 # Criterion 6: layout and line format.
@@ -182,7 +160,9 @@ def test_finding_line_starts_with_its_label() -> None:
     text = build_review()
     assert "its number, its label in backticks, what and where, then why" in text
     assert "`` 3. `rule` — " in text
-    assert "A `lesson` adds `(project)` or `(stack)` after its label" in text
+    assert (
+        "A `lesson` adds `(project)`, `(stack)`, or `(shared)` after its label" in text
+    )
     assert "`FAIL — 2 blocking, 3 non-blocking`" in text
 
 
@@ -214,10 +194,7 @@ def test_follow_up_build_review_keeps_labels_and_copies_forward() -> None:
         "with its label, as still open" in text
     )
     assert "mark it `gone`, with a reason" in text
-    assert "A copied `lesson` is never `gone`" in text
-    assert (
-        "keeps its source as the number and a link to the review that holds it" in text
-    )
+    assert "keeps its source as written" in text
     assert "A `gone` finding is not counted in the verdict line" in text
     assert "the merge gate and the done report leave it out" in text
 
@@ -226,27 +203,27 @@ def test_follow_up_build_review_keeps_labels_and_copies_forward() -> None:
 
 
 def test_at_the_gate_has_three_lists() -> None:
-    """The merge gate lists lens findings, non-blocking findings, and lessons."""
+    """The merge gate lists lens findings, non-blocking findings, and proposed rules."""
     text = section(findings(), "At the gate")
     order = [
         "**Lens findings**",
         "**Non-blocking findings** for the `spec` findings",
-        "**Lessons**",
+        "**Proposed rules**",
     ]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
     assert "owner feedback on it changes no file" in text
     assert "`**Lens findings:** none`" in text
-    assert "`**Lessons:** none`" in text
+    assert "`**Proposed rules:** none`" in text
 
 
 def test_merge_gate_step_has_three_lists() -> None:
     """Step 5 of `craft:review` posts the three lists in `🤖 Gate: merge`."""
     text = step(skill("review"), "If PASS:")
-    order = ["**Lens findings**", "**Non-blocking findings**", "**Lessons**"]
+    order = ["**Lens findings**", "**Non-blocking findings**", "**Proposed rules**"]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
-    assert "owner feedback on a `lesson` changes no file" in text
+    assert "owner feedback on a proposed rule changes no file" in text
 
 
 def test_one_shot_comment_counts_lens_findings() -> None:

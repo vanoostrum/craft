@@ -64,6 +64,11 @@ def item(text: str, name: str) -> str:
     return rest[: end.start()] if end else rest
 
 
+def bullet(text: str, name: str) -> str:
+    """Return the top-level bullet of `text` whose bold name is `name`."""
+    return text.split(f"- **{name}**", 1)[1].split("\n- ", 1)[0].split("\n\n", 1)[0]
+
+
 def table_row(text: str, key: str) -> str:
     """Return the table row of `text` whose first cell is `key`."""
     return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
