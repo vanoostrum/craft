@@ -1,6 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A `lesson` becomes a proposed rule at the merge gate, and Watched lens feedback."""
 
+import re
+
 from tests.skill_text import (
     ROOT,
     build_review,
@@ -38,7 +40,8 @@ def watched() -> str:
 
 def lesson() -> str:
     """Return the `lesson` bullet of `## Build review`, with its sub-bullets."""
-    return build_review().split("- **`lesson`.**", 1)[1].split("\n\n", 1)[0]
+    rest = build_review().split("- **`lesson`.**", 1)[1]
+    return re.split(r"\n\n(?! )", rest, maxsplit=1)[0]
 
 
 def fix() -> str:
@@ -186,6 +189,15 @@ def test_lesson_has_three_kinds() -> None:
     assert "marked `project`, `stack`, or `shared`" in row
 
 
+def test_lesson_is_never_fixed_and_waits_for_the_gate() -> None:
+    """Gate feedback 1: a lesson is a named rule that only the owner decides on."""
+    text = lesson()
+    assert "Give the proposed rule as a bold name and one sentence" in text
+    assert "the build never fixes it" in text
+    assert "it does not change the verdict" in text
+    assert "the owner decides on it at the merge gate, as a proposed rule" in text
+
+
 def test_lesson_has_three_sources() -> None:
     """A blocking `rule` finding, technical feedback, and repeated `lens` feedback."""
     text = lesson()
@@ -331,7 +343,6 @@ def test_write_step_writes_each_rule_that_is_not_gone() -> None:
     assert "`Source: lesson, <PR URL>`" in text
     assert "commit with the message `Add the approved rules`" in text
     assert "the `Craft-Issue:` trailer" in text
-    assert "wait for the required checks on the new head" in text
     assert "The approved wording needs no new review" in text
 
 
@@ -340,11 +351,24 @@ def test_retry_does_not_review_again_or_write_twice() -> None:
     gate = merge_step("Check the gate.")
     assert (
         "A commit with the message `Add the approved rules` from **Write the "
-        "approved rules** does not count as a commit after the gate" in gate
+        "approved rules** that changes only `docs/engineering.md` does not count "
+        "as a commit after the gate" in gate
     )
     text = merge_step("Write the approved rules.")
     assert "Skip a rule whose bold name is already in the file" in text
     assert "Leave the Metrics report in the PR body as it is" in text
+
+
+def test_write_step_waits_for_ci_without_touching_metrics() -> None:
+    """Gate feedback 3: the wait keeps Metrics, and a red check is a failed merge."""
+    text = merge_step("Write the approved rules.")
+    assert "Wait for CI" not in text
+    assert (
+        "poll the required checks on the new head in a subagent on the "
+        "`CI polling and log reading` model from `models.md`" in text
+    )
+    assert "A required check that fails on the rule commit is a failed merge" in text
+    assert "follow **Escalation**" in text
 
 
 # Criterion 7: the step after **Merge** files tickets and removes entries.
@@ -441,6 +465,12 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 
 # Criterion 9: the done report lists the lessons.
+
+
+def test_one_shot_gate_text_names_the_lessons_in_the_done_report() -> None:
+    """Gate feedback 4: the one-shot line of **At the gate** names the lessons."""
+    text = section(findings(), "At the gate").split("In one-shot mode", 1)[1]
+    assert "lists each `lens` finding and each `lesson`" in text
 
 
 def test_done_report_lists_lessons_per_ticket() -> None:

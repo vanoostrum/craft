@@ -119,4 +119,4 @@ Each proposed rule is one line: the lesson's number, its kind, the bold name and
 
 A list with no findings says `**Lens findings:** none`, `**Non-blocking findings:** none`, or `**Proposed rules:** none`, or is left out.
 
-In one-shot mode there is no gate. The non-blocking findings stay in the review comment, and the done report in `craft:next` counts them per ticket and lists each `lens` finding.
+In one-shot mode there is no gate. The non-blocking findings stay in the review comment, and the done report in `craft:next` counts them per ticket and lists each `lens` finding and each `lesson`.
