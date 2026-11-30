@@ -41,7 +41,8 @@ def watched() -> str:
 def lesson() -> str:
     """Return the `lesson` bullet of `## Build review`, with its sub-bullets."""
     rest = build_review().split("- **`lesson`.**", 1)[1]
-    return re.split(r"\n\n(?! )", rest, maxsplit=1)[0]
+    end = re.search(r"\n\n(?! )", rest)
+    return rest[: end.start()] if end else rest
 
 
 def fix() -> str:
