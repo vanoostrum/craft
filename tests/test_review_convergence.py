@@ -450,6 +450,7 @@ def test_glossary_has_the_changed_and_new_terms() -> None:
     assert "new states and edge cases" in glossary_row("Consequence check")
     assert "one round for `fix` findings" in glossary_row("Gate cycle")
     assert "with the exact new sentence" in glossary_row("Places table")
+    assert "the **Paths** rows, the **Places** rows" in glossary_row("Functional part")
 
 
 def test_adr_records_the_fix_rule() -> None:
