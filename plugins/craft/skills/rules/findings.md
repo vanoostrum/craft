@@ -8,9 +8,11 @@ A finding is one problem that a review reports. It is blocking or non-blocking.
 
 The first review of a spec, a plan, or a PR is a full review.
 
-- Make one complete pass. Check each acceptance criterion, each line under **Review focus**, each row of the **Paths** table, and each changed file or spec section. Do not stop at the first problem.
+- Make one complete pass. Check each acceptance criterion, each line under **Review focus**, each row of the **Paths** table, each row of the **Places** table, and each changed file or spec section. Do not stop at the first problem.
 - Report all findings at once, in one review. A problem that you see now and hold back costs the ticket a round.
-- List what you checked: each criterion, each Review focus line, and each Paths row, and for a PR each changed file, with the result of each one. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
+- Search the repo for what the spec, the plan, or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, and the other specs. Search without case, and for each way the text can say it. List the places you checked.
+- For each finding, check the same pattern in the sibling steps or files that do the same job, and name each place in the same finding.
+- List what you checked: each criterion, each Review focus line, and each Paths row, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
 
 ## Blocking and non-blocking findings
 
@@ -30,12 +32,23 @@ The first review of a spec, a plan, or a PR is a full review.
 - a change to `design/` that is not a polish fix asked at the merge gate.
 
 **Non-blocking**
-- a rare edge case that no criterion and no Review focus line names;
-- wording;
-- a clearer structure;
-- a test that could be stronger.
+
+Report a non-blocking finding only when a builder, a user, or a later step would plausibly get it wrong:
+- an edge case that no criterion and no Review focus line names, and that a user or a later step could plausibly hit;
+- wording that a builder could plausibly read in two ways;
+- a test that would let a plausible bug pass.
 
 When in doubt, a finding is blocking. Say why.
+
+## Non-blocking tags
+
+In the spec review in ticket scope and in the plan review, each non-blocking finding gets one tag:
+
+- `fix`: the fix adds no decision, such as wording, text elsewhere that the spec's or plan's own decisions make wrong, a detail that its decisions already settle, or a place that the **Places** table misses.
+- `ask`: a question for the owner, on behavior, UX, or an architecture choice against `docs/adr/`.
+- `decide`: the fix would add a decision that the step does not need to take now, such as an edge case; the finding gives a recommended answer.
+
+The build review and the plan-scope review use no tags.
 
 ## Verdict
 
@@ -43,11 +56,15 @@ A review is FAIL only when it has at least one blocking finding. A review with o
 
 List the blocking findings under **Blocking**, then the non-blocking findings under **Non-blocking**, numbered across both lists. For each finding, name the ticket, the file, or the spec lines it concerns. The review ends with the verdict line, which names the counts, such as `PASS — 0 blocking, 2 non-blocking` or `FAIL — 1 blocking, 3 non-blocking`. A step that posts the review as a `🤖 spec review:` comment also puts the verdict line in that comment's first line.
 
+A tagged finding names its tag in backticks after its number, such as `` 4. `decide` — <what and where> — <why> — recommended: <answer> ``.
+
+In a ticket-scope spec review, a non-blocking finding about another ticket's spec or goal goes under **For the replan check**, after **Non-blocking**, with no number. It does not count in the verdict line.
+
 ## Build review
 
 The build review in `craft:review` has two parts: a **Functional part** and a **Technical part**. Each finding of the build review has exactly one label. The spec review and the plan review have no parts and no labels: their findings follow the lists above, and a broken engineering rule is no finding there.
 
-- The **Functional part** checks the PR against its spec: the criteria, **Review focus**, the **Paths** rows, app evidence, the gallery, scope, and bugs. Its findings have the label `spec`.
+- The **Functional part** checks the PR against its spec: the criteria, **Review focus**, the **Paths** rows, the **Places** rows, app evidence, the gallery, scope, and bugs. Its findings have the label `spec`. A **Places** row whose meaning the PR does not carry is a blocking `spec` finding. Other wording with the same meaning is no finding.
 - The **Technical part** checks the code against the engineering rules: the rule files, the exceptions in the spec, the search for duplicates, the metric report, and the structure and fit of the change. Its findings have the label `rule`, `lens`, or `lesson`.
 
 ### Labels
@@ -89,9 +106,14 @@ Each later review of the same spec, plan, or PR, in the same scope, is a follow-
 
 - each blocking finding of the previous review, and each item of owner feedback in the fix summaries: fixed or not. Accept `noted` for an item on a `lesson`, with the new wording or the word `dropped`;
 - the changed text;
-- every place that states a changed rule, name, or value. Search for them yourself, in the spec, the other specs, the skills, the code, the tests, and the docs. The fix summary lists the places that the fix changed, but a place that it missed is what this check is for.
+- every place that states a changed rule, name, or value. Search for them yourself, in the spec, the other specs, the skills, the code, the tests, and the docs. The fix summary lists the places that the fix changed, but a place that it missed is what this check is for;
+- each item under **New decisions** in the fix summaries, as a full review would check it.
 
 A follow-up review does not review unchanged parts again. A blocking problem that it sees outside that scope still counts.
+
+After owner feedback at a gate, report a new non-blocking finding only when it is about the text or the code that the fix changed, and a builder, a user, or a later step would hit it. Report nothing else that is non-blocking. A blocking problem still counts anywhere. This rule does not touch a `lesson` that you write from owner feedback, or a finding or **For the replan check** item that you copy forward.
+
+A spec or plan follow-up review copies forward each open item of the earlier reviews in the same gate cycle: each `decide` finding with its recommended answer, each `fix` finding left after the round for `fix` findings with the recommended answer "fix", and each item under **For the replan check**. It drops one only when a fix fixed it or removed the text that it is about. The latest review then holds every open item for the gate and for the replan check.
 
 When a fix summary disputes a blocking finding, with a reason, decide. If you accept the reason, drop it and say why. If not, it stays blocking. Name each earlier blocking finding as fixed, dropped, or still open, so a finding is never silently lost. Add `(follow-up review)` to the verdict line.
 
@@ -101,17 +123,20 @@ After a re-spec from a plan-scope FAIL, the ticket-scope review of that ticket i
 
 ## Ripple check
 
-Every fix step runs it: a fix after a blocking finding, and a fix after owner feedback at a gate. An item of owner feedback counts as a blocking finding here, and in the follow-up review, except feedback on a `lesson`, which steps 1 and 3 note.
+Every fix step runs it: a fix after a blocking finding, and a fix after owner feedback at a gate. An item of owner feedback counts as a blocking finding here, and in the follow-up review, except feedback on a `lesson`, which steps 1 and 4 note.
 
-1. Fix each blocking finding and each item of owner feedback. Never fix a non-blocking finding on your own. Fix one only when the owner turns it into feedback. Owner feedback on a `lesson` changes no file: a `lesson` is not code to fix. At the merge gate a `lesson` is a proposed rule, and the feedback gives it new wording or drops it.
+1. Fix each blocking finding and each item of owner feedback. A spec fix and a plan fix also fix each `fix` finding of the review. A build fix never fixes a non-blocking finding on its own: it fixes one only when the owner turns it into feedback. Owner feedback on a `lesson` changes no file: a `lesson` is not code to fix. At the merge gate a `lesson` is a proposed rule, and the feedback gives it new wording or drops it.
 2. For each rule, name, or value that the fix changes, search every place that states it: the spec, the other specs, the skills, the code, the tests, and the docs. Search without case, and for each way the text can say it. Change each place in the same fix.
-3. Post a fix summary: each blocking finding and each item of owner feedback, as fixed, or as disputed, with a reason, and each item on a `lesson` as `noted`, with the new wording or the word `dropped`; and every place that the fix changed. Number each item of owner feedback from 1, so that a `lesson` can name it as `feedback <n>`. A spec fix posts it on the ticket as `🤖 fix: <one line>`, with the list below it. A build fix or a plan fix posts it as a PR comment.
+3. In a spec fix or a plan fix, for each new decision that the fix adds, list the new states and edge cases that it creates. In a spec fix, add a **Paths** row or an acceptance criterion for each one, or name it under **Out of scope**. In a plan fix, name each one in the plan document, under **Decisions** or **Out of scope**, or leave it to the grill of the ticket it concerns.
+4. Post a fix summary: each blocking finding and each item of owner feedback, as fixed, or as disputed, with a reason, and each item on a `lesson` as `noted`, with the new wording or the word `dropped`; and every place that the fix changed. Number each item of owner feedback from 1, so that a `lesson` can name it as `feedback <n>`. A spec fix posts it on the ticket as `🤖 fix: <one line>`, with the list below it. A build fix or a plan fix posts it as a PR comment. A spec or plan fix summary also has a **New decisions** list.
+
+A gate cycle runs from the first spec or plan text, or from owner feedback at a gate, to the next gate, or to **Ready to build** in one-shot mode. An `ask` finding goes to the owner before the gate, and the answer counts as owner feedback. The first spec or plan review in a gate cycle that passes with `fix` or `ask` findings gets one fix, which covers the `fix` findings and the owner's answers, and one follow-up review. That fix and follow-up review are the round for `fix` findings. After the round, a passing review's `fix` findings go to the gate, with the recommended answer "fix", and a fix of `ask` answers covers the answers only. A fix after a FAIL still fixes the `fix` findings of that review.
 
 The follow-up reviewer reads the fix summary, but searches the changed rules itself.
 
 ## At the gate
 
-A plan gate or a spec gate lists the non-blocking findings of the latest review under **Non-blocking findings**, and says that the owner can turn any of them into feedback. With no non-blocking findings, write `**Non-blocking findings:** none`, or leave the list out.
+A plan gate or a spec gate lists, under **Non-blocking findings**, each `decide` finding and each `fix` finding of the latest review, each with its recommended answer. As **Follow-up review** says, the latest review holds the open findings of the whole gate cycle. It says that "approve" keeps the spec or plan as it is, and that a reply with numbers takes those answers as feedback. With none, write `**Non-blocking findings:** none`, or leave the list out.
 
 At the merge gate, the non-blocking findings of the build review go into three lists: **Lens findings**, then **Non-blocking findings** for the `spec` findings, then **Proposed rules** for the `lesson` findings. The owner can turn any lens or non-blocking finding into feedback, which the build fixes. A proposed rule is not code to fix: owner feedback on it changes no file.
 

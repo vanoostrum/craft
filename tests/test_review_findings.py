@@ -67,10 +67,10 @@ def test_findings_defines_blocking_findings() -> None:
 
 
 def test_findings_defines_non_blocking_findings() -> None:
-    """The non-blocking list holds the kinds from Decision 1, and doubt blocks."""
+    """The non-blocking list holds the kinds from CRAFT-122, and doubt blocks."""
     text = section(findings(), "Blocking and non-blocking findings")
     non_blocking = text.split("**Non-blocking**", 1)[1]
-    for kind in ("rare edge case", "wording", "clearer structure", "stronger"):
+    for kind in ("an edge case", "wording", "a test that would let"):
         assert kind in non_blocking
     assert "When in doubt, a finding is blocking" in text
 
@@ -147,10 +147,10 @@ def test_ripple_check_posts_a_fix_summary() -> None:
     assert "PR comment" in text
 
 
-def test_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
-    """Review focus 4: only owner feedback turns a non-blocking finding into a fix."""
+def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
+    """Only owner feedback turns a build review's non-blocking finding into a fix."""
     text = section(findings(), "Ripple check")
-    assert "Never fix a non-blocking finding" in text
+    assert "A build fix never fixes a non-blocking finding on its own" in text
     assert "turns it into feedback" in text
 
 
@@ -291,10 +291,15 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
     ],
 )
 def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) -> None:
-    """Each gate lists the non-blocking findings, and the owner can pick any."""
+    """Each gate lists the non-blocking findings as **At the gate** says."""
     gate = text()
     assert "**Non-blocking findings**" in gate, name
-    assert "turn any of them into feedback" in gate, name
+    assert "**At the gate** in `findings.md`" in gate, name
+
+
+def test_merge_gate_owner_can_turn_any_finding_into_feedback() -> None:
+    """At the merge gate, the owner can still pick any non-blocking finding."""
+    assert "turn any of them into feedback" in step(skill("review"), "If PASS:")
 
 
 def test_plan_gate_keeps_the_merge_approval_sentence() -> None:
