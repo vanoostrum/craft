@@ -389,7 +389,7 @@ def test_spec_writes_a_places_table_only_for_rule_text() -> None:
 def test_spec_review_checks_the_places_table() -> None:
     """A missing place is a `fix` finding; no rule text needs no table."""
     text = spec_review()
-    assert "Check your repo search against the **Places** table" in text
+    assert "check your repo search against the **Places** table" in text
     assert (
         "a place that states a changed rule and has no row is a `fix` finding" in text
     )
@@ -463,3 +463,25 @@ def test_adr_records_the_fix_rule() -> None:
     assert adr.startswith("# The spec step fixes wording findings before the gate\n")
     assert "Build fixes keep that rule" in adr
     assert "We rejected a cap on findings" in adr
+
+
+# Merge gate feedback 1 and 2: the review lists the Places rows; tags in ticket
+# scope only.
+
+
+def test_review_lists_the_places_rows_it_checked() -> None:
+    """Feedback 1: "List what you checked" and **Layout** name the Places rows."""
+    full = section(findings(), "Full review")
+    listed = full.split("- List what you checked", 1)[1].split("\n", 1)[0]
+    assert "each Places row" in listed
+    layout = build_review().split("### Layout", 1)[1].split("\n### ", 1)[0]
+    functional = layout.split("`### Functional part`", 1)[1].split("\n2. ", 1)[0]
+    assert "each **Places** row" in functional
+
+
+def test_missing_places_row_is_a_fix_finding_in_ticket_scope_only() -> None:
+    """Feedback 2: the plan-scope review uses no tags, so no `fix` finding there."""
+    assert (
+        "In ticket scope, check your repo search against the **Places** table"
+        in spec_review()
+    )

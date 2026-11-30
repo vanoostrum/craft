@@ -12,7 +12,7 @@ The first review of a spec, a plan, or a PR is a full review.
 - Report all findings at once, in one review. A problem that you see now and hold back costs the ticket a round.
 - Search the repo for what the spec, the plan, or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, and the other specs. Search without case, and for each way the text can say it. List the places you checked.
 - For each finding, check the same pattern in the sibling steps or files that do the same job, and name each place in the same finding.
-- List what you checked: each criterion, each Review focus line, and each Paths row, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
+- List what you checked: each criterion, each Review focus line, each Paths row, and each Places row, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
 
 ## Blocking and non-blocking findings
 
@@ -91,7 +91,7 @@ A finding that fits two labels takes the first of `rule`, `spec`, `lens`: it is 
 
 ### Layout
 
-1. `### Functional part`: the criteria table, each **Review focus** line, each **Paths** row, the app evidence, the gallery, the scope, and bugs.
+1. `### Functional part`: the criteria table, each **Review focus** line, each **Paths** row, each **Places** row, the app evidence, the gallery, the scope, and bugs.
 2. `### Technical part`: the rule files read, the exceptions of the spec that it applied, the duplicate search, the `Metric report:` line with the `Head:` of the report it judged, or `Metric report: none`, and the structure and fit. With no technical findings, it says `No technical findings`.
 3. **Blocking**, then **Non-blocking**: one list each for the whole review, numbered across both lists.
 4. In a follow-up review, **Gone**: one line for each `gone` finding, with its label, its number and a link to the review that holds it, and the reason. A `gone` finding gets no number in the new review.
