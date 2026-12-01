@@ -566,8 +566,8 @@ def test_swift_ios_first_sentence_names_only_swift_and_ios() -> None:
         assert stack not in first, stack
 
 
-def test_swift_ios_metrics_name_the_function_form_and_the_skips() -> None:
-    """`Where` by Swift name with types, by line on a collision, and the skips."""
+def test_swift_ios_metrics_name_the_function_form() -> None:
+    """`Where` by Swift name with its types, and by line on a collision."""
     notes = section(text_of(SWIFT_IOS), "Metrics").split("| shared |\n\n", 1)[1]
     assert "`<path>:<Type>.<name>(<labels>:)` with the path from the repo root" in notes
     assert "each enclosing type before it" in notes
@@ -575,6 +575,11 @@ def test_swift_ios_metrics_name_the_function_form_and_the_skips() -> None:
     assert "at the head or at the base" in notes
     assert "`<path>:<line>`" in notes
     assert "hunks of `git diff <merge base>`" in notes
+
+
+def test_swift_ios_metrics_name_the_skips() -> None:
+    """Computed properties, the test targets, Linux, and the build folders."""
+    notes = section(text_of(SWIFT_IOS), "Metrics").split("| shared |\n\n", 1)[1]
     assert "`complexity` and `crap` do not measure computed properties" in notes
     assert (
         "`crap` skips the test targets (`Tests/`, `*Tests/`, and `UITests/`)" in notes
