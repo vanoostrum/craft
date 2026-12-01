@@ -139,8 +139,83 @@ NEXTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
-SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES}
-SPEC_METRICS = {FASTAPI: FASTAPI_METRICS, NEXTJS: NEXTJS_METRICS}
+
+SWIFT_IOS = PROFILES / "swift-ios.md"
+SWIFT_IOS_RULES = {
+    "Structure": [
+        "Logic in a local package.",
+        "A generated Xcode project.",
+        "Views without view models.",
+        "Dependencies through the initializer or the environment.",
+        "The clock is an input.",
+        "UI code on the main actor.",
+        "Test mode through launch arguments.",
+    ],
+    "Naming": [
+        "The Swift API Design Guidelines.",
+        "No grab-bag files.",
+        "The narrowest access level.",
+        "Tests named by behavior.",
+    ],
+    "Libraries": [
+        "Swift 6 language mode.",
+        "Swift Package Manager with pinned versions.",
+        "Apple frameworks first.",
+        "Observation, not ObservableObject.",
+        "async/await, not callbacks.",
+        "Swift Testing, and XCTest for UI tests.",
+        "SwiftData or Core Data.",
+        "A CloudKit schema only grows.",
+        "The toolchain's swift format.",
+        "Logger, not print.",
+    ],
+    "Error handling": [
+        "Error enums with plain throws.",
+        "No crash on a run-time failure.",
+        "Catch the cases you handle.",
+        "Tell the user what failed.",
+        "Cancellation is not a failure.",
+        "Parse outside data at the boundary.",
+    ],
+}
+SWIFT_IOS_METRICS = {
+    "complexity": (
+        "SwiftLint `cyclomatic_complexity` rule",
+        (
+            "`swiftlint lint --config <metric config> --reporter json <paths>`, with a"
+            " metric config that holds only `only_rules: [cyclomatic_complexity]` and"
+            " `cyclomatic_complexity: {warning: 1}`; each message gives one function's"
+            " value, and a function with no message has complexity 1"
+        ),
+    ),
+    "crap": (
+        "llvm-cov or xccov, and SwiftLint",
+        (
+            "`swift test --enable-code-coverage` for a local package, with the"
+            " llvm-cov JSON at the path that `swift test --show-codecov-path` prints;"
+            " on macOS, `xcodebuild test -enableCodeCoverage YES -resultBundlePath"
+            " <bundle>` and `xcrun xccov view --report --json <bundle>` for the"
+            " targets that are not a local Swift package; with the SwiftLint"
+            " complexity of each function; a file that no test runs counts as 0%"
+            " covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`npx --yes jscpd@<version> --min-tokens 50 --format swift --reporters"
+            " json --absolute <paths>`, with an exact version that the project pins"
+            " in its verify skill and CI"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
+SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES, SWIFT_IOS: SWIFT_IOS_RULES}
+SPEC_METRICS = {
+    FASTAPI: FASTAPI_METRICS,
+    NEXTJS: NEXTJS_METRICS,
+    SWIFT_IOS: SWIFT_IOS_METRICS,
+}
 OTHER_STACKS = ["FastAPI", "Python", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 
 
@@ -477,3 +552,144 @@ def test_nextjs_scripts_may_read_the_environment_and_print() -> None:
     assert "does not read `process.env`, except a script in `scripts/`" in settings
     assert "App code does not call `console.log`." in console
     assert "A script in `scripts/` may print" in console
+
+
+# The swift-ios profile.
+
+
+def test_swift_ios_first_sentence_names_only_swift_and_ios() -> None:
+    """The profile says it is for a Swift iOS app, and names no other stack."""
+    first = text_of(SWIFT_IOS).split("\n\n", 2)[1].split(". ", 1)[0]
+    assert "Swift" in first
+    assert "iOS" in first
+    for stack in [s for s in OTHER_STACKS if s not in ("Swift", "iOS")]:
+        assert stack not in first, stack
+
+
+def test_swift_ios_metrics_name_the_function_form_and_the_skips() -> None:
+    """`Where` by Swift name with types, by line on a collision, and the skips."""
+    notes = section(text_of(SWIFT_IOS), "Metrics").split("| shared |\n\n", 1)[1]
+    assert "`<path>:<Type>.<name>(<labels>:)` with the path from the repo root" in notes
+    assert "each enclosing type before it" in notes
+    assert "Swift's documentation form" in notes
+    assert "at the head or at the base" in notes
+    assert "`<path>:<line>`" in notes
+    assert "hunks of `git diff <merge base>`" in notes
+    assert "`complexity` and `crap` do not measure computed properties" in notes
+    assert (
+        "`crap` skips the test targets (`Tests/`, `*Tests/`, and `UITests/`)" in notes
+    )
+    assert (
+        "On Linux, only the package command of `crap` runs, so `crap` skips every"
+        " target that is not a local Swift package there" in notes
+    )
+    assert "`duplication` skips the test targets" in notes
+    assert (
+        "Every metric skips `.build/`, `DerivedData/`, and a generated `*.xcodeproj`"
+        in notes
+    )
+
+
+def test_swift_ios_sources_list_the_api_design_guidelines_first() -> None:
+    """The Swift API Design Guidelines come before every other source."""
+    assert source_names(text_of(SWIFT_IOS))[0] == "Swift API Design Guidelines"
+
+
+def test_swift_ios_profile_names_no_repo_and_no_email() -> None:
+    """The repo is public: no project repo name and no email address."""
+    text = text_of(SWIFT_IOS)
+    assert "nap-time" not in text
+    assert EMAIL.search(text) is None
+
+
+def test_swift_ios_profile_names_no_nap() -> None:
+    """The profile is generic: the whole words nap and naps do not occur."""
+    assert re.search(r"\bnaps?\b", text_of(SWIFT_IOS), re.IGNORECASE) is None
+
+
+def test_swift_ios_concurrency_rules_name_the_swift_6_tools() -> None:
+    """The escape hatches, `@concurrent`, and Xcode 26's default isolation."""
+    mode = profile_rule(SWIFT_IOS, "Swift 6 language mode.")
+    for hatch in [
+        "`@unchecked Sendable`",
+        "`nonisolated(unsafe)`",
+        "`@preconcurrency import`",
+        "a `@preconcurrency` conformance",
+    ]:
+        assert hatch in mode, hatch
+    main_actor = profile_rule(SWIFT_IOS, "UI code on the main actor.")
+    assert "`@concurrent` function from Swift 6.2" in main_actor
+    assert "default actor isolation to `MainActor`, which Xcode 26 does" in main_actor
+
+
+def test_swift_ios_dependency_rule_allows_two_kinds_of_exception() -> None:
+    """A protocol over an outside client, and `shared` only for system-made callers."""
+    text = profile_rule(
+        SWIFT_IOS, "Dependencies through the initializer or the environment."
+    )
+    assert "has two implementations: the real type and a test fake" in text
+    assert "Do not add a `static let shared` singleton of your own type." in text
+    assert "an instance that an object the system creates must read" in text
+
+
+def test_swift_ios_feature_rules_start_with_their_condition() -> None:
+    """A rule that needs a generated project, a store, or CloudKit says so first."""
+    assert profile_rule(SWIFT_IOS, "A generated Xcode project.").startswith(
+        "When the project generates"
+    )
+    assert profile_rule(SWIFT_IOS, "SwiftData or Core Data.").startswith(
+        "When the app stores data"
+    )
+    assert profile_rule(SWIFT_IOS, "A CloudKit schema only grows.").startswith(
+        "When the app syncs with CloudKit"
+    )
+
+
+def test_swift_ios_store_rules() -> None:
+    """CloudKit schema changes only add; Core Data only for shared records; logs."""
+    schema = profile_rule(SWIFT_IOS, "A CloudKit schema only grows.")
+    assert (
+        "only adds models or entities, and properties that are optional or have a"
+        " default value" in schema
+    )
+    assert "never removes, renames, or retypes one" in schema
+    store = profile_rule(SWIFT_IOS, "SwiftData or Core Data.")
+    assert (
+        "Use Core Data with `NSPersistentCloudKitContainer` only when users share"
+        " records with each other" in store
+    )
+    assert "holds no personal data: then mark it `privacy: .public`" in profile_rule(
+        SWIFT_IOS, "Logger, not print."
+    )
+
+
+def test_swift_ios_gate_answers() -> None:
+    """The clock types, UI test file names, and `exactVersion:` from the gate."""
+    clock = profile_rule(SWIFT_IOS, "The clock is an input.")
+    assert "takes a `Date` parameter" in clock
+    assert "takes a `Clock`" in clock
+    assert "`<Flow>Tests.swift`" in profile_rule(SWIFT_IOS, "Tests named by behavior.")
+    assert "`exactVersion:`" in profile_rule(
+        SWIFT_IOS, "Swift Package Manager with pinned versions."
+    )
+
+
+def test_swift_ios_rules_name_the_old_apis() -> None:
+    """Observation, async/await, and Swift Testing name what they replace."""
+    observation = profile_rule(SWIFT_IOS, "Observation, not ObservableObject.")
+    for api in [
+        "`ObservableObject`",
+        "`@Published`",
+        "`@StateObject`",
+        "`@ObservedObject`",
+        "`@EnvironmentObject`",
+    ]:
+        assert api in observation, api
+    callbacks = profile_rule(SWIFT_IOS, "async/await, not callbacks.")
+    for api in ["`DispatchQueue`", "completion handlers", "Combine"]:
+        assert api in callbacks, api
+    testing = profile_rule(SWIFT_IOS, "Swift Testing, and XCTest for UI tests.")
+    assert (
+        "Use XCTest only for UI tests with `XCUIApplication`, and for performance"
+        " tests" in testing
+    )
