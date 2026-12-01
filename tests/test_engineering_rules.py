@@ -4,6 +4,8 @@
 import re
 
 from tests.skill_text import (
+    PROFILE_SECTIONS,
+    PROFILES,
     SHARED,
     SKILLS,
     TEMPLATE,
@@ -32,14 +34,6 @@ SHARED_RULE_NAMES = [
     "Add dependencies on purpose.",
 ]
 NAMED_WORKS = ["Fowler", "Ousterhout", "Google's code review guide", "Beck", "Martin"]
-PROFILE_SECTIONS = [
-    "Structure",
-    "Naming",
-    "Libraries",
-    "Error handling",
-    "Metrics",
-    "Sources",
-]
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
@@ -89,7 +83,7 @@ def test_profile_template_says_it_is_never_in_stacks() -> None:
 
 def test_rule_files_hold_no_email_address() -> None:
     """The repo is public: no rule file holds an email address."""
-    for path in (SHARED, *sorted((RULES_DIR / "profiles").glob("*.md"))):
+    for path in (SHARED, *sorted(PROFILES.glob("*.md"))):
         assert not EMAIL.search(path.read_text(encoding="utf-8")), path
 
 

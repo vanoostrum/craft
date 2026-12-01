@@ -13,7 +13,17 @@ SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
-TEMPLATE = RULES / "profiles" / "_template.md"
+PROFILES = RULES / "profiles"
+TEMPLATE = PROFILES / "_template.md"
+# The sections of a stack profile, in order, as `_template.md` has them.
+PROFILE_SECTIONS = [
+    "Structure",
+    "Naming",
+    "Libraries",
+    "Error handling",
+    "Metrics",
+    "Sources",
+]
 # The command of the `Metric report` step, in `project-verify` and in CI.
 METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
