@@ -24,6 +24,8 @@ METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
+SOURCE_CITATION = re.compile(r" Source: (.+)\.$")
+REPLACES_CLAUSE = re.compile(r" Replaces: engineering\.md \*\*.+?\*\*$")
 PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
 
 FASTAPI = PROFILES / "python-fastapi.md"
@@ -76,6 +78,75 @@ FASTAPI_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
+
+NESTJS = PROFILES / "nestjs.md"
+NESTJS_RULES = {
+    "Structure": [
+        "One module per feature.",
+        "Thin controllers.",
+        "Controller, service, and the ORM's repository.",
+        "Constructor injection only.",
+        "App-wide providers in the root module.",
+        "Settings read once.",
+        "Close clients on shutdown.",
+        "No circular dependencies.",
+        "Fakes through the testing module.",
+    ],
+    "Naming": [
+        "Nest file names.",
+        "Test files named by their seam.",
+        "No grab-bag modules.",
+        "No barrel files.",
+    ],
+    "Libraries": [
+        "The APIs of the installed NestJS version.",
+        "First-party packages first.",
+        "pnpm with exact versions.",
+        "Strict TypeScript.",
+        "oxlint, Prettier, tsc, Vitest, and Supertest.",
+        "Logger, not console.",
+        "Schema changes through migrations.",
+        "fetch, not an HTTP client package.",
+    ],
+    "Error handling": [
+        "Parse outside data at the boundary.",
+        "Nest exceptions for expected failures.",
+        "One error body shape.",
+        "Check the error type in a catch.",
+        "Await every promise.",
+    ],
+}
+NESTJS_METRICS = {
+    "complexity": (
+        "oxlint `complexity` rule",
+        (
+            "`pnpm exec oxlint -c <metric config> --format json <files>`, with a metric"
+            ' config that holds only `{"rules": {"eslint/complexity": ["warn",'
+            ' {"max": 0}]}}`; each `complexity` message gives one function\'s value'
+        ),
+    ),
+    "crap": (
+        "Vitest V8 coverage and oxlint",
+        (
+            "`pnpm exec vitest run --config <metric config> --coverage"
+            " --coverage.reporter=json --coverage.include=<source paths>`, with a"
+            " metric Vitest config that extends the project's `vitest.config.ts` with"
+            " `mergeConfig` and changes only `include`, to both `**/*.spec.ts` and"
+            " `test/**/*.e2e-spec.ts`, so one run covers the unit tests and the e2e"
+            " tests, and the oxlint complexity of each function; a module that no test"
+            " imports counts as 0% covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`node_modules/.bin/jscpd --min-tokens 50 --format typescript --reporters"
+            " json --absolute <paths>`"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def text_of(path: Path) -> str:
@@ -176,17 +247,18 @@ def test_profile_names_no_project(path: Path) -> None:
         assert name not in text, name
 
 
-# Criterion 1: the shape of the python-fastapi profile.
+# Criterion 1: the shape of the python-fastapi and nestjs profiles.
 
 
-def test_fastapi_profile_keeps_the_template_intro() -> None:
+@pytest.mark.parametrize("path", [FASTAPI, NESTJS], ids=lambda p: p.stem)
+def test_profile_keeps_the_template_intro(path: Path) -> None:
     """The title, the layer order, and the rule format stay; the template note goes."""
-    intro = text_of(FASTAPI).split("\n## ", 1)[0]
+    intro = text_of(path).split("\n## ", 1)[0]
     template_intro = TEMPLATE.read_text(encoding="utf-8").split("\n## ", 1)[0]
     rule_format = next(
         p for p in template_intro.split("\n\n") if p.startswith("Each rule")
     )
-    assert intro.startswith("# python-fastapi profile\n")
+    assert intro.startswith(f"# {path.stem} profile\n")
     assert (
         "This profile wins over the shared rules in `engineering.md`, and the project"
         " rules in `docs/engineering.md` win over it (`docs/adr/0011`)." in intro
@@ -195,11 +267,12 @@ def test_fastapi_profile_keeps_the_template_intro() -> None:
     assert "This file is a template" not in intro
 
 
+@pytest.mark.parametrize("path", [FASTAPI, NESTJS], ids=lambda p: p.stem)
 @pytest.mark.parametrize("heading", PROFILE_SECTIONS)
-def test_fastapi_profile_drops_the_template_descriptions(heading: str) -> None:
+def test_profile_drops_the_template_descriptions(path: Path, heading: str) -> None:
     """The description paragraph of each template section is gone."""
     description = section(TEMPLATE.read_text(encoding="utf-8"), heading).strip()
-    assert description not in text_of(FASTAPI)
+    assert description not in text_of(path)
 
 
 # Criterion 2: the rules of each section.
@@ -212,32 +285,48 @@ def test_fastapi_profile_holds_the_rules_of_each_section(heading: str) -> None:
     assert len(rule_bullets(text_of(FASTAPI))) == sum(map(len, FASTAPI_RULES.values()))
 
 
-# Criteria 3 and 6: sources.
+# Criteria 3 and 6: sources, for every profile.
 
 
-def source_names() -> list[str]:
+def source_names(text: str) -> list[str]:
     """Return the short names that `## Sources` lists."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
+    lines = section(text, "Sources").splitlines()
     return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
 
 
-def test_fastapi_sources_have_a_title_and_an_https_url() -> None:
+def cited_sources(line: str) -> list[str]:
+    """Return the short names after `Source:`, past a trailing `Replaces:` clause."""
+    match = SOURCE_CITATION.search(REPLACES_CLAUSE.sub("", line))
+    return match.group(1).split("; ") if match else []
+
+
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_sources_have_a_title_and_an_https_url(path: Path) -> None:
     """Each bullet of `## Sources` is `- <short name>: [<title>](https://...)`."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
+    lines = section(text_of(path), "Sources").splitlines()
     bullets = [line for line in lines if line.startswith("- ")]
     assert bullets
     for line in bullets:
         assert SOURCE_ENTRY.fullmatch(line), line
 
 
-def test_fastapi_rules_cite_listed_sources() -> None:
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_rules_cite_listed_sources(path: Path) -> None:
     """Each rule ends with `Source:` and short names that `## Sources` lists."""
-    listed = set(source_names())
-    for line in rule_bullets(text_of(FASTAPI)):
-        match = re.search(r" Source: (.+)\.$", line)
-        assert match, line
-        for name in match.group(1).split("; "):
+    text = text_of(path)
+    listed = set(source_names(text))
+    for line in rule_bullets(text):
+        names = cited_sources(line)
+        assert names, line
+        for name in names:
             assert name in listed, (name, line)
+
+
+def test_source_citation_reads_past_a_replaces_clause() -> None:
+    """A rule that replaces a shared rule still cites its sources."""
+    line = "- **Sample.** Text. Source: A; B. Replaces: engineering.md **Few layers.**"
+    assert cited_sources(line) == ["A", "B"]
+    assert cited_sources("- **Sample.** Text with no source.") == []
 
 
 # Criterion 4: no rule replaces a shared rule.
@@ -327,3 +416,118 @@ def test_one_error_body_shape_covers_every_error() -> None:
         assert handler in text, handler
     assert "does not log" in text
     assert "`TestClient(app, raise_server_exceptions=False)`" in text
+
+
+# CRAFT-112 criterion 3: the rules of each nestjs section.
+
+
+@pytest.mark.parametrize("heading", RULE_SECTIONS)
+def test_nestjs_profile_holds_the_rules_of_each_section(heading: str) -> None:
+    """Each rule section holds exactly the rules of the spec, in order."""
+    assert rule_names(text_of(NESTJS), heading) == NESTJS_RULES[heading]
+    assert len(rule_bullets(text_of(NESTJS))) == sum(map(len, NESTJS_RULES.values()))
+
+
+# CRAFT-112 criterion 5: one rule replaces Few layers.
+
+
+def test_nestjs_profile_replaces_only_few_layers() -> None:
+    """Only the controller and service rule replaces a shared rule."""
+    replacing = [line for line in rule_bullets(text_of(NESTJS)) if "Replaces:" in line]
+    assert len(replacing) == 1
+    match = RULE_NAME.match(replacing[0])
+    assert match
+    assert match.group(1) == "Controller, service, and the ORM's repository."
+    assert REPLACES.findall(replacing[0]) == ["Few layers."]
+
+
+# CRAFT-112 criterion 6: the nestjs metrics table and the lines below it.
+
+
+@pytest.mark.parametrize("metric", METRICS)
+def test_nestjs_metrics_row(metric: str) -> None:
+    """Each row names the tool and command of the spec, with a `shared` threshold."""
+    tool, command = NESTJS_METRICS[metric]
+    assert metrics_cells(text_of(NESTJS), metric) == [
+        f"`{metric}`",
+        tool,
+        command,
+        "shared",
+    ]
+
+
+def nestjs_metrics_notes() -> str:
+    """Return the text of `## Metrics` below its table."""
+    lines = section(text_of(NESTJS), "Metrics").splitlines()
+    return "\n".join(line for line in lines if not line.startswith("|"))
+
+
+def test_nestjs_metrics_name_anonymous_functions_by_line() -> None:
+    """An anonymous function is `<path>:<line>`, with its base from the diff hunks."""
+    notes = nestjs_metrics_notes()
+    assert "`<path>:<line>`" in notes
+    assert "the hunks of `git diff <merge base>`" in notes
+    assert "has `—`" in notes
+
+
+def test_nestjs_metrics_name_the_skips() -> None:
+    """`crap` skips the tests and `main.ts`; `duplication` the tests and migrations."""
+    notes = nestjs_metrics_notes()
+    crap = next(line for line in notes.splitlines() if line.startswith("`crap` skips"))
+    for path in ["`**/*.spec.ts`", "`test/`", "`src/main.ts`"]:
+        assert path in crap, path
+    duplication = crap.split("`duplication` skips", 1)[1]
+    for path in ["`**/*.spec.ts`", "`test/`", "`**/migrations/`", "`drizzle/`"]:
+        assert path in duplication, path
+    assert "Both skip `dist/`." in crap
+
+
+# CRAFT-112 criterion 8: no email address and no project name.
+
+
+def test_nestjs_profile_holds_no_email_address() -> None:
+    """The repo is public: the profile names no person."""
+    assert EMAIL.findall(text_of(NESTJS)) == []
+
+
+# CRAFT-112 criteria 9 and 11: the rules that depend on a version or a place.
+
+
+def nestjs_rule(name: str) -> str:
+    """Return the text of one nestjs rule after its bold name."""
+    return bullet(text_of(NESTJS), name).strip()
+
+
+def test_nestjs_version_rule_names_express_5_and_esm() -> None:
+    """From 11 the Express adapter runs Express 5; from 12 Nest is ESM only."""
+    text = nestjs_rule("The APIs of the installed NestJS version.")
+    assert "From 11, the Express adapter runs Express 5" in text
+    assert "From 12, Nest's packages are ESM only" in text
+
+
+def test_nestjs_strict_typescript_turns_no_explicit_any_back_on() -> None:
+    """`nest new` turns `typescript/no-explicit-any` off; the profile turns it on."""
+    assert "`typescript/no-explicit-any`" in nestjs_rule("Strict TypeScript.")
+
+
+def test_nestjs_scripts_may_read_the_environment_and_print() -> None:
+    """Only a script in `scripts/` reads `process.env` or prints."""
+    settings = nestjs_rule("Settings read once.")
+    printing = nestjs_rule("Logger, not console.")
+    assert "except a script in `scripts/`" in settings
+    assert "App code does not call `console.log`." in printing
+    assert "A script in `scripts/` may print" in printing
+
+
+def test_nestjs_main_gets_the_port_from_config_service() -> None:
+    """`main.ts` reads no `process.env` either."""
+    assert "`main.ts` gets the port from `ConfigService`" in nestjs_rule(
+        "Settings read once."
+    )
+
+
+def test_nestjs_schema_pipe_names_its_version() -> None:
+    """`StandardSchemaValidationPipe` and `@Body({ schema })` need NestJS 12.1."""
+    text = nestjs_rule("Parse outside data at the boundary.")
+    assert "From NestJS 12.1" in text
+    assert "`StandardSchemaValidationPipe`" in text
