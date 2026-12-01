@@ -81,7 +81,7 @@ jscpd is a dev dependency at an exact version, added with `pnpm add --save-dev -
 - TypeScript unknown in catch: [useUnknownInCatchVariables](https://www.typescriptlang.org/tsconfig/#useUnknownInCatchVariables)
 - Zod docs: [Zod](https://zod.dev/)
 - pnpm docs: [pnpm add](https://pnpm.io/cli/add)
-- Node.js Corepack: [Corepack](https://nodejs.org/api/corepack.html)
+- Node.js Corepack: [Corepack](https://github.com/nodejs/corepack)
 - Node.js fetch: [fetch](https://nodejs.org/api/globals.html#fetch)
 - oxlint docs: [Oxlint](https://oxc.rs/docs/guide/usage/linter.html)
 - oxlint no-explicit-any: [typescript/no-explicit-any](https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-explicit-any.html)
