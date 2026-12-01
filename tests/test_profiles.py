@@ -24,6 +24,7 @@ METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
+CITED = re.compile(r" Source: (.+?)\.(?: Replaces: engineering\.md \*\*.+?\*\*)?$")
 PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
 
 FASTAPI = PROFILES / "python-fastapi.md"
@@ -111,6 +112,25 @@ def metrics_cells(text: str, metric: str) -> list[str]:
     return [cell.strip() for cell in row.strip("|").split("|")]
 
 
+def source_names(text: str) -> list[str]:
+    """Return the short names that `## Sources` of a profile lists."""
+    lines = section(text, "Sources").splitlines()
+    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
+
+
+def uncited_rules(bullets: list[str], listed: list[str]) -> list[str]:
+    """Return each rule that does not end with `Source:` and names from `listed`.
+
+    A rule that overrides a shared rule ends with `Replaces:` after its `Source:`.
+    """
+    uncited = []
+    for line in bullets:
+        match = CITED.search(line)
+        if not match or not set(match.group(1).split("; ")) <= set(listed):
+            uncited.append(line)
+    return uncited
+
+
 # Criterion 8: the checks that hold for every profile.
 
 
@@ -176,17 +196,15 @@ def test_profile_names_no_project(path: Path) -> None:
         assert name not in text, name
 
 
-# Criterion 1: the shape of the python-fastapi profile.
-
-
-def test_fastapi_profile_keeps_the_template_intro() -> None:
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_profile_keeps_the_template_intro(path: Path) -> None:
     """The title, the layer order, and the rule format stay; the template note goes."""
-    intro = text_of(FASTAPI).split("\n## ", 1)[0]
+    intro = text_of(path).split("\n## ", 1)[0]
     template_intro = TEMPLATE.read_text(encoding="utf-8").split("\n## ", 1)[0]
     rule_format = next(
         p for p in template_intro.split("\n\n") if p.startswith("Each rule")
     )
-    assert intro.startswith("# python-fastapi profile\n")
+    assert intro.startswith(f"# {path.stem} profile\n")
     assert (
         "This profile wins over the shared rules in `engineering.md`, and the project"
         " rules in `docs/engineering.md` win over it (`docs/adr/0011`)." in intro
@@ -195,11 +213,42 @@ def test_fastapi_profile_keeps_the_template_intro() -> None:
     assert "This file is a template" not in intro
 
 
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
 @pytest.mark.parametrize("heading", PROFILE_SECTIONS)
-def test_fastapi_profile_drops_the_template_descriptions(heading: str) -> None:
+def test_profile_drops_the_template_descriptions(path: Path, heading: str) -> None:
     """The description paragraph of each template section is gone."""
     description = section(TEMPLATE.read_text(encoding="utf-8"), heading).strip()
-    assert description not in text_of(FASTAPI)
+    assert description not in text_of(path)
+
+
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_sources_have_a_title_and_an_https_url(path: Path) -> None:
+    """Each bullet of `## Sources` is `- <short name>: [<title>](https://...)`."""
+    lines = section(text_of(path), "Sources").splitlines()
+    bullets = [line for line in lines if line.startswith("- ")]
+    assert bullets
+    for line in bullets:
+        assert SOURCE_ENTRY.fullmatch(line), line
+
+
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_rules_cite_listed_sources(path: Path) -> None:
+    """Each rule ends with `Source:` and short names that `## Sources` lists."""
+    text = text_of(path)
+    assert uncited_rules(rule_bullets(text), source_names(text)) == []
+
+
+def test_source_check_allows_replaces_and_catches_a_missing_source() -> None:
+    """A trailing `Replaces:` passes; no `Source:` or an unlisted name fails."""
+    listed = ["Sample docs"]
+    replaces = (
+        "- **Sample.** Text. Source: Sample docs."
+        " Replaces: engineering.md **Catch narrowly.**"
+    )
+    no_source = "- **Sample.** Text."
+    unlisted = "- **Sample.** Text. Source: Other docs."
+    assert uncited_rules([replaces], listed) == []
+    assert uncited_rules([no_source, unlisted], listed) == [no_source, unlisted]
 
 
 # Criterion 2: the rules of each section.
@@ -210,34 +259,6 @@ def test_fastapi_profile_holds_the_rules_of_each_section(heading: str) -> None:
     """Each rule section holds exactly the rules of the spec, in order."""
     assert rule_names(text_of(FASTAPI), heading) == FASTAPI_RULES[heading]
     assert len(rule_bullets(text_of(FASTAPI))) == sum(map(len, FASTAPI_RULES.values()))
-
-
-# Criteria 3 and 6: sources.
-
-
-def source_names() -> list[str]:
-    """Return the short names that `## Sources` lists."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
-    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
-
-
-def test_fastapi_sources_have_a_title_and_an_https_url() -> None:
-    """Each bullet of `## Sources` is `- <short name>: [<title>](https://...)`."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
-    bullets = [line for line in lines if line.startswith("- ")]
-    assert bullets
-    for line in bullets:
-        assert SOURCE_ENTRY.fullmatch(line), line
-
-
-def test_fastapi_rules_cite_listed_sources() -> None:
-    """Each rule ends with `Source:` and short names that `## Sources` lists."""
-    listed = set(source_names())
-    for line in rule_bullets(text_of(FASTAPI)):
-        match = re.search(r" Source: (.+)\.$", line)
-        assert match, line
-        for name in match.group(1).split("; "):
-            assert name in listed, (name, line)
 
 
 # Criterion 4: no rule replaces a shared rule.
