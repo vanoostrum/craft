@@ -533,3 +533,28 @@ def test_nestjs_schema_pipe_names_its_version() -> None:
     text = nestjs_rule("Parse outside data at the boundary.")
     assert "From NestJS 12.1" in text
     assert "`StandardSchemaValidationPipe`" in text
+
+
+# CRAFT-112 criteria 1 and 7: the first sentence and the order of the sources.
+
+OTHER_STACKS = ["FastAPI", "Python", "Next.js", "Swift", "iOS", "Kotlin", "Android"]
+
+
+def test_nestjs_first_sentence_names_only_nestjs() -> None:
+    """The first sentence names the NestJS stack and no other stack."""
+    intro = text_of(NESTJS).split("\n## ", 1)[0]
+    first = intro.split("\n\n")[1].split(". ", 1)[0]
+    assert "NestJS" in first
+    for stack in OTHER_STACKS:
+        assert stack not in first, stack
+
+
+def test_nestjs_docs_come_first_in_sources() -> None:
+    """The official NestJS docs lead `## Sources`, before every other source."""
+    lines = section(text_of(NESTJS), "Sources").splitlines()
+    urls = [line for line in lines if line.startswith("- ")]
+    nest_docs = [
+        i for i, line in enumerate(urls) if "](https://docs.nestjs.com/" in line
+    ]
+    assert nest_docs == list(range(len(nest_docs)))
+    assert nest_docs
