@@ -297,7 +297,9 @@ def source_names(text: str) -> list[str]:
 def cited_sources(line: str) -> list[str]:
     """Return the short names after `Source:`, past a trailing `Replaces:` clause."""
     match = SOURCE_CITATION.search(REPLACES_CLAUSE.sub("", line))
-    return match.group(1).split("; ") if match else []
+    if not match:
+        return []
+    return str(match.group(1)).split("; ")
 
 
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
