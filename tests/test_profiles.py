@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
+    EMAIL,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
@@ -141,7 +142,6 @@ NEXTJS_METRICS = {
 SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES}
 SPEC_METRICS = {FASTAPI: FASTAPI_METRICS, NEXTJS: NEXTJS_METRICS}
 OTHER_STACKS = ["FastAPI", "Python", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def text_of(path: Path) -> str:
@@ -175,6 +175,11 @@ def metrics_cells(text: str, metric: str) -> list[str]:
     """Return the cells of the `## Metrics` row of one metric."""
     row = table_row(section(text, "Metrics"), f"`{metric}`")
     return [cell.strip() for cell in row.strip("|").split("|")]
+
+
+def profile_rule(path: Path, name: str) -> str:
+    """Return the text of one rule of a profile after its bold name."""
+    return bullet(text_of(path), name).strip()
 
 
 def source_names(text: str) -> list[str]:
@@ -360,25 +365,20 @@ def test_fastapi_metrics_name_the_skips() -> None:
 # The python-fastapi rules that the owner shaped at its spec gate.
 
 
-def fastapi_rule(name: str) -> str:
-    """Return the text of one python-fastapi rule after its bold name."""
-    return bullet(text_of(FASTAPI), name).strip()
-
-
 def test_database_rules_say_when_they_apply() -> None:
     """The SQLAlchemy and Alembic rules hold only for a project that has the tool."""
-    assert fastapi_rule("SQLAlchemy 2.0 style.").startswith(
+    assert profile_rule(FASTAPI, "SQLAlchemy 2.0 style.").startswith(
         "When the project uses SQLAlchemy"
     )
-    assert fastapi_rule("Schema changes through Alembic.").startswith(
+    assert profile_rule(FASTAPI, "Schema changes through Alembic.").startswith(
         "When the project has a relational database"
     )
 
 
 def test_cli_entry_point_may_read_the_environment_and_print() -> None:
     """Only the entry point of a command-line tool reads `os.environ` or prints."""
-    settings = fastapi_rule("Settings read once.")
-    printing = fastapi_rule("Logging, not print.")
+    settings = profile_rule(FASTAPI, "Settings read once.")
+    printing = profile_rule(FASTAPI, "Logging, not print.")
     assert (
         "No other code reads `os.environ`, except the entry point of a command-line"
         " tool" in settings
@@ -389,7 +389,7 @@ def test_cli_entry_point_may_read_the_environment_and_print() -> None:
 
 def test_broad_catches_name_the_three_places() -> None:
     """A re-raise around a library, a log at a loop top, and the app-level handler."""
-    text = fastapi_rule("Broad catches in three places only.")
+    text = profile_rule(FASTAPI, "Broad catches in three places only.")
     assert "raise <DomainError>(...) from error" in text
     assert "At the top of a loop or process" in text
     assert "`logger.exception`" in text
@@ -399,7 +399,7 @@ def test_broad_catches_name_the_three_places() -> None:
 
 def test_one_error_body_shape_covers_every_error() -> None:
     """The 404, 405, 422, and 500, the three handlers, and the 500 test client."""
-    text = fastapi_rule("One error body shape.")
+    text = profile_rule(FASTAPI, "One error body shape.")
     for status in ["404", "405", "422", "500"]:
         assert f"the {status}" in text, status
     assert "`app.add_exception_handler`" in text
@@ -414,11 +414,6 @@ def test_one_error_body_shape_covers_every_error() -> None:
 
 
 # The nextjs profile.
-
-
-def nextjs_rule(name: str) -> str:
-    """Return the text of one nextjs rule after its bold name."""
-    return bullet(text_of(NEXTJS), name).strip()
 
 
 def test_nextjs_first_sentence_names_only_nextjs() -> None:
@@ -458,7 +453,7 @@ def test_nextjs_profile_names_no_repo_and_no_email() -> None:
 
 def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
     """Async request APIs from 15; `proxy.ts` and no `next lint` from 16."""
-    text = nextjs_rule("The APIs of the installed Next.js version.")
+    text = profile_rule(NEXTJS, "The APIs of the installed Next.js version.")
     from_15 = text.split("From 15, ", 1)[1].split("From 16, ", 1)[0]
     from_16 = text.split("From 16, ", 1)[1]
     for api in ["`params`", "`searchParams`", "`cookies()`", "`headers()`"]:
@@ -470,13 +465,15 @@ def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
 
 def test_nextjs_rethrow_rule_names_unstable_rethrow() -> None:
     """A `catch` around `notFound()` or `redirect()` rethrows the control flow."""
-    assert "`unstable_rethrow(error)`" in nextjs_rule("Rethrow Next.js control flow.")
+    assert "`unstable_rethrow(error)`" in profile_rule(
+        NEXTJS, "Rethrow Next.js control flow."
+    )
 
 
 def test_nextjs_scripts_may_read_the_environment_and_print() -> None:
     """Only a script in `scripts/` reads `process.env` or prints its output."""
-    settings = nextjs_rule("Settings read once.")
-    console = nextjs_rule("No stray console output.")
+    settings = profile_rule(NEXTJS, "Settings read once.")
+    console = profile_rule(NEXTJS, "No stray console output.")
     assert "does not read `process.env`, except a script in `scripts/`" in settings
     assert "App code does not call `console.log`." in console
     assert "A script in `scripts/` may print" in console

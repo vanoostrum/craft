@@ -1,9 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Spec, build, and the fresh reviewer read the three layers of engineering rules."""
 
-import re
-
 from tests.skill_text import (
+    EMAIL,
     PROFILES,
     SHARED,
     SKILLS,
@@ -35,7 +34,6 @@ SHARED_RULE_NAMES = [
     "Add dependencies on purpose.",
 ]
 NAMED_WORKS = ["Fowler", "Ousterhout", "Google's code review guide", "Beck", "Martin"]
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 # Criterion 1: the shared rules.
