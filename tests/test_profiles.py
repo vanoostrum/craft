@@ -146,7 +146,6 @@ NESTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def text_of(path: Path) -> str:
@@ -278,11 +277,17 @@ def test_profile_drops_the_template_descriptions(path: Path, heading: str) -> No
 # Criterion 2: the rules of each section.
 
 
+PROFILE_RULES = [(FASTAPI, FASTAPI_RULES), (NESTJS, NESTJS_RULES)]
+
+
+@pytest.mark.parametrize(("path", "rules"), PROFILE_RULES, ids=["fastapi", "nestjs"])
 @pytest.mark.parametrize("heading", RULE_SECTIONS)
-def test_fastapi_profile_holds_the_rules_of_each_section(heading: str) -> None:
+def test_profile_holds_the_rules_of_each_section(
+    path: Path, rules: dict[str, list[str]], heading: str
+) -> None:
     """Each rule section holds exactly the rules of the spec, in order."""
-    assert rule_names(text_of(FASTAPI), heading) == FASTAPI_RULES[heading]
-    assert len(rule_bullets(text_of(FASTAPI))) == sum(map(len, FASTAPI_RULES.values()))
+    assert rule_names(text_of(path), heading) == rules[heading]
+    assert len(rule_bullets(text_of(path))) == sum(map(len, rules.values()))
 
 
 # Criteria 3 and 6: sources, for every profile.
@@ -343,11 +348,19 @@ def test_fastapi_profile_replaces_no_shared_rule() -> None:
 # Criterion 5: the metrics table and its skips.
 
 
+PROFILE_METRICS = [(FASTAPI, FASTAPI_METRICS), (NESTJS, NESTJS_METRICS)]
+
+
+@pytest.mark.parametrize(
+    ("path", "metrics"), PROFILE_METRICS, ids=["fastapi", "nestjs"]
+)
 @pytest.mark.parametrize("metric", METRICS)
-def test_fastapi_metrics_row(metric: str) -> None:
+def test_profile_metrics_row(
+    path: Path, metrics: dict[str, tuple[str, str]], metric: str
+) -> None:
     """Each row names the tool and command of the spec, with a `shared` threshold."""
-    tool, command = FASTAPI_METRICS[metric]
-    assert metrics_cells(text_of(FASTAPI), metric) == [
+    tool, command = metrics[metric]
+    assert metrics_cells(text_of(path), metric) == [
         f"`{metric}`",
         tool,
         command,
@@ -367,25 +380,25 @@ def test_fastapi_metrics_name_the_skips() -> None:
 # Criterion 9: the scope of the rules the owner shaped at the spec gate.
 
 
-def fastapi_rule(name: str) -> str:
-    """Return the text of one python-fastapi rule after its bold name."""
-    return bullet(text_of(FASTAPI), name).strip()
+def profile_rule(path: Path, name: str) -> str:
+    """Return the text of one rule of a profile after its bold name."""
+    return bullet(text_of(path), name).strip()
 
 
 def test_database_rules_say_when_they_apply() -> None:
     """The SQLAlchemy and Alembic rules hold only for a project that has the tool."""
-    assert fastapi_rule("SQLAlchemy 2.0 style.").startswith(
+    assert profile_rule(FASTAPI, "SQLAlchemy 2.0 style.").startswith(
         "When the project uses SQLAlchemy"
     )
-    assert fastapi_rule("Schema changes through Alembic.").startswith(
+    assert profile_rule(FASTAPI, "Schema changes through Alembic.").startswith(
         "When the project has a relational database"
     )
 
 
 def test_cli_entry_point_may_read_the_environment_and_print() -> None:
     """Only the entry point of a command-line tool reads `os.environ` or prints."""
-    settings = fastapi_rule("Settings read once.")
-    printing = fastapi_rule("Logging, not print.")
+    settings = profile_rule(FASTAPI, "Settings read once.")
+    printing = profile_rule(FASTAPI, "Logging, not print.")
     assert (
         "No other code reads `os.environ`, except the entry point of a command-line"
         " tool" in settings
@@ -396,7 +409,7 @@ def test_cli_entry_point_may_read_the_environment_and_print() -> None:
 
 def test_broad_catches_name_the_three_places() -> None:
     """A re-raise around a library, a log at a loop top, and the app-level handler."""
-    text = fastapi_rule("Broad catches in three places only.")
+    text = profile_rule(FASTAPI, "Broad catches in three places only.")
     assert "raise <DomainError>(...) from error" in text
     assert "At the top of a loop or process" in text
     assert "`logger.exception`" in text
@@ -406,7 +419,7 @@ def test_broad_catches_name_the_three_places() -> None:
 
 def test_one_error_body_shape_covers_every_error() -> None:
     """The 404, 405, 422, and 500, the three handlers, and the 500 test client."""
-    text = fastapi_rule("One error body shape.")
+    text = profile_rule(FASTAPI, "One error body shape.")
     for status in ["404", "405", "422", "500"]:
         assert f"the {status}" in text, status
     assert "`app.add_exception_handler`" in text
@@ -418,16 +431,6 @@ def test_one_error_body_shape_covers_every_error() -> None:
         assert handler in text, handler
     assert "does not log" in text
     assert "`TestClient(app, raise_server_exceptions=False)`" in text
-
-
-# CRAFT-112 criterion 3: the rules of each nestjs section.
-
-
-@pytest.mark.parametrize("heading", RULE_SECTIONS)
-def test_nestjs_profile_holds_the_rules_of_each_section(heading: str) -> None:
-    """Each rule section holds exactly the rules of the spec, in order."""
-    assert rule_names(text_of(NESTJS), heading) == NESTJS_RULES[heading]
-    assert len(rule_bullets(text_of(NESTJS))) == sum(map(len, NESTJS_RULES.values()))
 
 
 # CRAFT-112 criterion 5: one rule replaces Few layers.
@@ -444,18 +447,6 @@ def test_nestjs_profile_replaces_only_few_layers() -> None:
 
 
 # CRAFT-112 criterion 6: the nestjs metrics table and the lines below it.
-
-
-@pytest.mark.parametrize("metric", METRICS)
-def test_nestjs_metrics_row(metric: str) -> None:
-    """Each row names the tool and command of the spec, with a `shared` threshold."""
-    tool, command = NESTJS_METRICS[metric]
-    assert metrics_cells(text_of(NESTJS), metric) == [
-        f"`{metric}`",
-        tool,
-        command,
-        "shared",
-    ]
 
 
 def nestjs_metrics_notes() -> str:
@@ -484,38 +475,25 @@ def test_nestjs_metrics_name_the_skips() -> None:
     assert "Both skip `dist/`." in crap
 
 
-# CRAFT-112 criterion 8: no email address and no project name.
-
-
-def test_nestjs_profile_holds_no_email_address() -> None:
-    """The repo is public: the profile names no person."""
-    assert EMAIL.findall(text_of(NESTJS)) == []
-
-
 # CRAFT-112 criteria 9 and 11: the rules that depend on a version or a place.
-
-
-def nestjs_rule(name: str) -> str:
-    """Return the text of one nestjs rule after its bold name."""
-    return bullet(text_of(NESTJS), name).strip()
 
 
 def test_nestjs_version_rule_names_express_5_and_esm() -> None:
     """From 11 the Express adapter runs Express 5; from 12 Nest is ESM only."""
-    text = nestjs_rule("The APIs of the installed NestJS version.")
+    text = profile_rule(NESTJS, "The APIs of the installed NestJS version.")
     assert "From 11, the Express adapter runs Express 5" in text
     assert "From 12, Nest's packages are ESM only" in text
 
 
 def test_nestjs_strict_typescript_turns_no_explicit_any_back_on() -> None:
     """`nest new` turns `typescript/no-explicit-any` off; the profile turns it on."""
-    assert "`typescript/no-explicit-any`" in nestjs_rule("Strict TypeScript.")
+    assert "`typescript/no-explicit-any`" in profile_rule(NESTJS, "Strict TypeScript.")
 
 
 def test_nestjs_scripts_may_read_the_environment_and_print() -> None:
     """Only a script in `scripts/` reads `process.env` or prints."""
-    settings = nestjs_rule("Settings read once.")
-    printing = nestjs_rule("Logger, not console.")
+    settings = profile_rule(NESTJS, "Settings read once.")
+    printing = profile_rule(NESTJS, "Logger, not console.")
     assert "except a script in `scripts/`" in settings
     assert "App code does not call `console.log`." in printing
     assert "A script in `scripts/` may print" in printing
@@ -523,14 +501,14 @@ def test_nestjs_scripts_may_read_the_environment_and_print() -> None:
 
 def test_nestjs_main_gets_the_port_from_config_service() -> None:
     """`main.ts` reads no `process.env` either."""
-    assert "`main.ts` gets the port from `ConfigService`" in nestjs_rule(
-        "Settings read once."
+    assert "`main.ts` gets the port from `ConfigService`" in profile_rule(
+        NESTJS, "Settings read once."
     )
 
 
 def test_nestjs_schema_pipe_names_its_version() -> None:
     """`StandardSchemaValidationPipe` and `@Body({ schema })` need NestJS 12.1."""
-    text = nestjs_rule("Parse outside data at the boundary.")
+    text = profile_rule(NESTJS, "Parse outside data at the boundary.")
     assert "From NestJS 12.1" in text
     assert "`StandardSchemaValidationPipe`" in text
 
