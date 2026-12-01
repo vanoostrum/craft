@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Every stack profile follows `_template.md`; `python-fastapi` holds its rules."""
+"""Every stack profile follows `_template.md`, and holds the rules of its spec."""
 
 import re
 from pathlib import Path
@@ -78,6 +78,71 @@ FASTAPI_METRICS = {
     "file length": ("line count", "the line count of the file"),
 }
 
+NEXTJS = PROFILES / "nextjs.md"
+NEXTJS_RULES = {
+    "Structure": [
+        "The App Router only.",
+        "Logic in lib, not in app.",
+        "Server Components by default.",
+        "Read data in the server component.",
+        "Mark server-only modules.",
+        "Server Actions are public endpoints.",
+        "Settings read once.",
+        "Caching stated per route.",
+    ],
+    "Naming": [
+        "Kebab-case file names.",
+        "Test files named by their seam.",
+        "No grab-bag modules.",
+        "No barrel files.",
+    ],
+    "Libraries": [
+        "The APIs of the installed Next.js version.",
+        "pnpm with exact versions.",
+        "Strict TypeScript.",
+        "ESLint, Prettier, tsc, Vitest, and Playwright.",
+        "fetch, not an HTTP client package.",
+    ],
+    "Error handling": [
+        "Parse outside data at the boundary.",
+        "Expected failures are values.",
+        "An error page for the unexpected.",
+        "Rethrow Next.js control flow.",
+        "Check the error type in a catch.",
+        "No stray console output.",
+    ],
+}
+NEXTJS_METRICS = {
+    "complexity": (
+        "ESLint `complexity` rule",
+        (
+            "`pnpm exec eslint --rule 'complexity: [warn, 0]' --format json <files>`,"
+            " with the project's own ESLint config, so it parses TypeScript and TSX;"
+            " each `complexity` message gives one function's value"
+        ),
+    ),
+    "crap": (
+        "Vitest V8 coverage and ESLint",
+        (
+            "`pnpm exec vitest run --coverage --coverage.reporter=json"
+            " --coverage.include=<source paths>`, with the ESLint complexity of each"
+            " function; a module that no unit test imports counts as 0% covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`node_modules/.bin/jscpd --min-tokens 50 --format typescript,tsx"
+            " --reporters json --absolute <paths>`"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
+SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES}
+SPEC_METRICS = {FASTAPI: FASTAPI_METRICS, NEXTJS: NEXTJS_METRICS}
+OTHER_STACKS = ["FastAPI", "Python", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+
 
 def text_of(path: Path) -> str:
     """Return the text of a profile file."""
@@ -131,7 +196,7 @@ def uncited_rules(bullets: list[str], listed: list[str]) -> list[str]:
     return uncited
 
 
-# Criterion 8: the checks that hold for every profile.
+# The checks that hold for every profile.
 
 
 def test_profiles_folder_holds_a_profile() -> None:
@@ -251,33 +316,31 @@ def test_source_check_allows_replaces_and_catches_a_missing_source() -> None:
     assert uncited_rules([no_source, unlisted], listed) == [no_source, unlisted]
 
 
-# Criterion 2: the rules of each section.
+# The rules and metrics of the spec of each profile.
 
 
+@pytest.mark.parametrize("path", SPEC_RULES, ids=lambda p: p.stem)
 @pytest.mark.parametrize("heading", RULE_SECTIONS)
-def test_fastapi_profile_holds_the_rules_of_each_section(heading: str) -> None:
+def test_profile_holds_the_rules_of_each_section(path: Path, heading: str) -> None:
     """Each rule section holds exactly the rules of the spec, in order."""
-    assert rule_names(text_of(FASTAPI), heading) == FASTAPI_RULES[heading]
-    assert len(rule_bullets(text_of(FASTAPI))) == sum(map(len, FASTAPI_RULES.values()))
+    rules = SPEC_RULES[path]
+    assert rule_names(text_of(path), heading) == rules[heading]
+    assert len(rule_bullets(text_of(path))) == sum(map(len, rules.values()))
 
 
-# Criterion 4: no rule replaces a shared rule.
-
-
-def test_fastapi_profile_replaces_no_shared_rule() -> None:
+@pytest.mark.parametrize("path", SPEC_RULES, ids=lambda p: p.stem)
+def test_profile_replaces_no_shared_rule(path: Path) -> None:
     """The profile narrows shared rules, and replaces none."""
-    for line in rule_bullets(text_of(FASTAPI)):
+    for line in rule_bullets(text_of(path)):
         assert "Replaces:" not in line, line
 
 
-# Criterion 5: the metrics table and its skips.
-
-
+@pytest.mark.parametrize("path", SPEC_METRICS, ids=lambda p: p.stem)
 @pytest.mark.parametrize("metric", METRICS)
-def test_fastapi_metrics_row(metric: str) -> None:
+def test_profile_metrics_row(path: Path, metric: str) -> None:
     """Each row names the tool and command of the spec, with a `shared` threshold."""
-    tool, command = FASTAPI_METRICS[metric]
-    assert metrics_cells(text_of(FASTAPI), metric) == [
+    tool, command = SPEC_METRICS[path][metric]
+    assert metrics_cells(text_of(path), metric) == [
         f"`{metric}`",
         tool,
         command,
@@ -294,7 +357,7 @@ def test_fastapi_metrics_name_the_skips() -> None:
     assert "`**/alembic/versions/`" in skips
 
 
-# Criterion 9: the scope of the rules the owner shaped at the spec gate.
+# The python-fastapi rules that the owner shaped at its spec gate.
 
 
 def fastapi_rule(name: str) -> str:
@@ -348,3 +411,72 @@ def test_one_error_body_shape_covers_every_error() -> None:
         assert handler in text, handler
     assert "does not log" in text
     assert "`TestClient(app, raise_server_exceptions=False)`" in text
+
+
+# The nextjs profile.
+
+
+def nextjs_rule(name: str) -> str:
+    """Return the text of one nextjs rule after its bold name."""
+    return bullet(text_of(NEXTJS), name).strip()
+
+
+def test_nextjs_first_sentence_names_only_nextjs() -> None:
+    """The profile says it is for Next.js, and names no other stack."""
+    first = text_of(NEXTJS).split("\n\n", 2)[1].split(". ", 1)[0]
+    assert "Next.js" in first
+    for stack in OTHER_STACKS:
+        assert stack not in first, stack
+
+
+def test_nextjs_metrics_name_the_function_form_and_the_skips() -> None:
+    """Anonymous functions by line through the diff hunks, and each metric's skips."""
+    notes = section(text_of(NEXTJS), "Metrics").split("| shared |\n\n", 1)[1]
+    assert "`<path>:<line>`" in notes
+    assert "hunks of `git diff <merge base>`" in notes
+    assert "`crap` skips the `app/` folder, the tests, and `scripts/`" in notes
+    assert (
+        "`duplication` skips the tests: `e2e/`, `tests/`, and `**/*.test.ts`" in notes
+    )
+    assert "Both skip `.next/` and `next-env.d.ts`." in notes
+
+
+def test_nextjs_sources_list_the_nextjs_docs_first() -> None:
+    """The official Next.js docs come before every other source."""
+    names = source_names(text_of(NEXTJS))
+    docs = [name for name in names if name.startswith("Next.js ")]
+    assert docs
+    assert names[: len(docs)] == docs
+
+
+def test_nextjs_profile_names_no_repo_and_no_email() -> None:
+    """The repo is public: no project repo name and no email address."""
+    text = text_of(NEXTJS)
+    assert "craft-console" not in text
+    assert EMAIL.search(text) is None
+
+
+def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
+    """Async request APIs from 15; `proxy.ts` and no `next lint` from 16."""
+    text = nextjs_rule("The APIs of the installed Next.js version.")
+    from_15 = text.split("From 15, ", 1)[1].split("From 16, ", 1)[0]
+    from_16 = text.split("From 16, ", 1)[1]
+    for api in ["`params`", "`searchParams`", "`cookies()`", "`headers()`"]:
+        assert api in from_15, api
+    assert "async" in from_15
+    assert "`proxy.ts` replaces `middleware.ts`" in from_16
+    assert "`next lint` is gone" in from_16
+
+
+def test_nextjs_rethrow_rule_names_unstable_rethrow() -> None:
+    """A `catch` around `notFound()` or `redirect()` rethrows the control flow."""
+    assert "`unstable_rethrow(error)`" in nextjs_rule("Rethrow Next.js control flow.")
+
+
+def test_nextjs_scripts_may_read_the_environment_and_print() -> None:
+    """Only a script in `scripts/` reads `process.env` or prints its output."""
+    settings = nextjs_rule("Settings read once.")
+    console = nextjs_rule("No stray console output.")
+    assert "does not read `process.env`, except a script in `scripts/`" in settings
+    assert "App code does not call `console.log`." in console
+    assert "A script in `scripts/` may print" in console
