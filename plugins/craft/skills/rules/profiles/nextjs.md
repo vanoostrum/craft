@@ -56,13 +56,13 @@ jscpd is a dev dependency at an exact version, added with `pnpm add --save-dev -
 
 ## Sources
 
-- Next.js Project Structure: [Project Structure and Organization](https://nextjs.org/docs/app/getting-started/project-structure)
+- Next.js Project Structure: [Project structure and organization](https://nextjs.org/docs/app/getting-started/project-structure)
 - Next.js Server and Client Components: [Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
 - Next.js Fetching Data: [Fetching Data](https://nextjs.org/docs/app/getting-started/fetching-data)
 - Next.js Route Handlers: [route.js](https://nextjs.org/docs/app/api-reference/file-conventions/route)
 - Next.js Data Security: [How to think about data security in Next.js](https://nextjs.org/docs/app/guides/data-security)
 - Next.js Environment Variables: [How to use environment variables in Next.js](https://nextjs.org/docs/app/guides/environment-variables)
-- Next.js Caching: [Caching in Next.js](https://nextjs.org/docs/app/guides/caching)
+- Next.js Caching: [Caching](https://nextjs.org/docs/app/getting-started/caching)
 - Next.js Route Segment Config: [Route Segment Config](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config)
 - Next.js optimizePackageImports: [optimizePackageImports](https://nextjs.org/docs/app/api-reference/config/next-config-js/optimizePackageImports)
 - Next.js Absolute Imports and Module Path Aliases: [Set up absolute imports and module path aliases](https://nextjs.org/docs/app/getting-started/installation#set-up-absolute-imports-and-module-path-aliases)
