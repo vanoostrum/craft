@@ -44,11 +44,9 @@ def test_swift_ios_sources_list_the_api_design_guidelines_first() -> None:
     assert source_names(text_of(SWIFT_IOS))[0] == "Swift API Design Guidelines"
 
 
-def test_swift_ios_profile_names_no_nap_time() -> None:
-    """The repo name `nap-time`, and the whole words nap and naps, do not occur."""
-    text = text_of(SWIFT_IOS)
-    assert "nap-time" not in text
-    assert re.search(r"\bnaps?\b", text, re.IGNORECASE) is None
+def test_swift_ios_profile_names_no_nap() -> None:
+    """The profile is generic: the whole words nap and naps do not occur."""
+    assert re.search(r"\bnaps?\b", text_of(SWIFT_IOS), re.IGNORECASE) is None
 
 
 def test_swift_ios_concurrency_rules_name_the_swift_6_tools() -> None:
@@ -74,19 +72,6 @@ def test_swift_ios_dependency_rule_allows_two_kinds_of_exception() -> None:
     assert "has two implementations: the real type and a test fake" in text
     assert "Do not add a `static let shared` singleton of your own type." in text
     assert "an instance that an object the system creates must read" in text
-
-
-def test_swift_ios_feature_rules_start_with_their_condition() -> None:
-    """A rule that needs a generated project, a store, or CloudKit says so first."""
-    assert profile_rule(SWIFT_IOS, "A generated Xcode project.").startswith(
-        "When the project generates"
-    )
-    assert profile_rule(SWIFT_IOS, "SwiftData or Core Data.").startswith(
-        "When the app stores data"
-    )
-    assert profile_rule(SWIFT_IOS, "A CloudKit schema only grows.").startswith(
-        "When the app syncs with CloudKit"
-    )
 
 
 def test_swift_ios_store_rules() -> None:

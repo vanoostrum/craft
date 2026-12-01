@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
-    EMAIL,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
@@ -30,7 +29,14 @@ METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 CITED = re.compile(r" Source: (.+?)\.(?: Replaces: engineering\.md \*\*.+?\*\*)?$")
-PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
+PROJECT_NAMES = [
+    "LibRag",
+    "Craft Console",
+    "craft-console",
+    "NapTime",
+    "Nap Time",
+    "nap-time",
+]
 
 FASTAPI = PROFILES / "python-fastapi.md"
 FASTAPI_RULES = {
@@ -296,6 +302,17 @@ SPEC_REPLACES = {
 }
 STACK_NAMES = {NEXTJS: ["Next.js"], NESTJS: ["NestJS"], SWIFT_IOS: ["Swift", "iOS"]}
 CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
+# The rules that hold only for a project with a tool or a feature, and the
+# condition that each one starts with.
+FEATURE_CONDITIONS = {
+    (FASTAPI, "SQLAlchemy 2.0 style."): "When the project uses SQLAlchemy",
+    (FASTAPI, "Schema changes through Alembic."): (
+        "When the project has a relational database"
+    ),
+    (SWIFT_IOS, "A generated Xcode project."): "When the project generates",
+    (SWIFT_IOS, "SwiftData or Core Data."): "When the app stores data",
+    (SWIFT_IOS, "A CloudKit schema only grows."): "When the app syncs with CloudKit",
+}
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 
 
@@ -513,14 +530,12 @@ def test_fastapi_metrics_name_the_skips() -> None:
 # The python-fastapi rules that the owner shaped at its spec gate.
 
 
-def test_database_rules_say_when_they_apply() -> None:
-    """The SQLAlchemy and Alembic rules hold only for a project that has the tool."""
-    assert profile_rule(FASTAPI, "SQLAlchemy 2.0 style.").startswith(
-        "When the project uses SQLAlchemy"
-    )
-    assert profile_rule(FASTAPI, "Schema changes through Alembic.").startswith(
-        "When the project has a relational database"
-    )
+@pytest.mark.parametrize(
+    ("path", "name"), FEATURE_CONDITIONS, ids=lambda v: getattr(v, "stem", v)
+)
+def test_feature_rule_starts_with_its_condition(path: Path, name: str) -> None:
+    """A rule that needs a tool or a feature says so first."""
+    assert profile_rule(path, name).startswith(FEATURE_CONDITIONS[path, name])
 
 
 def test_cli_entry_point_may_read_the_environment_and_print() -> None:
@@ -598,13 +613,6 @@ def test_sources_list_the_stack_docs_first(path: Path) -> None:
     docs = [name for name in names if name.startswith(f"{STACK_NAMES[path][0]} ")]
     assert docs
     assert names[: len(docs)] == docs
-
-
-def test_nextjs_profile_names_no_repo_and_no_email() -> None:
-    """The repo is public: no project repo name and no email address."""
-    text = text_of(NEXTJS)
-    assert "craft-console" not in text
-    assert EMAIL.search(text) is None
 
 
 def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
