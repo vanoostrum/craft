@@ -163,7 +163,8 @@ def profile_rule(path: Path, name: str) -> str:
 def source_entries(text: str) -> list[tuple[str, str]]:
     """Return the short name and the URL of each `## Sources` bullet of a profile."""
     lines = section(text, "Sources").splitlines()
-    return [m.groups() for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
+    matches = (SOURCE_ENTRY.fullmatch(line) for line in lines)
+    return [(m.group(1), m.group(2)) for m in matches if m]
 
 
 def source_names(text: str) -> list[str]:
