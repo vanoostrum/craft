@@ -11,12 +11,16 @@ from tests.skill_text import (
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
+    SOURCE_ENTRY,
     TEMPLATE,
-    bullet,
     has_profile_sections,
+    metrics_notes,
+    profile_rule,
     section,
     shared_rule_names,
+    source_names,
     table_row,
+    text_of,
 )
 
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
@@ -24,7 +28,6 @@ RULE_SECTIONS = ["Structure", "Naming", "Libraries", "Error handling"]
 METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
-SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
 CITED = re.compile(r" Source: (.+?)\.(?: Replaces: engineering\.md \*\*.+?\*\*)?$")
 PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
 
@@ -206,23 +209,105 @@ NESTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
-SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES, NESTJS: NESTJS_RULES}
+KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
+KOTLIN_ANDROID_RULES = {
+    "Structure": [
+        "One activity with Compose screens.",
+        "A ViewModel per screen.",
+        "Data through repositories.",
+        "Use cases only for shared logic.",
+        "ViewModels without Android types.",
+        "State, not one-off events.",
+        "Constructor injection.",
+        "Dispatchers and the clock are inputs.",
+        "No GlobalScope.",
+    ],
+    "Naming": [
+        "The Kotlin coding conventions.",
+        "No grab-bag files.",
+        "Names from the architecture guide.",
+        "The narrowest visibility.",
+        "Tests named by behavior.",
+    ],
+    "Libraries": [
+        "The APIs of the installed AGP and Kotlin versions.",
+        "A version catalog with exact versions.",
+        "Jetpack Compose for UI.",
+        "Coroutines and Flow, not callbacks.",
+        "Hilt or manual injection.",
+        "kotlinx.serialization for JSON.",
+        "Room and DataStore.",
+        "Room migrations, never destructive.",
+        "Android Lint and ktlint.",
+        "Local tests with fakes.",
+        "Log without personal data.",
+    ],
+    "Error handling": [
+        "Exceptions for failures, values for outcomes.",
+        "Never swallow cancellation.",
+        "Catch specific exceptions.",
+        "No !! on run-time nulls.",
+        "Tell the user what failed.",
+        "Parse outside data at the boundary.",
+    ],
+}
+KOTLIN_ANDROID_METRICS = {
+    "complexity": (
+        "detekt `CyclomaticComplexMethod` rule",
+        (
+            "`java -jar detekt-cli-<version>-all.jar --input <paths> --config <metric"
+            " config> --report xml:<report>`, with an exact detekt version and a metric"
+            " config in which `CyclomaticComplexMethod` is the only active rule, with"
+            " `threshold: 1` and `ignoreNestingFunctions: true`; each finding gives one"
+            " function's value; the report reads the XML and ignores exit code 2, which"
+            " detekt returns when the findings pass `build: maxIssues`"
+        ),
+    ),
+    "crap": (
+        "Kover and detekt",
+        (
+            "`./gradlew koverXmlReport<Variant>`, such as `koverXmlReportDebug`, in an"
+            " Android module, and `./gradlew koverXmlReport` in a Kotlin JVM module,"
+            " with the Kover plugin at an exact version; a function's coverage comes"
+            " from the per-line counters of its source file in the XML, over the lines"
+            " from its first line to its last line, so the lambdas inside it count;"
+            " with the detekt complexity of each function; a class that no local test"
+            " loads counts as 0% covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`npx --yes jscpd@<version> --min-tokens 50 --format kotlin --reporters"
+            " json --absolute <paths>`, with an exact version that the project pins"
+            " in its verify skill and CI"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
+SPEC_RULES = {
+    FASTAPI: FASTAPI_RULES,
+    NEXTJS: NEXTJS_RULES,
+    NESTJS: NESTJS_RULES,
+    KOTLIN_ANDROID: KOTLIN_ANDROID_RULES,
+}
 SPEC_METRICS = {
     FASTAPI: FASTAPI_METRICS,
     NEXTJS: NEXTJS_METRICS,
     NESTJS: NESTJS_METRICS,
+    KOTLIN_ANDROID: KOTLIN_ANDROID_METRICS,
 }
 SPEC_REPLACES = {
     NESTJS: {"Controller, service, and the ORM's repository.": "Few layers."}
 }
-STACK_NAMES = {NEXTJS: "Next.js", NESTJS: "NestJS"}
+# The stack names that the first sentence of a profile holds; the first names its docs.
+STACK_NAMES = {
+    NEXTJS: ["Next.js"],
+    NESTJS: ["NestJS"],
+    KOTLIN_ANDROID: ["Kotlin", "Android"],
+}
 CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
-
-
-def text_of(path: Path) -> str:
-    """Return the text of a profile file."""
-    return path.read_text(encoding="utf-8")
 
 
 def rule_bullets(text: str) -> list[str]:
@@ -251,17 +336,6 @@ def metrics_cells(text: str, metric: str) -> list[str]:
     """Return the cells of the `## Metrics` row of one metric."""
     row = table_row(section(text, "Metrics"), f"`{metric}`")
     return [cell.strip() for cell in row.strip("|").split("|")]
-
-
-def profile_rule(path: Path, name: str) -> str:
-    """Return the text of one rule of a profile after its bold name."""
-    return bullet(text_of(path), name).strip()
-
-
-def source_names(text: str) -> list[str]:
-    """Return the short names that `## Sources` of a profile lists."""
-    lines = section(text, "Sources").splitlines()
-    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
 
 
 def uncited_rules(bullets: list[str], listed: list[str]) -> list[str]:
@@ -500,17 +574,11 @@ def test_one_error_body_shape_covers_every_error() -> None:
 def test_first_sentence_names_only_its_stack(path: Path) -> None:
     """The profile says which stack it is for, and names no other stack."""
     first = text_of(path).split("\n\n", 2)[1].split(". ", 1)[0]
-    stack = STACK_NAMES[path]
-    assert stack in first
-    for other in STACKS:
-        if other != stack:
-            assert other not in first, other
-
-
-def metrics_notes(path: Path) -> str:
-    """Return the text of `## Metrics` below its table."""
-    lines = section(text_of(path), "Metrics").splitlines()
-    return "\n".join(line for line in lines if not line.startswith("|"))
+    names = STACK_NAMES[path]
+    for name in names:
+        assert name in first, name
+    for other in set(STACKS) - set(names):
+        assert other not in first, other
 
 
 @pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
@@ -536,7 +604,7 @@ def test_nextjs_metrics_name_the_skips() -> None:
 def test_sources_list_the_stack_docs_first(path: Path) -> None:
     """The official docs of the stack come before every other source."""
     names = source_names(text_of(path))
-    docs = [name for name in names if name.startswith(f"{STACK_NAMES[path]} ")]
+    docs = [name for name in names if name.startswith(f"{STACK_NAMES[path][0]} ")]
     assert docs
     assert names[: len(docs)] == docs
 

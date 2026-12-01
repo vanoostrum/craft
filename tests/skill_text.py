@@ -31,6 +31,8 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 # An email address, which no rule file holds: the repo is public.
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# A bullet of `## Sources` in a stack profile, and its short name.
+SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -146,3 +148,30 @@ def has_profile_sections(text: str) -> bool:
     """Return whether `text` holds each section of a stack profile, in order."""
     positions = [text.find(f"\n## {name}\n") for name in PROFILE_SECTIONS]
     return -1 not in positions and positions == sorted(positions)
+
+
+def text_of(path: Path) -> str:
+    """Return the text of a profile file."""
+    return path.read_text(encoding="utf-8")
+
+
+def profile_rule(path: Path, name: str) -> str:
+    """Return the text of one rule of a profile after its bold name."""
+    return bullet(text_of(path), name).strip()
+
+
+def source_entries(text: str) -> list[tuple[str, str]]:
+    """Return the short name and the URL of each `## Sources` bullet of a profile."""
+    lines = section(text, "Sources").splitlines()
+    return [m.groups() for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
+
+
+def source_names(text: str) -> list[str]:
+    """Return the short names that `## Sources` of a profile lists."""
+    return [name for name, _ in source_entries(text)]
+
+
+def metrics_notes(path: Path) -> str:
+    """Return the text of `## Metrics` below its table."""
+    lines = section(text_of(path), "Metrics").splitlines()
+    return "\n".join(line for line in lines if not line.startswith("|"))
