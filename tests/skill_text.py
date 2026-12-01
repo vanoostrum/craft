@@ -29,6 +29,8 @@ METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_repo
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 # A rule bullet of a rule file, and its bold name.
 RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
+# An email address, which no rule file holds: the repo is public.
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def git(repo: Path, *args: str) -> str:

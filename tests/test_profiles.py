@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Every stack profile follows `_template.md`; `python-fastapi` holds its rules."""
+"""Every stack profile follows `_template.md`, and holds the rules of its spec."""
 
 import re
 from pathlib import Path
@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
+    EMAIL,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
@@ -24,6 +25,7 @@ METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
+CITED = re.compile(r" Source: (.+?)\.(?: Replaces: engineering\.md \*\*.+?\*\*)?$")
 PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
 
 FASTAPI = PROFILES / "python-fastapi.md"
@@ -77,6 +79,70 @@ FASTAPI_METRICS = {
     "file length": ("line count", "the line count of the file"),
 }
 
+NEXTJS = PROFILES / "nextjs.md"
+NEXTJS_RULES = {
+    "Structure": [
+        "The App Router only.",
+        "Logic in lib, not in app.",
+        "Server Components by default.",
+        "Read data in the server component.",
+        "Mark server-only modules.",
+        "Server Actions are public endpoints.",
+        "Settings read once.",
+        "Caching stated per route.",
+    ],
+    "Naming": [
+        "Kebab-case file names.",
+        "Test files named by their seam.",
+        "No grab-bag modules.",
+        "No barrel files.",
+    ],
+    "Libraries": [
+        "The APIs of the installed Next.js version.",
+        "pnpm with exact versions.",
+        "Strict TypeScript.",
+        "ESLint, Prettier, tsc, Vitest, and Playwright.",
+        "fetch, not an HTTP client package.",
+    ],
+    "Error handling": [
+        "Parse outside data at the boundary.",
+        "Expected failures are values.",
+        "An error page for the unexpected.",
+        "Rethrow Next.js control flow.",
+        "Check the error type in a catch.",
+        "No stray console output.",
+    ],
+}
+NEXTJS_METRICS = {
+    "complexity": (
+        "ESLint `complexity` rule",
+        (
+            "`pnpm exec eslint --rule 'complexity: [warn, 0]' --format json <files>`,"
+            " with the project's own ESLint config, so it parses TypeScript and TSX;"
+            " each `complexity` message gives one function's value"
+        ),
+    ),
+    "crap": (
+        "Vitest V8 coverage and ESLint",
+        (
+            "`pnpm exec vitest run --coverage --coverage.reporter=json"
+            " --coverage.include=<source paths>`, with the ESLint complexity of each"
+            " function; a module that no unit test imports counts as 0% covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`node_modules/.bin/jscpd --min-tokens 50 --format typescript,tsx"
+            " --reporters json --absolute <paths>`"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
+SPEC_RULES = {FASTAPI: FASTAPI_RULES, NEXTJS: NEXTJS_RULES}
+SPEC_METRICS = {FASTAPI: FASTAPI_METRICS, NEXTJS: NEXTJS_METRICS}
+OTHER_STACKS = ["FastAPI", "Python", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
+
 
 def text_of(path: Path) -> str:
     """Return the text of a profile file."""
@@ -111,7 +177,31 @@ def metrics_cells(text: str, metric: str) -> list[str]:
     return [cell.strip() for cell in row.strip("|").split("|")]
 
 
-# Criterion 8: the checks that hold for every profile.
+def profile_rule(path: Path, name: str) -> str:
+    """Return the text of one rule of a profile after its bold name."""
+    return bullet(text_of(path), name).strip()
+
+
+def source_names(text: str) -> list[str]:
+    """Return the short names that `## Sources` of a profile lists."""
+    lines = section(text, "Sources").splitlines()
+    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
+
+
+def uncited_rules(bullets: list[str], listed: list[str]) -> list[str]:
+    """Return each rule that does not end with `Source:` and names from `listed`.
+
+    A rule that overrides a shared rule ends with `Replaces:` after its `Source:`.
+    """
+    uncited = []
+    for line in bullets:
+        match = CITED.search(line)
+        if not match or not set(match.group(1).split("; ")) <= set(listed):
+            uncited.append(line)
+    return uncited
+
+
+# The checks that hold for every profile.
 
 
 def test_profiles_folder_holds_a_profile() -> None:
@@ -176,17 +266,15 @@ def test_profile_names_no_project(path: Path) -> None:
         assert name not in text, name
 
 
-# Criterion 1: the shape of the python-fastapi profile.
-
-
-def test_fastapi_profile_keeps_the_template_intro() -> None:
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_profile_keeps_the_template_intro(path: Path) -> None:
     """The title, the layer order, and the rule format stay; the template note goes."""
-    intro = text_of(FASTAPI).split("\n## ", 1)[0]
+    intro = text_of(path).split("\n## ", 1)[0]
     template_intro = TEMPLATE.read_text(encoding="utf-8").split("\n## ", 1)[0]
     rule_format = next(
         p for p in template_intro.split("\n\n") if p.startswith("Each rule")
     )
-    assert intro.startswith("# python-fastapi profile\n")
+    assert intro.startswith(f"# {path.stem} profile\n")
     assert (
         "This profile wins over the shared rules in `engineering.md`, and the project"
         " rules in `docs/engineering.md` win over it (`docs/adr/0011`)." in intro
@@ -195,68 +283,69 @@ def test_fastapi_profile_keeps_the_template_intro() -> None:
     assert "This file is a template" not in intro
 
 
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
 @pytest.mark.parametrize("heading", PROFILE_SECTIONS)
-def test_fastapi_profile_drops_the_template_descriptions(heading: str) -> None:
+def test_profile_drops_the_template_descriptions(path: Path, heading: str) -> None:
     """The description paragraph of each template section is gone."""
     description = section(TEMPLATE.read_text(encoding="utf-8"), heading).strip()
-    assert description not in text_of(FASTAPI)
+    assert description not in text_of(path)
 
 
-# Criterion 2: the rules of each section.
-
-
-@pytest.mark.parametrize("heading", RULE_SECTIONS)
-def test_fastapi_profile_holds_the_rules_of_each_section(heading: str) -> None:
-    """Each rule section holds exactly the rules of the spec, in order."""
-    assert rule_names(text_of(FASTAPI), heading) == FASTAPI_RULES[heading]
-    assert len(rule_bullets(text_of(FASTAPI))) == sum(map(len, FASTAPI_RULES.values()))
-
-
-# Criteria 3 and 6: sources.
-
-
-def source_names() -> list[str]:
-    """Return the short names that `## Sources` lists."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
-    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
-
-
-def test_fastapi_sources_have_a_title_and_an_https_url() -> None:
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_sources_have_a_title_and_an_https_url(path: Path) -> None:
     """Each bullet of `## Sources` is `- <short name>: [<title>](https://...)`."""
-    lines = section(text_of(FASTAPI), "Sources").splitlines()
+    lines = section(text_of(path), "Sources").splitlines()
     bullets = [line for line in lines if line.startswith("- ")]
     assert bullets
     for line in bullets:
         assert SOURCE_ENTRY.fullmatch(line), line
 
 
-def test_fastapi_rules_cite_listed_sources() -> None:
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_rules_cite_listed_sources(path: Path) -> None:
     """Each rule ends with `Source:` and short names that `## Sources` lists."""
-    listed = set(source_names())
-    for line in rule_bullets(text_of(FASTAPI)):
-        match = re.search(r" Source: (.+)\.$", line)
-        assert match, line
-        for name in match.group(1).split("; "):
-            assert name in listed, (name, line)
+    text = text_of(path)
+    assert uncited_rules(rule_bullets(text), source_names(text)) == []
 
 
-# Criterion 4: no rule replaces a shared rule.
+def test_source_check_allows_replaces_and_catches_a_missing_source() -> None:
+    """A trailing `Replaces:` passes; no `Source:` or an unlisted name fails."""
+    listed = ["Sample docs"]
+    replaces = (
+        "- **Sample.** Text. Source: Sample docs."
+        " Replaces: engineering.md **Catch narrowly.**"
+    )
+    no_source = "- **Sample.** Text."
+    unlisted = "- **Sample.** Text. Source: Other docs."
+    assert uncited_rules([replaces], listed) == []
+    assert uncited_rules([no_source, unlisted], listed) == [no_source, unlisted]
 
 
-def test_fastapi_profile_replaces_no_shared_rule() -> None:
+# The rules and metrics of the spec of each profile.
+
+
+@pytest.mark.parametrize("path", SPEC_RULES, ids=lambda p: p.stem)
+@pytest.mark.parametrize("heading", RULE_SECTIONS)
+def test_profile_holds_the_rules_of_each_section(path: Path, heading: str) -> None:
+    """Each rule section holds exactly the rules of the spec, in order."""
+    rules = SPEC_RULES[path]
+    assert rule_names(text_of(path), heading) == rules[heading]
+    assert len(rule_bullets(text_of(path))) == sum(map(len, rules.values()))
+
+
+@pytest.mark.parametrize("path", SPEC_RULES, ids=lambda p: p.stem)
+def test_profile_replaces_no_shared_rule(path: Path) -> None:
     """The profile narrows shared rules, and replaces none."""
-    for line in rule_bullets(text_of(FASTAPI)):
+    for line in rule_bullets(text_of(path)):
         assert "Replaces:" not in line, line
 
 
-# Criterion 5: the metrics table and its skips.
-
-
+@pytest.mark.parametrize("path", SPEC_METRICS, ids=lambda p: p.stem)
 @pytest.mark.parametrize("metric", METRICS)
-def test_fastapi_metrics_row(metric: str) -> None:
+def test_profile_metrics_row(path: Path, metric: str) -> None:
     """Each row names the tool and command of the spec, with a `shared` threshold."""
-    tool, command = FASTAPI_METRICS[metric]
-    assert metrics_cells(text_of(FASTAPI), metric) == [
+    tool, command = SPEC_METRICS[path][metric]
+    assert metrics_cells(text_of(path), metric) == [
         f"`{metric}`",
         tool,
         command,
@@ -273,28 +362,23 @@ def test_fastapi_metrics_name_the_skips() -> None:
     assert "`**/alembic/versions/`" in skips
 
 
-# Criterion 9: the scope of the rules the owner shaped at the spec gate.
-
-
-def fastapi_rule(name: str) -> str:
-    """Return the text of one python-fastapi rule after its bold name."""
-    return bullet(text_of(FASTAPI), name).strip()
+# The python-fastapi rules that the owner shaped at its spec gate.
 
 
 def test_database_rules_say_when_they_apply() -> None:
     """The SQLAlchemy and Alembic rules hold only for a project that has the tool."""
-    assert fastapi_rule("SQLAlchemy 2.0 style.").startswith(
+    assert profile_rule(FASTAPI, "SQLAlchemy 2.0 style.").startswith(
         "When the project uses SQLAlchemy"
     )
-    assert fastapi_rule("Schema changes through Alembic.").startswith(
+    assert profile_rule(FASTAPI, "Schema changes through Alembic.").startswith(
         "When the project has a relational database"
     )
 
 
 def test_cli_entry_point_may_read_the_environment_and_print() -> None:
     """Only the entry point of a command-line tool reads `os.environ` or prints."""
-    settings = fastapi_rule("Settings read once.")
-    printing = fastapi_rule("Logging, not print.")
+    settings = profile_rule(FASTAPI, "Settings read once.")
+    printing = profile_rule(FASTAPI, "Logging, not print.")
     assert (
         "No other code reads `os.environ`, except the entry point of a command-line"
         " tool" in settings
@@ -305,7 +389,7 @@ def test_cli_entry_point_may_read_the_environment_and_print() -> None:
 
 def test_broad_catches_name_the_three_places() -> None:
     """A re-raise around a library, a log at a loop top, and the app-level handler."""
-    text = fastapi_rule("Broad catches in three places only.")
+    text = profile_rule(FASTAPI, "Broad catches in three places only.")
     assert "raise <DomainError>(...) from error" in text
     assert "At the top of a loop or process" in text
     assert "`logger.exception`" in text
@@ -315,7 +399,7 @@ def test_broad_catches_name_the_three_places() -> None:
 
 def test_one_error_body_shape_covers_every_error() -> None:
     """The 404, 405, 422, and 500, the three handlers, and the 500 test client."""
-    text = fastapi_rule("One error body shape.")
+    text = profile_rule(FASTAPI, "One error body shape.")
     for status in ["404", "405", "422", "500"]:
         assert f"the {status}" in text, status
     assert "`app.add_exception_handler`" in text
@@ -327,3 +411,69 @@ def test_one_error_body_shape_covers_every_error() -> None:
         assert handler in text, handler
     assert "does not log" in text
     assert "`TestClient(app, raise_server_exceptions=False)`" in text
+
+
+# The nextjs profile.
+
+
+def test_nextjs_first_sentence_names_only_nextjs() -> None:
+    """The profile says it is for Next.js, and names no other stack."""
+    first = text_of(NEXTJS).split("\n\n", 2)[1].split(". ", 1)[0]
+    assert "Next.js" in first
+    for stack in OTHER_STACKS:
+        assert stack not in first, stack
+
+
+def test_nextjs_metrics_name_the_function_form_and_the_skips() -> None:
+    """Anonymous functions by line through the diff hunks, and each metric's skips."""
+    notes = section(text_of(NEXTJS), "Metrics").split("| shared |\n\n", 1)[1]
+    assert "`<path>:<line>`" in notes
+    assert "hunks of `git diff <merge base>`" in notes
+    assert "`crap` skips the `app/` folder, the tests, and `scripts/`" in notes
+    assert (
+        "`duplication` skips the tests: `e2e/`, `tests/`, and `**/*.test.ts`" in notes
+    )
+    assert "Both skip `.next/` and `next-env.d.ts`." in notes
+
+
+def test_nextjs_sources_list_the_nextjs_docs_first() -> None:
+    """The official Next.js docs come before every other source."""
+    names = source_names(text_of(NEXTJS))
+    docs = [name for name in names if name.startswith("Next.js ")]
+    assert docs
+    assert names[: len(docs)] == docs
+
+
+def test_nextjs_profile_names_no_repo_and_no_email() -> None:
+    """The repo is public: no project repo name and no email address."""
+    text = text_of(NEXTJS)
+    assert "craft-console" not in text
+    assert EMAIL.search(text) is None
+
+
+def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
+    """Async request APIs from 15; `proxy.ts` and no `next lint` from 16."""
+    text = profile_rule(NEXTJS, "The APIs of the installed Next.js version.")
+    from_15 = text.split("From 15, ", 1)[1].split("From 16, ", 1)[0]
+    from_16 = text.split("From 16, ", 1)[1]
+    for api in ["`params`", "`searchParams`", "`cookies()`", "`headers()`"]:
+        assert api in from_15, api
+    assert "async" in from_15
+    assert "`proxy.ts` replaces `middleware.ts`" in from_16
+    assert "`next lint` is gone" in from_16
+
+
+def test_nextjs_rethrow_rule_names_unstable_rethrow() -> None:
+    """A `catch` around `notFound()` or `redirect()` rethrows the control flow."""
+    assert "`unstable_rethrow(error)`" in profile_rule(
+        NEXTJS, "Rethrow Next.js control flow."
+    )
+
+
+def test_nextjs_scripts_may_read_the_environment_and_print() -> None:
+    """Only a script in `scripts/` reads `process.env` or prints its output."""
+    settings = profile_rule(NEXTJS, "Settings read once.")
+    console = profile_rule(NEXTJS, "No stray console output.")
+    assert "does not read `process.env`, except a script in `scripts/`" in settings
+    assert "App code does not call `console.log`." in console
+    assert "A script in `scripts/` may print" in console
