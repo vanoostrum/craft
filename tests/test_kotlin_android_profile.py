@@ -2,14 +2,13 @@
 """The kotlin-android profile holds the rules and metric notes of its spec."""
 
 from tests.skill_text import (
-    PROFILES,
+    KOTLIN_ANDROID,
     metrics_notes,
     profile_rule,
     source_entries,
     text_of,
 )
 
-KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The official docs, in the order that `## Sources` lists them, before any other.
 OFFICIAL_HOSTS = ["kotlinlang.org", "developer.android.com"]
 
@@ -84,12 +83,11 @@ def test_library_rules_name_the_old_apis() -> None:
     assert "Gson" in rule("kotlinx.serialization for JSON.")
 
 
-def test_storage_rules_say_when_they_apply() -> None:
-    """Many apps store nothing, so the Room and DataStore rules name their condition."""
-    assert rule("Room and DataStore.").startswith("When the app stores data")
-    migrations = rule("Room migrations, never destructive.")
-    assert migrations.startswith("When the app uses Room")
-    assert "`fallbackToDestructiveMigration`" in migrations
+def test_room_migrations_never_delete_data() -> None:
+    """A release build never falls back to a destructive migration."""
+    assert "`fallbackToDestructiveMigration`" in rule(
+        "Room migrations, never destructive."
+    )
 
 
 def test_layer_rules_keep_the_layers_few() -> None:

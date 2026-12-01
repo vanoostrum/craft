@@ -8,6 +8,7 @@ import pytest
 
 from tests.skill_text import (
     EMAIL,
+    KOTLIN_ANDROID,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
@@ -209,7 +210,6 @@ NESTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
-KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 KOTLIN_ANDROID_RULES = {
     "Structure": [
         "One activity with Compose screens.",
@@ -519,14 +519,23 @@ def test_fastapi_metrics_name_the_skips() -> None:
 # The python-fastapi rules that the owner shaped at its spec gate.
 
 
-def test_database_rules_say_when_they_apply() -> None:
-    """The SQLAlchemy and Alembic rules hold only for a project that has the tool."""
-    assert profile_rule(FASTAPI, "SQLAlchemy 2.0 style.").startswith(
-        "When the project uses SQLAlchemy"
-    )
-    assert profile_rule(FASTAPI, "Schema changes through Alembic.").startswith(
+# A rule that needs a feature of the app starts with its condition.
+FEATURE_CONDITIONS = {
+    (FASTAPI, "SQLAlchemy 2.0 style."): "When the project uses SQLAlchemy",
+    (FASTAPI, "Schema changes through Alembic."): (
         "When the project has a relational database"
-    )
+    ),
+    (KOTLIN_ANDROID, "Room and DataStore."): "When the app stores data",
+    (KOTLIN_ANDROID, "Room migrations, never destructive."): "When the app uses Room",
+}
+
+
+@pytest.mark.parametrize(
+    ("path", "name"), FEATURE_CONDITIONS, ids=lambda v: getattr(v, "stem", v)
+)
+def test_feature_rules_say_when_they_apply(path: Path, name: str) -> None:
+    """A rule for a tool or feature that many projects lack names its condition."""
+    assert profile_rule(path, name).startswith(FEATURE_CONDITIONS[path, name])
 
 
 def test_cli_entry_point_may_read_the_environment_and_print() -> None:

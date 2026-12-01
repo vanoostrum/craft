@@ -15,6 +15,7 @@ EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
+KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The sections of a stack profile, in order, as `_template.md` has them.
 PROFILE_SECTIONS = [
     "Structure",
