@@ -1,0 +1,122 @@
+# Copyright (C) 2026 Theo van Oostrum
+"""Helpers for the tests that read the text of craft's skills and rules."""
+
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = ROOT / "plugins" / "craft" / "skills"
+RULES = SKILLS / "rules"
+EVALS = ROOT / "plugins" / "craft" / "evals"
+SHARED = RULES / "engineering.md"
+TEMPLATE = RULES / "profiles" / "_template.md"
+# The command of the `Metric report` step, in `project-verify` and in CI.
+METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
+FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+
+
+def git(repo: Path, *args: str) -> str:
+    """Run git in `repo` and return its output."""
+    return subprocess.run(  # noqa: S603 - runs git on a test repo.
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],  # noqa: S607
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def skill(name: str) -> str:
+    """Return the text of a skill's `SKILL.md`."""
+    return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+def findings() -> str:
+    """Return the text of `rules/findings.md`."""
+    return (RULES / "findings.md").read_text(encoding="utf-8")
+
+
+def build_review() -> str:
+    """Return the `## Build review` section of `findings.md`."""
+    return section(findings(), "Build review")
+
+
+def section(text: str, heading: str) -> str:
+    """Return the body of the `## <heading>` section of `text`."""
+    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def step(text: str, name: str) -> str:
+    """Return the numbered step or item whose bold name is `name`."""
+    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
+    end = re.search(r"\n\s*\d+\. \*\*", rest)
+    return rest[: end.start()] if end else rest
+
+
+def item(text: str, name: str) -> str:
+    """Return the numbered step or bullet whose bold name is `name`."""
+    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
+    end = re.search(r"\n\s*(?:\d+\.|-) \*\*", rest)
+    return rest[: end.start()] if end else rest
+
+
+def bullet(text: str, name: str) -> str:
+    """Return the top-level bullet of `text` whose bold name is `name`."""
+    return text.split(f"- **{name}**", 1)[1].split("\n- ", 1)[0].split("\n\n", 1)[0]
+
+
+def table_row(text: str, key: str) -> str:
+    """Return the table row of `text` whose first cell is `key`."""
+    return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
+
+
+def engineering_rules() -> str:
+    """Return the **Engineering rules** section of `craft:rules`."""
+    return section(skill("rules"), "Engineering rules")
+
+
+def numbered_step(text: str, name: str) -> str:
+    """Return the numbered step whose bold name is `name`, up to the next number."""
+    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
+    end = re.search(r"\n\d+\. ", rest)
+    return rest[: end.start()] if end else rest
+
+
+def one_shot() -> str:
+    """Return the One-shot section of `craft:next`."""
+    return section(skill("next"), "One-shot")
+
+
+def frontmatter(path: Path) -> dict[str, Any]:
+    """Return the YAML frontmatter of a markdown file."""
+    match = FRONTMATTER.match(path.read_text(encoding="utf-8"))
+    assert match, f"{path} has no frontmatter"
+    return yaml.safe_load(match.group(1))
+
+
+def reviewer_task() -> str:
+    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
+    text = step(skill("review"), "Review in a fresh agent.")
+    lines = (line.strip() for line in text.splitlines())
+    return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
+
+
+def grader_passes(case: str, grader: str, message: str) -> bool:
+    """Return whether regex grader `grader` of smoke case `case` passes on `message`.
+
+    The CLI runs each `regex` grader's pattern on the last message; this does
+    the same with Python `re`.
+    """
+    path = EVALS / case / "graders" / f"{grader}.md"
+    meta = frontmatter(path)
+    assert meta["type"] == "regex"
+    assert meta["target"] == "last_message"
+    pattern = FRONTMATTER.sub("", path.read_text(encoding="utf-8")).strip()
+    flags = re.IGNORECASE if "i" in meta.get("flags", "") else 0
+    flags |= re.DOTALL if "s" in meta.get("flags", "") else 0
+    found = re.search(pattern, message, flags) is not None
+    return not found if meta.get("match") == "not_contains" else found

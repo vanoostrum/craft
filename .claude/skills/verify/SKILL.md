@@ -46,8 +46,9 @@ The command exits non-zero when any case scores below 1.0.
 | Smoke case | Covers |
 |---|---|
 | `setup-asks-for-the-repo` | `craft:setup dev` in a repo without `.claude/craft.md`: it asks the owner for the GitHub repo first, and writes no brief. |
-| `spec-loads-rules-first` | `craft:spec` on a ticket key: it loads `craft:rules` before any other skill. This is the first step of every craft step. |
+| `spec-loads-rules-first` | `craft:spec` on a ticket key: it loads `craft:rules` before any other skill, and reads the shared rules `engineering.md` with the Read tool. This is the start of every craft step. |
 | `one-shot-grills-one-ticket` | `craft:spec` on a one-shot plan that an earlier session left with three tickets in **Specifying**: the first chat round asks the first ticket's questions only. The state is in the prompt, because the suite cannot reach Linear. |
+| `review-flags-metric-over-threshold` | `craft:review` on a PR whose **Metrics** section shows one function crossing the `complexity` threshold, from 9 to 13, and one file that was already over the `file length` threshold at the base and grows: the Technical part has a `rule` finding against **Keep a function to one read** for that function, and none against **Keep a file to one read**. The state is in the prompt, because the suite cannot reach Linear or GitHub. |
 
 Not covered by a smoke case:
 
@@ -55,6 +56,7 @@ Not covered by a smoke case:
 - `one_step_per_session.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_one_step_per_session.py`.
 - `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`. The suite runs with it off.
 - `reprocess_transcripts.py` (the re-process command, run by hand): pytest covers it in `tests/test_reprocess_transcripts.py`, with a fake `gcloud` and a local bucket.
+- `craft:audit` and its scripts `rubric.py`, `digest.py`, `rounds.py`, `scores.py`, and `patterns.py`: the audit needs Linear and the bucket. pytest covers the skill text, the rubric files, and the scripts in `tests/test_audit*.py`, and a real audit run proves a change to it.
 - Every step that reads or writes Linear or GitHub. The suite cannot reach them (`docs/adr/0001`).
 
 When you add a smoke case, add its row here.

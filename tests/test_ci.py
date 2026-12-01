@@ -6,6 +6,8 @@ from typing import Any
 
 import yaml
 
+from tests.skill_text import METRIC_REPORT
+
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 EVAL_COMMAND = (
@@ -112,3 +114,42 @@ def test_evals_uploads_the_results_also_on_failure() -> None:
     folder = upload["with"]["path"]
     assert f"--json {folder}/" in suite["run"]
     assert f"--report {folder}/" in suite["run"]
+
+
+# CRAFT-108 criteria 10 and 11: `npm ci` and the `metrics` job.
+
+
+def test_checks_installs_jscpd_after_uv() -> None:
+    """`checks` runs `npm ci` right after `uv sync --frozen`, for the jscpd tests."""
+    commands = check_steps()
+    assert commands[:2] == ["uv sync --frozen", "npm ci"]
+
+
+def test_metrics_runs_only_on_pull_requests() -> None:
+    """The report compares a PR with its base, so `metrics` runs on PRs only."""
+    assert job("metrics")["if"] == "github.event_name == 'pull_request'"
+
+
+def test_metrics_checks_out_the_pr_head_with_full_history() -> None:
+    """The report measures the PR head commit, not the merge commit, and its base."""
+    checkout = job("metrics")["steps"][0]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["ref"] == "${{ github.event.pull_request.head.sha }}"
+    assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_metrics_installs_like_checks() -> None:
+    """`metrics` installs the locked Python and Node tools, as `checks` does."""
+    steps = job("metrics")["steps"]
+    commands = [s["run"] for s in steps if "run" in s]
+    assert commands[:2] == ["uv sync --frozen", "npm ci"]
+
+
+def test_metrics_writes_the_report_to_the_job_summary() -> None:
+    """The report runs against the PR base commit, into the log and the summary."""
+    report = step_named(job("metrics")["steps"], "Metric report")
+    assert METRIC_REPORT in report["run"]
+    assert '--base "${{ github.event.pull_request.base.sha }}"' in report["run"]
+    assert 'tee -a "$GITHUB_STEP_SUMMARY"' in report["run"]
+    # bash with pipefail, so a crash of the script still fails the step.
+    assert report["shell"] == "bash"

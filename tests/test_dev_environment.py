@@ -4,31 +4,25 @@
 import json
 import re
 from pathlib import Path
-from typing import Any
 
-import yaml
-
-from tests.test_brainstorm import section
+from tests.skill_text import (
+    EVALS,
+    FRONTMATTER,
+    METRIC_REPORT,
+    ROOT,
+    frontmatter,
+    section,
+)
 from tests.test_ci import check_steps
 
-ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = ROOT / ".claude" / "skills"
-EVALS = ROOT / "plugins" / "craft" / "evals"
 HOOKS = ROOT / "plugins" / "craft" / "hooks" / "hooks.json"
 CASES = sorted(p.parent.name for p in EVALS.glob("*/prompt.md"))
-FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 
 def repo_skill(name: str) -> str:
     """Return the text of a project skill in `.claude/skills/`."""
     return (REPO_SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
-
-
-def frontmatter(path: Path) -> dict[str, Any]:
-    """Return the YAML frontmatter of a markdown file."""
-    match = FRONTMATTER.match(path.read_text(encoding="utf-8"))
-    assert match, f"{path} has no frontmatter"
-    return yaml.safe_load(match.group(1))
 
 
 def test_project_verify_runs_the_checks_in_ci_order() -> None:
@@ -132,3 +126,33 @@ def test_claude_md_and_readme_point_to_the_skills() -> None:
         assert f"`{name}`" in claude
         assert f"`{name}`" in development
     assert "uv run ruff" not in development
+
+
+# CRAFT-108 criterion 10: the `Metric report` step of `project-verify`.
+
+
+def test_project_verify_runs_the_metric_report_after_pytest() -> None:
+    """The report is the last command, after `uv run pytest`."""
+    text = repo_skill("project-verify")
+    assert text.index("\nuv run pytest\n") < text.index(f"\n{METRIC_REPORT}\n")
+
+
+def test_project_verify_names_the_report_scope() -> None:
+    """The skill says what the report measures, and what it skips."""
+    report = section(repo_skill("project-verify"), "Metric report")
+    assert "tracked `*.py` files" in report
+    assert "`crap` and `duplication` skip `tests/`" in report
+    assert "Skill text" in report
+
+
+def test_project_verify_never_fails_on_a_metric_value() -> None:
+    """A value never fails the verify; only a crash of the script does."""
+    report = section(repo_skill("project-verify"), "Metric report")
+    assert "A value never fails the verify" in report
+
+
+def test_project_verify_returns_the_report_text() -> None:
+    """The **Report** section returns the report with the pass or fail."""
+    report = section(repo_skill("project-verify"), "Report")
+    assert "metric report" in report
+    assert "with the pass or fail" in report

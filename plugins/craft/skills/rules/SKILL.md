@@ -48,7 +48,7 @@ These paths and names are fixed in every project:
 | ADRs | `docs/adr/` |
 | Design gallery | `design/`: `design/README.md` holds `Current stage` and `Platforms`; `design/gallery.css` and `design/pages/` hold the pages. |
 | UI label | The Linear label `ui`, on tickets that add or change a screen. |
-| Engineering rules | `CLAUDE.md`, including the test seam rule: where tests connect to the code. |
+| Engineering rules | Three layers, as **Engineering rules** below says: `<rules>/engineering.md`, `<rules>/profiles/<stack>.md` for each profile that `Stacks` names, and `docs/engineering.md`. `CLAUDE.md` keeps the commands and the test seam rule: where tests connect to the code. |
 
 Craft's own files sit next to this skill, in its base directory. The steps write that directory as `<rules>`:
 
@@ -59,12 +59,62 @@ Craft's own files sit next to this skill, in its base directory. The steps write
 | `findings.md` | The rules of every fresh review and every fix: the full review, blocking and non-blocking findings, the follow-up review, and the ripple check. |
 | `gallery.md` | The gallery rules: platforms, page rules, who changes the gallery, and the rollout stages. |
 | `scripts/gallery-shot` | Takes a screenshot of a gallery page for one platform. |
+| `engineering.md` | The shared rules: the engineering rules for every project. |
+| `profiles/` | The stack profiles, one `<stack>.md` per stack, and the template `_template.md`. |
 
 A project skill is a skill in the project's `.claude/skills/`, such as the verify skill. If the Skill tool does not know it, read `.claude/skills/<name>/SKILL.md` and follow it.
 
 ## pstack
 
 Load `craft:bstack` with the Skill tool before any `pstack:` skill. A hook blocks pstack skills until it is loaded. Where bstack differs from pstack, including pstack's session-start instruction to use `pstack:poteto-mode`, bstack wins. If no `pstack:` skill is available, stop and tell the owner to enable `pstack@craft`.
+
+## Engineering rules
+
+The engineering rules are the written rules that a project's code must follow. They come in three layers. The project rules win over the profile, and the profile wins over the shared rules (`docs/adr/0011`).
+
+| Layer | File |
+|---|---|
+| Shared rules | `<rules>/engineering.md`, for every project. |
+| Stack profile | `<rules>/profiles/<stack>.md`, for each profile that `Stacks` names. |
+| Project rules | `docs/engineering.md` in the project. |
+
+- **Stacks.** The key `Stacks` in `.claude/craft.md` names the profile of each path of the repo, as one table row `| Stacks | <list> |`. `<list>` is `none`, or comma-separated pairs `` `<path>` → `<profile>` ``, such as `` `/` → `python-fastapi`, `web/` → `nextjs` ``. A path is relative to the repo root and ends with `/`, and `/` is the whole repo. A missing key reads as `none`. A step reads every profile that `Stacks` names. A file follows the profile of the longest path that holds it. A file in `profiles/` whose name starts with `_` is a template, and `Stacks` never names it.
+- **Rule format.** Each rule in every layer is one bullet that starts with a bold name, such as `**Catch narrowly.**`. A finding names a rule by its file and its bold name, such as `engineering.md` **Catch narrowly.**
+- **`docs/engineering.md` format.** The file has, in this order:
+  - a `# Engineering rules` title;
+  - one line that says the project rules win over the profile and the shared rules;
+  - `## <topic>` sections of rule bullets. Each bullet ends with `Source:` and the ADR, the `CLAUDE.md` line, or the code path behind it, or with `Source: lesson, <PR URL>` for a rule from a lesson. A rule that overrides a rule of another layer ends with `Replaces: <file> **<name>**`;
+  - an optional `## Lessons` section, after the topic sections: the rules from lessons that fit no topic section, as **Write the approved rules** in `craft:merge` says;
+  - an optional `## Metrics` table `| Metric | Threshold |`, after `## Lessons` and just before `## In CLAUDE.md`, with a threshold that replaces the one of the profile and of `engineering.md` for this project, as **Metric report** says;
+  - last, a section `## In CLAUDE.md`: one bullet per rule that `CLAUDE.md` holds, such as the test seam rule, with its bold name and a link to its line in `CLAUDE.md`, and no copy of its text.
+- **Read the rules.** `craft:spec` and `craft:build` read the rules right after they load `craft:bstack`, before their first numbered step. Read each rule file with the Read tool, in full. First read `<rules>/engineering.md`: it holds for every project, so read it before anything else, also when `.claude/craft.md` is missing. Then read `Stacks` in `.claude/craft.md`, each profile that `Stacks` names, and `docs/engineering.md`. `craft:review` gives the fresh reviewer the absolute path of each of these files, with `<rules>` written out as the base directory of `craft:rules`, because the subagent does not know `<rules>`. A subagent of `craft:spec` gets the absolute paths in the same way.
+- **Skips.** Do not ask the owner about a missing rule file. Skip it, go on, and name each skip in the step comment:
+  - no `Stacks` key, `none`, or no `.claude/craft.md`: `Stacks: none`;
+  - a profile that `Stacks` names, without a file: `profile <stack> missing`;
+  - no `docs/engineering.md`: `no docs/engineering.md`.
+- **Metric report.** The project's verify skill and CI print it. It measures the metrics of `## Metrics` in `<rules>/engineering.md` at the merge base of the PR branch with the base branch, and at the head, so the build review can judge what the PR changes. It adds no required check (`docs/adr/0012`). Each project's verify skill makes its own report, because project CI does not have the craft plugin. Its PR form, which the build review reads, has:
+  - a line `Head: <commit sha>` with the commit it measured;
+  - a line `Tools: <metric>: <tool and version>, ...`;
+  - a table `| Metric | Where | Base | Head |`, with one row per touched function and metric, and per touched file and metric. `Where` is `<path>` for a file metric and `<path>:<function>` for a function metric. `Base` is the value at the merge base, or `—` when the function or file is new;
+  - below the table, one line `Not measured: <metric> — <reason>` per metric that the project cannot measure, such as `crap` without coverage.
+
+  Its codebase form, for the codebase review, has the same `Head:`, `Tools:`, and `Not measured:` lines, and a table `| Metric | Where | Value |` with one row per function and metric, and per file and metric, of the whole repo at the head. Each form holds no thresholds: the reviewer takes them from the rule files, so a release that changes a threshold needs no change in any project.
+
+  Touched: a function is touched when the PR adds it or changes a line in it. A file is touched when the PR adds or changes it. A renamed or moved file takes its base value from the old path, through git's rename detection, and a renamed function from its old name, where the tool can tell. Only where it cannot tell does a renamed function count as new. A deleted function or file has no row.
+
+  Crossing: the head value is over the threshold, and the base value is at or under it, or `—`. A value equal to the threshold is not over it. A function or file that is already over at the base gives no metric finding, also when the PR makes it worse: that excess is for the codebase review. A function that the diff shows moved from another file or name with its body unchanged is no crossing, also when the report shows it as new. The threshold of a file or function comes from the first layer that sets it: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A profile's `shared` keeps the threshold of `engineering.md`.
+- **Rule exception.** A spec can let its ticket break one rule, with the decision `(exception: <rule name>)` under **Decisions**. The owner picks it in the grill of `craft:spec`. In a review, a break of that rule is no finding.
+
+## Watched lens feedback
+
+**Watched lens feedback** is the Linear document `Watched lens feedback` in the Linear project `Craft`. It holds one entry for each `lens` finding that the owner turned into feedback at a merge gate, in every project. When the owner turns a `lens` finding of the same kind of problem into feedback again, in another PR, the follow-up review writes a `lesson`, as `## Build review` in `findings.md` says.
+
+- **Entry format.** One bullet: its kind in backticks, the smell or principle in bold, one sentence on the problem, and the PR link, such as `` - `stack python-fastapi` **Shotgun Surgery**: one new setting needed edits in five routers — <PR URL> ``.
+- **Kinds.** `project <Linear project>` counts again only in the same project. `stack <stack>` counts again in any project whose `Stacks` names that profile for the file of the finding. `shared` counts again in any project.
+- **Kind rule.** The build picks the kind of an entry, and the reviewer the kind of a lesson, in this order: `shared` when the problem does not depend on the project or the stack; else `stack <stack>` when `Stacks` names a profile for the file of the finding; else `project <Linear project>`. For a lesson from owner feedback, the file is the file that the feedback is about, and feedback about no file is `shared` or `project`. A project with `Stacks` `none` never gets a `stack` entry or lesson. A lesson from several entries takes its kind by **Widest kind** instead.
+- **Widest kind.** A lesson from several entries takes the widest kind among all the entries it names, the older entries and the entry of this PR, in the order `shared`, `stack`, `project`.
+- **Who.** **Fix** in `craft:build` adds an entry. The fresh reviewer of `craft:review` reads the document in full in every build review. `craft:merge` removes the entries of a lesson after the merge.
+- **Two documents.** Two build threads can each create the document at the same time. When two documents with that title exist, every step reads both. Craft adds entries only to the oldest. An entry is removed from the document that holds it. The next fix moves the entries of the newer document into the oldest, as **Fix** in `craft:build` says.
 
 ## Flow
 
@@ -82,6 +132,9 @@ Load `craft:bstack` with the Skill tool before any `pstack:` skill. A hook block
 | Review | `craft:review` | build | In Review |
 | 🚦 The gate: merge | — | build | In Review |
 | Merge, with the replan check | `craft:merge` | build | Done |
+| Audit how well craft's phases did their job, weekly | `craft:audit` | — | — |
+
+`craft:audit` runs outside the ticket flow, weekly or when the owner says "Run craft:audit". It judges the craft process against rubrics, and may read code as evidence, but proposes fixes only to craft, never to the code (`docs/adr/0010`). It has no ticket, no gate, and no step comment, makes no branch and no commit, and keeps its scores and findings in Linear only (`docs/adr/0009`). The rules below about tickets, gates, step comments, Steering, and git do not apply to it.
 
 Craft works in two lanes, in parallel. The spec lane needs the owner and runs up to four tickets ahead. The build lane runs on its own, up to the merge gate. `craft:next` picks the ticket for each lane and holds the lane rules, the replan check, and the milestone checkpoint.
 
@@ -102,7 +155,7 @@ Tickets that set up or change staging or production keep `mode=gated`. They skip
 
 ## Rules for every step
 
-- **One project's tickets.** The Linear project from the config is what separates this project's tickets from those of the owner's other projects in the shared team. Every ticket craft creates goes into it. Before a step acts on a ticket, check that the ticket is in that Linear project. If it is in another one, stop and tell the owner which project it belongs to: it is built from another repository. A ticket without a project is not picked up until the owner puts it in one.
+- **One project's tickets.** The Linear project from the config is what separates this project's tickets from those of the owner's other projects in the shared team. Every ticket craft creates goes into it. Before a step acts on a ticket, check that the ticket is in that Linear project. If it is in another one, stop and tell the owner which project it belongs to: it is built from another repository. A ticket without a project is not picked up until the owner puts it in one. One kind of ticket is the exception: a ticket about a shared or profile rule, such as a rule change ticket from `craft:spec`, lives in the Linear project `Craft`, whatever project raised it. A step in any project may file it there, or add evidence to it. The document `Watched lens feedback` in the Linear project `Craft` is an exception too: a step in any project reads it and writes it.
 - **Linear is the source of truth.** Read the ticket's current state and comments before acting. Do not rely on memory of earlier sessions.
 - **Craft comments.** Every comment craft writes in Linear starts with `🤖`. Comments without it are from the owner. Each step adds one comment when it ends: `🤖 <step>: <success|failed|escalated> — <one line>`.
 - **Dependencies.** A ticket with a Linear "blocked by" relation is not built until each ticket that blocks it is Done. `craft:next` and `craft:build` check this.
@@ -126,12 +179,12 @@ Tickets that set up or change staging or production keep `mode=gated`. They skip
 
   A reaction on a Linear comment does not count: craft cannot read reactions in Linear. Tickets from before craft 2.0 have `🤖 Pass: <gate>` comments. Read them as `🤖 Gate: <gate>`. One-shot plans from before craft 2.8 can have a `🤖 Gate: launch` comment. It is an old marker: it is approved by the same rules, and `craft:next`, `craft:build`, and `craft:merge` read it.
 
-  Any other reply from the owner is feedback: go back to the step before the gate and use it. The fix follows **Ripple check** in `findings.md`: each item of feedback counts as a blocking finding, and the next review is a follow-up review. The owner can turn a non-blocking finding from the gate into feedback.
-- **UI feedback at the merge gate.** For a ticket with the `ui` label, the merge gate is one polish pass against the gallery. A polish fix goes back to `craft:build`, which changes the code and the gallery page in the same PR. Feedback that changes the design goes back to `craft:design` in ticket mode, then through the spec gate again.
+  Any other reply from the owner is feedback. At the plan gate and the spec gate, go back to the step before the gate and use it. At the merge gate, load `craft:build` again with the Skill tool, with the ticket key in the arguments, and run its **Fix**, except as **UI feedback at the merge gate** says. The fix follows **Ripple check** in `findings.md`: each item of feedback counts as a blocking finding, except feedback on a `lesson`, which changes no file and is `noted`, and the next review is a follow-up review. The `noted` line gives the new wording or the word `dropped`. The owner can turn a non-blocking finding from the gate into feedback.
+- **UI feedback at the merge gate.** For a ticket with the `ui` label, the merge gate is one polish pass against the gallery. A polish fix goes back to `craft:build`, loaded again with the Skill tool, with the ticket key in the arguments, which changes the code and the gallery page in the same PR. Feedback that changes the design goes back to `craft:design` in ticket mode, then through the spec gate again.
 - **Writing for humans.** Write every chat message, Linear comment, spec, PR body, review comment, and doc with the `craft:clear-technical-prose` skill. The fixed formats in these rules keep their shape. The prose inside them follows the skill.
 - **Chat.** Send a chat message only at the end of a step, at a gate, when blocked, or for a grill or design round in `craft:plan`, `craft:spec`, or `craft:design`, or for a question in `craft:brainstorm`. The message gives the result, what you need from the owner, and a link. The details go to the Linear ticket and the PR. Do not describe tool calls or progress in chat. In the one-shot build lane, the ticket steps write only to Linear and GitHub. Their only chat message is the Needs human notice from **One-shot mode**. It also carries the ask of an escalated merge, and the one ask for a missing merge approval. The done report tells the owner the rest.
 - **Models.** Each step runs on the model in its `model:` header, and each subagent on the model in `models.md`. Read `models.md` now.
 - **Subagents.** Run verify, CI polling, and log reading in a subagent, on the model from `models.md`. The subagent returns pass or fail. For a fail it returns the error and the file. Do not paste tool output into chat.
 - **Retries.** A step gets at most 5 failed attempts. A failed attempt is a check that fails after the step thinks its work is done: the app driver or CI in `craft:build`, a FAIL from the fresh reviewer in `craft:plan` or `craft:review`, or a failed merge. A red test or verify while the step is still working is not a failed attempt. A refused merge is not a failed attempt either: it escalates, as **Escalation** in `craft:merge` says. `craft:build` and `craft:review` share one count per ticket, because a review FAIL sends the ticket back to `craft:build`. Each new try after a failure is a retry, and its comment says which one, such as `🤖 build: retry 1 of 4 — CI failed on lint`. After the fifth failure, move the ticket to **Needs human**, comment what was tried and what blocks, and tell the owner. In one-shot mode, then run `craft:next`, so the run goes on with the tickets that do not depend on it.
-- **GitHub.** Use the session's built-in GitHub connection; no extra token is needed. Use `gh api` with REST endpoints only. The cloud sandbox blocks GitHub's GraphQL API, so `gh pr ...` commands fail there. To merge, use the GitHub `merge_pull_request` tool where the session has the GitHub MCP tools, as step 3 of `craft:merge` says.
+- **GitHub.** Use the session's built-in GitHub connection; no extra token is needed. Use `gh api` with REST endpoints only. The cloud sandbox blocks GitHub's GraphQL API, so `gh pr ...` commands fail there. To merge, use the GitHub `merge_pull_request` tool where the session has the GitHub MCP tools, as **Merge** in `craft:merge` says.
 - **Git.** Branch `<team lowercase>-<num>/<slug>`, e.g. `abc-12/version-endpoint`. PR title `[<TEAM>-<num>] <title>`. Every commit ends with the trailer `Craft-Issue: <TEAM>-<num>`. Never push to the base branch. Never commit secrets.

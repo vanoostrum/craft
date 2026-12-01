@@ -12,20 +12,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import git
+
 ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / ".github" / "scripts" / "evals_gate.py"
 KEY = "ANTHROPIC_API_KEY"
-
-
-def git(repo: Path, *args: str) -> str:
-    """Run git in `repo` and return its output."""
-    return subprocess.run(  # noqa: S603 - runs git on a test repo.
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],  # noqa: S607
-        cwd=repo,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
 
 
 def repo_with_change(tmp_path: Path, changed: str) -> tuple[Path, str]:

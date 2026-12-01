@@ -8,6 +8,8 @@ model: sonnet
 
 Load the `craft:rules` skill first, and follow it. Then load `craft:bstack` with the Skill tool, before any pstack skill.
 
+Then read the engineering rules, as **Engineering rules** in `craft:rules` says.
+
 ## Input
 
 A ticket in **Ready to build** whose spec gate is approved. For `mode=one-shot`, a ticket in **Ready to build** whose spec passed the spec review, as step 1 says. `craft:next` starts it from its build-lane prompt. A retry after a review FAIL, red CI, or a merge conflict starts it on a ticket that already has its PR. A retry after a review FAIL, or after owner feedback at the merge gate, runs **Fix** below.
@@ -25,12 +27,12 @@ It runs in a new session, never in the session that ran `craft:spec`. A hook den
    - If a check fails for another reason, stop and say so.
    Then move the ticket to **Building**.
 2. **Branch.** Create or check out the branch from the naming rule, based on the latest base branch.
-3. **Domain docs.** If the spec has **Domain docs**, write them to `GLOSSARY.md` and `docs/adr/` as the spec says. Commit them with the `Craft-Issue` trailer.
+3. **Domain docs.** If the spec has **Domain docs**, write them to `GLOSSARY.md`, `docs/adr/`, and `docs/engineering.md` as the spec says. Commit them with the `Craft-Issue` trailer.
 4. **Per task in the plan:**
    1. Write a failing test for it, at the test seam from the spec.
    2. Make it pass with the smallest change.
       For a `ui` ticket, build each screen to match its gallery page in the spec, on each platform in `Platforms` in `design/README.md`: the same structure, states, copy, and look. Write the app's own styles; do not link `design/gallery.css`. Do not change `design/` in this step, except for a polish fix from the merge gate (see The gate in `craft:rules`).
-   3. Run the full verify (see the verify skill from the config) in a subagent on the `verify` model from `models.md` from `craft:rules`. Fix until green. A red verify here is part of the work, not a failed attempt. If it is still red after 3 fixes for the same task, count it as a failed attempt.
+   3. Run the full verify (see the verify skill from the config) in a subagent on the `verify` model from `models.md` from `craft:rules`. The subagent returns pass or fail, and also returns the metric report text that the verify skill prints, as **Metric report** in `craft:rules` says, or that it prints none. Fix until green. A red verify here is part of the work, not a failed attempt. If it is still red after 3 fixes for the same task, count it as a failed attempt.
    4. Commit with the `Craft-Issue` trailer.
 5. **Check the acceptance criteria.** Each one must be covered by a test, or explain in the PR why it cannot be. Read the coverage report: a new line or branch under `Missing` needs a test or a reason in the PR.
 6. **Prove it in the running app** with the app driver skill from the config. Run it in a subagent on the `app driver` model from `models.md` from `craft:rules`.
@@ -46,13 +48,26 @@ It runs in a new session, never in the session that ran `craft:spec`. A hook den
    - a table of acceptance criteria → evidence (test name or file, and the app evidence);
    - an **App evidence** section with the transcripts in fenced blocks, and links to the screenshots on the Linear ticket.
    - for a `ui` ticket, a **Gallery** table: screen state and platform → gallery page → app screenshot and gallery screenshot.
-   - the domain docs that the PR adds or changes, if any.
-8. **Wait for CI** in a subagent on the `CI polling and log reading` model from `models.md` from `craft:rules`. It polls `gh api repos/<repo>/commits/<head sha>/check-runs` about every 30 seconds until each required check has completed, for at most 30 minutes. A required check that has not completed by then, or has not started, counts as failed. If a check failed, the subagent reads the job log with `gh api repos/<repo>/actions/jobs/<job id>/logs` and returns the error. Fix and push. That counts as a failed attempt.
+   - the domain docs that the PR adds or changes, if any;
+   - a `## Metrics` section with the metric report from the verify run on the PR head, as the verify subagent returned it. If the verify skill prints no report, the section says `None: the verify skill prints no metric report.`
+
+   The report in `## Metrics` comes from a verify run on the committed head, with nothing uncommitted. Before each push, if a commit came after the last verify run, or that run measured uncommitted code, run the verify skill once more on the committed head. So its `Head:` is the commit that the push makes the PR head. Each change of the PR head after the PR is open, in step 5, step 8, and **Fix**, first runs the verify skill on the new head in the verify subagent. After the push, update the section to that run's report with `PATCH repos/<repo>/pulls/<number>`, because a push does not change the PR body.
+
+   If the section would pass 50,000 characters, which leaves room in GitHub's limit of 65,536 for a PR body, keep the `Head:`, `Tools:`, and `Not measured:` lines and only the rows where the head value differs from the base, and say how many rows it left out. If it is still too long, the build attaches the full report to the Linear ticket, and the section links it.
+8. **Wait for CI** in a subagent on the `CI polling and log reading` model from `models.md` from `craft:rules`. It polls `gh api repos/<repo>/commits/<head sha>/check-runs` about every 30 seconds until each required check has completed, for at most 30 minutes. A required check that has not completed by then, or has not started, counts as failed. If a check failed, the subagent reads the job log with `gh api repos/<repo>/actions/jobs/<job id>/logs` and returns the error. Fix it, then run the verify skill on the fixed head in the verify subagent, and push only when it is green; a red verify here is part of the work, as in step 4. Then update `## Metrics`, as step 7 says. A red required check counts as a failed attempt.
 9. Comment `🤖 build: success — PR <url>` on the ticket. Tell the owner in chat in one line, with the PR link. For `mode=one-shot`, send no chat message.
 
 ## Fix
 
-**Fix.** A retry after a review FAIL from `craft:review`, or after owner feedback at the merge gate, fixes the PR on its branch. Fix each blocking finding of the review, or each item of the owner's feedback, and follow **Ripple check** in `findings.md` from `craft:rules`. Do not fix a non-blocking finding unless the owner turned it into feedback. Run steps 4 to 8 for what the fix changes, so tests, verify, app evidence, and CI cover it. Then post the fix summary as a PR comment, and continue with `craft:review`: its next review is a follow-up review.
+**Fix.** A retry after a review FAIL from `craft:review`, or after owner feedback at the merge gate, a polish fix included, fixes the PR on its branch. Before you change any file, load `craft:build` again with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`, so the fix runs in its own `build` segment of the transcript. Feedback that changes the design is the exception: it goes back to `craft:design`, as **UI feedback at the merge gate** in `craft:rules` says.
+
+A fix run skips steps 1 to 3: no claim, no ready checks, and no move to **Building**. The ticket keeps its state, so a fix never puts a second ticket in **Building**.
+
+Fix each blocking finding of the review, or each item of the owner's feedback, and follow **Ripple check** in `findings.md` from `craft:rules`. Do not fix a non-blocking finding unless the owner turned it into feedback. Number each item of owner feedback in the fix summary, from 1. An item of owner feedback on a `lesson` changes no file: the fix summary records it as `noted`, with the new wording or the word `dropped`, as **Ripple check** says.
+
+**Watched entry.** For each item of owner feedback on a `lens` finding, also add an entry to **Watched lens feedback**, in the entry format from `craft:rules`, with its kind by the **Kind rule**. Add it also when an entry of the same kind is already there: the follow-up review decides whether it is a second time. Right before you write, search the Craft project for the document again, read it again, and add your bullet to that latest content. Create the document only when that new search finds none. When it finds two documents with that title, add the entry to the oldest, move the entries of the newer one into the oldest, and leave the newer one empty, apart from a link to the oldest. The Linear tools cannot delete a document. Name each entry you added in the fix summary.
+
+Run steps 4 to 8 for what the fix changes, so tests, verify, app evidence, and CI cover it, and update `## Metrics` in the PR body after the push, as step 7 says. Then post the fix summary as a PR comment, and load `craft:review` again with the Skill tool, with the ticket key in the arguments: its next review is a follow-up review.
 
 ## Done when
 
@@ -64,4 +79,4 @@ After 5 failed attempts (app driver, CI, or a review FAIL from `craft:review`), 
 
 ## Next
 
-Continue with `craft:review`.
+Load `craft:review` with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`.

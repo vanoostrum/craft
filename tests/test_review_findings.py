@@ -1,43 +1,28 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Reviews find every blocking problem in one pass, and fixes check their ripple."""
 
-import re
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / "plugins" / "craft" / "skills"
-FINDINGS = SKILLS / "rules" / "findings.md"
+from tests.skill_text import (
+    ROOT,
+    RULES,
+    SKILLS,
+    findings,
+    reviewer_task,
+    section,
+    skill,
+    step,
+)
+
 BUILD_REVIEW_BLOCKING_CHECKS = 5
-
-
-def skill(name: str) -> str:
-    """Return the text of a skill's `SKILL.md`."""
-    return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
-
-
-def findings() -> str:
-    """Return the text of `rules/findings.md`."""
-    return FINDINGS.read_text(encoding="utf-8")
 
 
 def spec_review() -> str:
     """Return the text of `rules/spec-review.md`."""
-    return (SKILLS / "rules" / "spec-review.md").read_text(encoding="utf-8")
-
-
-def section(text: str, heading: str) -> str:
-    """Return the body of the `## <heading>` section of `text`."""
-    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
-
-
-def step(text: str, name: str) -> str:
-    """Return the numbered step or item whose bold name is `name`."""
-    rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
-    end = re.search(r"\n\s*\d+\. \*\*", rest)
-    return rest[: end.start()] if end else rest
+    return (RULES / "spec-review.md").read_text(encoding="utf-8")
 
 
 def one_shot_spec() -> str:
@@ -82,10 +67,10 @@ def test_findings_defines_blocking_findings() -> None:
 
 
 def test_findings_defines_non_blocking_findings() -> None:
-    """The non-blocking list holds the kinds from Decision 1, and doubt blocks."""
+    """The non-blocking list holds the kinds from CRAFT-122, and doubt blocks."""
     text = section(findings(), "Blocking and non-blocking findings")
     non_blocking = text.split("**Non-blocking**", 1)[1]
-    for kind in ("rare edge case", "wording", "clearer structure", "stronger"):
+    for kind in ("an edge case", "wording", "a test that would let"):
         assert kind in non_blocking
     assert "When in doubt, a finding is blocking" in text
 
@@ -162,10 +147,10 @@ def test_ripple_check_posts_a_fix_summary() -> None:
     assert "PR comment" in text
 
 
-def test_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
-    """Review focus 4: only owner feedback turns a non-blocking finding into a fix."""
+def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
+    """Only owner feedback turns a build review's non-blocking finding into a fix."""
     text = section(findings(), "Ripple check")
-    assert "Never fix a non-blocking finding" in text
+    assert "A build fix never fixes a non-blocking finding on its own" in text
     assert "turns it into feedback" in text
 
 
@@ -196,10 +181,9 @@ def test_no_skill_lists_real_problems_only(path: Path) -> None:
 
 
 def test_build_review_marks_its_checks() -> None:
-    """Decision 14: the build review's checks are blocking, seam repeats are not."""
+    """The build review's checks are blocking findings."""
     text = step(skill("review"), "Review in a fresh agent.")
     assert text.count("is a blocking finding") >= BUILD_REVIEW_BLOCKING_CHECKS
-    assert "only repeats a test at the seam is a non-blocking finding" in text
 
 
 @pytest.mark.parametrize(
@@ -307,10 +291,15 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
     ],
 )
 def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) -> None:
-    """Each gate lists the non-blocking findings, and the owner can pick any."""
+    """Each gate lists the non-blocking findings as **At the gate** says."""
     gate = text()
     assert "**Non-blocking findings**" in gate, name
-    assert "turn any of them into feedback" in gate, name
+    assert "**At the gate** in `findings.md`" in gate, name
+
+
+def test_merge_gate_owner_can_turn_any_finding_into_feedback() -> None:
+    """At the merge gate, the owner can still pick any non-blocking finding."""
+    assert "turn any of them into feedback" in step(skill("review"), "If PASS:")
 
 
 def test_plan_gate_keeps_the_merge_approval_sentence() -> None:
@@ -360,3 +349,92 @@ def test_glossary_has_the_review_terms() -> None:
         "| Ripple check |",
     ):
         assert term in glossary
+
+
+# CRAFT-95: the reviewer reads each changed file in full.
+
+
+def files_read_text() -> str:
+    """Return the part of the reviewer task that defines **Files read**."""
+    task = reviewer_task()
+    start = task.index("add a **Files read** list")
+    return task[start : task.index("End with the verdict line", start)]
+
+
+def test_reviewer_opens_each_changed_file_in_full() -> None:
+    """Criterion 1, Review focus 4: every changed file, test files too, in full."""
+    task = reviewer_task()
+    assert "open each changed file of the PR in full on the PR branch" in task
+    assert "test files too" in task
+    assert "do not rely on the diff alone" in task
+
+
+def test_review_lists_files_read_before_the_verdict() -> None:
+    """Criterion 2: **Files read** comes before the verdict line, each file marked."""
+    task = reviewer_task()
+    assert "Before the verdict line, add a **Files read** list" in task
+    assert task.index("**Files read**") < task.index("End with the verdict line")
+    text = files_read_text()
+    assert "read in full or skipped" in text
+    assert "in a full review, each changed file of the PR" in text
+
+
+def test_follow_up_files_read_holds_the_files_the_fix_changed() -> None:
+    """Criterion 2: a follow-up review lists the files that the fix changed."""
+    text = files_read_text()
+    assert (
+        "in a follow-up review, each file that the fix changed since the previous"
+        " review" in text
+    )
+
+
+def test_reviewer_may_skip_deleted_binary_lock_and_generated_files() -> None:
+    """Criterion 3, Review focus 1 and 2: the skips, each with its reason."""
+    task = reviewer_task()
+    assert (
+        "You may skip a deleted file, a binary file, a lock file, and a generated"
+        " file" in task
+    )
+    assert "with the reason for each skip" in files_read_text()
+
+
+def test_follow_up_review_opens_the_files_the_fix_changed() -> None:
+    """Criterion 4, Review focus 3: a follow-up opens the fix's files in full."""
+    assert (
+        "In a follow-up review, open in full each file that the fix changed since"
+        " the previous review" in reviewer_task()
+    )
+
+
+def test_findings_lists_each_changed_file_of_a_pr_in_craft_review() -> None:
+    """Criterion 5: the clause is scoped to `craft:review`, not the plan review."""
+    line = next(
+        line
+        for line in section(findings(), "Full review").splitlines()
+        if "List what you checked" in line
+    )
+    assert (
+        "For a PR in `craft:review`, list each changed file with whether you read"
+        " it in full" in line
+    )
+    assert "craft:plan" not in line
+
+
+def test_reviewer_task_keeps_the_spec_diff_and_verdict() -> None:
+    """Criterion 6: the task still reads the spec and diff, and ends the review."""
+    task = reviewer_task()
+    assert "Read the `## Spec` of the Linear ticket and the PR diff" in task
+    assert task.rstrip().endswith("such as `PASS — 0 blocking, 2 non-blocking`.")
+
+
+def test_reviewer_opens_and_lists_the_file_of_each_cited_test() -> None:
+    """Criterion 8, Review focus 5: a cited test's file is opened and listed."""
+    task = reviewer_task()
+    assert (
+        "open in full the file that holds each test that you cite as evidence for"
+        " a criterion or a Review focus line, also when the PR did not change that"
+        " file" in task
+    )
+    assert (
+        "name each file that holds a cited test and that the PR did not change" in task
+    )

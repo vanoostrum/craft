@@ -7,8 +7,10 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "coverage>=7.17.5",
     "pytest",
     "pyyaml>=6.0.3",
+    "radon>=6.0.1",
     "ruff",
     "shellcheck-py>=0.11.0.1",
     "ty",
@@ -59,6 +61,11 @@ python-version = "3.12"
 all = "error"
 
 [tool.pytest.ini_options]
-# The hooks run as subprocesses, as Claude Code runs them, so coverage would
-# not see them; there is no coverage report.
+# The metric report runs pytest under coverage for `crap`; see
+# [tool.coverage.run] for how it sees the hooks that tests run as subprocesses.
 testpaths = ["tests"]
+
+[tool.coverage.run]
+# The tests run the hooks and scripts as subprocesses, as Claude Code and the
+# skills run them. The patch measures those subprocesses too.
+patch = ["subprocess"]
