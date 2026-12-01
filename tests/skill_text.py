@@ -27,6 +27,8 @@ PROFILE_SECTIONS = [
 # The command of the `Metric report` step, in `project-verify` and in CI.
 METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+# A rule bullet of a rule file, and its bold name.
+RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 
 
 def git(repo: Path, *args: str) -> str:
@@ -130,3 +132,15 @@ def grader_passes(case: str, grader: str, message: str) -> bool:
     flags |= re.DOTALL if "s" in meta.get("flags", "") else 0
     found = re.search(pattern, message, flags) is not None
     return not found if meta.get("match") == "not_contains" else found
+
+
+def shared_rule_names() -> list[str]:
+    """Return the bold names of the rules in `engineering.md`, in order."""
+    rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
+    return [match.group(1) for match in RULE_NAME.finditer(rules)]
+
+
+def has_profile_sections(text: str) -> bool:
+    """Return whether `text` holds each section of a stack profile, in order."""
+    positions = [text.find(f"\n## {name}\n") for name in PROFILE_SECTIONS]
+    return -1 not in positions and positions == sorted(positions)

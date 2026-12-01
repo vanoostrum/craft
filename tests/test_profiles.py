@@ -9,17 +9,18 @@ import pytest
 from tests.skill_text import (
     PROFILE_SECTIONS,
     PROFILES,
-    SHARED,
+    RULE_NAME,
     TEMPLATE,
     bullet,
+    has_profile_sections,
     section,
+    shared_rule_names,
     table_row,
 )
 
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
 RULE_SECTIONS = ["Structure", "Naming", "Libraries", "Error handling"]
 METRICS = ["complexity", "crap", "duplication", "file length"]
-RULE_NAME = re.compile(r"- \*\*(.+?)\*\* ")
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
@@ -98,14 +99,9 @@ def rule_names(text: str, heading: str) -> list[str]:
     return [m.group(1) for line in lines if (m := RULE_NAME.match(line))]
 
 
-def shared_rule_names() -> set[str]:
-    """Return the bold names of the rules in `engineering.md`."""
-    return set(RULE_NAME.findall(section(SHARED.read_text(encoding="utf-8"), "Rules")))
-
-
 def missing_replaced_rules(text: str) -> list[str]:
     """Return each rule that a `Replaces: engineering.md` line names but lacks."""
-    shared = shared_rule_names()
+    shared = set(shared_rule_names())
     return [name for name in REPLACES.findall(text) if name not in shared]
 
 
@@ -126,10 +122,7 @@ def test_profiles_folder_holds_a_profile() -> None:
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
 def test_profile_has_the_sections_in_order(path: Path) -> None:
     """A profile holds the six sections of the template, in order."""
-    text = text_of(path)
-    positions = [text.find(f"\n## {name}\n") for name in PROFILE_SECTIONS]
-    assert -1 not in positions
-    assert positions == sorted(positions)
+    assert has_profile_sections(text_of(path))
 
 
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)

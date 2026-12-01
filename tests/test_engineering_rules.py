@@ -4,15 +4,16 @@
 import re
 
 from tests.skill_text import (
-    PROFILE_SECTIONS,
     PROFILES,
     SHARED,
     SKILLS,
     TEMPLATE,
     engineering_rules,
+    has_profile_sections,
     item,
     reviewer_task,
     section,
+    shared_rule_names,
     skill,
     table_row,
 )
@@ -44,8 +45,7 @@ def test_shared_rules_hold_the_thirteen_named_rules() -> None:
     """`engineering.md` has 13 rule bullets, each with its bold name, in order."""
     rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
     bullets = [line for line in rules.splitlines() if line.startswith("- ")]
-    names = [re.match(r"- \*\*(.+?)\*\* ", b) for b in bullets]
-    assert [m.group(1) for m in names if m] == SHARED_RULE_NAMES
+    assert shared_rule_names() == SHARED_RULE_NAMES
     assert len(bullets) == len(SHARED_RULE_NAMES)
 
 
@@ -68,10 +68,7 @@ def test_shared_rules_put_the_project_rules_first() -> None:
 
 def test_profile_template_has_the_sections() -> None:
     """`_template.md` holds each profile section, in order."""
-    text = TEMPLATE.read_text(encoding="utf-8")
-    positions = [text.find(f"\n## {name}\n") for name in PROFILE_SECTIONS]
-    assert -1 not in positions
-    assert positions == sorted(positions)
+    assert has_profile_sections(TEMPLATE.read_text(encoding="utf-8"))
 
 
 def test_profile_template_says_it_is_never_in_stacks() -> None:
