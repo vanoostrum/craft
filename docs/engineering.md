@@ -23,7 +23,8 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **No extra tokens.** Workflows and scripts use the built-in `GITHUB_TOKEN` or the session's GitHub connection. No bot user, and no extra token. Source: `docs/adr/0005-release-from-the-owners-message.md`.
 - **Keep smoke cases in the repo and in budget.** A smoke case does not reach Linear or GitHub. The suite runs one run per case within `--max-cost-usd 1`. Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`.
 - **Share test helpers in `tests/skill_text.py`.** A helper or path constant that two test files need lives in `tests/skill_text.py`, and no test file keeps its own copy. Source: `tests/skill_text.py`.
-- **One check per profile fact.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, never a copy per profile in `tests/test_profiles.py`. Source: lesson, https://github.com/vanoostrum/craft/pull/75
+- **One check per profile fact.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, in any test file, never a copy per profile, also not in a profile's own test file. Source: lesson, https://github.com/vanoostrum/craft/pull/75; lesson, https://github.com/vanoostrum/craft/pull/77
+- **Profile parts through one helper.** Each part of a profile that a test reads, such as a rule, a metrics row, the notes below the metrics table, or the first sentence, is read through one helper in `tests/test_profiles.py`, and no test parses it inline. Source: lesson, https://github.com/vanoostrum/craft/pull/77
 
 ## In CLAUDE.md
 
