@@ -33,7 +33,7 @@ To upload transcripts to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the clo
 
 ## Set up a project
 
-Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md`, and its first ticket is a walking skeleton that adds the verify skill, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. At v1, the milestone checkpoint offers `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
+Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md` with the `Stacks` row, `docs/engineering.md`, and the test seam line in `CLAUDE.md`, and its first ticket is a walking skeleton that adds the verify skill with the metric report, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. At v1, the milestone checkpoint offers `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
 
 When it is done, a project gives craft these things:
 
@@ -51,6 +51,7 @@ When it is done, a project gives craft these things:
    | Required CI checks | `checks` |
    | Verify skill | `project-verify` |
    | App driver skill | `verify` |
+   | Stacks | none |
 
    ## Standing notes
 
@@ -59,7 +60,7 @@ When it is done, a project gives craft these things:
 
 2. **A verify skill** in `.claude/skills/`: install, lint, type check, and test, as the required CI checks do.
 3. **An app driver skill** in `.claude/skills/`: launch the app, drive each entry point, save evidence and screenshots, and clean up, with a feature map.
-4. **Engineering rules in `CLAUDE.md`**, including the test seam rule, and this line for the project's own skills in project threads:
+4. **Engineering rules**: the test seam rule in `CLAUDE.md`, and `docs/engineering.md`, which links it, and this line for the project's own skills in project threads:
 
    > If a skill is unknown, read `.claude/skills/<name>/SKILL.md` and follow it.
 
