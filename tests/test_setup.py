@@ -230,6 +230,7 @@ def test_craft_wiring_maps_each_profiled_part_in_stacks() -> None:
     assert "Map `/` only when one profile covers every part." in stacks
     assert "map its top-level folders, never `/`" in stacks
     assert "map its subfolders" in stacks
+    assert "When `Stacks` does not map `/`, say in the brief" in stacks
     root = "files right at the repo root follow no profile: only the shared rules"
     assert f"{root} and `docs/engineering.md`" in stacks
     assert "Write `none` when no part has a profile." in stacks
@@ -310,10 +311,13 @@ def test_plan_writes_the_first_project_rules() -> None:
 
 
 def test_plan_says_in_the_pr_body_when_it_writes_no_rules() -> None:
-    """An old brief, or a repo with its own rules file, is named in the PR body."""
+    """An old brief, or a repo that keeps its rules file, is named in the PR body."""
     commit = numbered_step(skill("plan"), "Commit")
     assert "If the brief has no **Stacks** item, write `| Stacks | none |`" in commit
-    assert "say so in the PR body" in commit
+    kept = (
+        "If the repo has a `docs/engineering.md`, or the brief has no **Stacks** item"
+    )
+    assert f"{kept}, say so in the PR body" in commit
 
 
 def walking_skeleton() -> str:
