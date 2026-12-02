@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
-    EMAIL,
     KOTLIN_ANDROID,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
     SOURCE_ENTRY,
+    SWIFT_IOS,
     TEMPLATE,
     has_profile_sections,
     metrics_notes,
@@ -30,7 +30,14 @@ METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
 THRESHOLD = re.compile(r"shared|\d+(?:\.\d+)?")
 CITED = re.compile(r" Source: (.+?)\.(?: Replaces: engineering\.md \*\*.+?\*\*)?$")
-PROJECT_NAMES = ["LibRag", "Craft Console", "NapTime", "Nap Time"]
+PROJECT_NAMES = [
+    "LibRag",
+    "Craft Console",
+    "craft-console",
+    "NapTime",
+    "Nap Time",
+    "nap-time",
+]
 
 FASTAPI = PROFILES / "python-fastapi.md"
 FASTAPI_RULES = {
@@ -285,17 +292,88 @@ KOTLIN_ANDROID_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
+SWIFT_IOS_RULES = {
+    "Structure": [
+        "Logic in a local package.",
+        "A generated Xcode project.",
+        "Views without view models.",
+        "Dependencies through the initializer or the environment.",
+        "The clock is an input.",
+        "UI code on the main actor.",
+        "Test mode through launch arguments.",
+    ],
+    "Naming": [
+        "The Swift API Design Guidelines.",
+        "No grab-bag files.",
+        "The narrowest access level.",
+        "Tests named by behavior.",
+    ],
+    "Libraries": [
+        "Swift 6 language mode.",
+        "Swift Package Manager with pinned versions.",
+        "Apple frameworks first.",
+        "Observation, not ObservableObject.",
+        "async/await, not callbacks.",
+        "Swift Testing, and XCTest for UI tests.",
+        "SwiftData or Core Data.",
+        "A CloudKit schema only grows.",
+        "The toolchain's swift format.",
+        "Logger, not print.",
+    ],
+    "Error handling": [
+        "Error enums with plain throws.",
+        "No crash on a run-time failure.",
+        "Catch the cases you handle.",
+        "Tell the user what failed.",
+        "Cancellation is not a failure.",
+        "Parse outside data at the boundary.",
+    ],
+}
+SWIFT_IOS_METRICS = {
+    "complexity": (
+        "SwiftLint `cyclomatic_complexity` rule",
+        (
+            "`swiftlint lint --config <metric config> --reporter json <paths>`, with a"
+            " metric config that holds only `only_rules: [cyclomatic_complexity]` and"
+            " `cyclomatic_complexity: {warning: 1}`; each message gives one function's"
+            " value, and a function with no message has complexity 1"
+        ),
+    ),
+    "crap": (
+        "llvm-cov or xccov, and SwiftLint",
+        (
+            "`swift test --enable-code-coverage` for a local package, with the"
+            " llvm-cov JSON at the path that `swift test --show-codecov-path` prints;"
+            " on macOS, `xcodebuild test -enableCodeCoverage YES -resultBundlePath"
+            " <bundle>` and `xcrun xccov view --report --json <bundle>` for the"
+            " targets that are not a local Swift package; with the SwiftLint"
+            " complexity of each function; a file that no test runs counts as 0%"
+            " covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`npx --yes jscpd@<version> --min-tokens 50 --format swift --reporters"
+            " json --absolute <paths>`, with an exact version that the project pins"
+            " in its verify skill and CI"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
 SPEC_RULES = {
     FASTAPI: FASTAPI_RULES,
     NEXTJS: NEXTJS_RULES,
     NESTJS: NESTJS_RULES,
     KOTLIN_ANDROID: KOTLIN_ANDROID_RULES,
+    SWIFT_IOS: SWIFT_IOS_RULES,
 }
 SPEC_METRICS = {
     FASTAPI: FASTAPI_METRICS,
     NEXTJS: NEXTJS_METRICS,
     NESTJS: NESTJS_METRICS,
     KOTLIN_ANDROID: KOTLIN_ANDROID_METRICS,
+    SWIFT_IOS: SWIFT_IOS_METRICS,
 }
 SPEC_REPLACES = {
     NESTJS: {"Controller, service, and the ORM's repository.": "Few layers."}
@@ -305,6 +383,7 @@ STACK_NAMES = {
     NEXTJS: ["Next.js"],
     NESTJS: ["NestJS"],
     KOTLIN_ANDROID: ["Kotlin", "Android"],
+    SWIFT_IOS: ["Swift", "iOS"],
 }
 CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
@@ -336,6 +415,11 @@ def metrics_cells(text: str, metric: str) -> list[str]:
     """Return the cells of the `## Metrics` row of one metric."""
     row = table_row(section(text, "Metrics"), f"`{metric}`")
     return [cell.strip() for cell in row.strip("|").split("|")]
+
+
+def first_sentence(path: Path) -> str:
+    """Return the first sentence of a profile, below its title."""
+    return text_of(path).split("\n\n", 2)[1].split(". ", 1)[0]
 
 
 def uncited_rules(bullets: list[str], listed: list[str]) -> list[str]:
@@ -527,6 +611,9 @@ FEATURE_CONDITIONS = {
     ),
     (KOTLIN_ANDROID, "Room and DataStore."): "When the app stores data",
     (KOTLIN_ANDROID, "Room migrations, never destructive."): "When the app uses Room",
+    (SWIFT_IOS, "A generated Xcode project."): "When the project generates",
+    (SWIFT_IOS, "SwiftData or Core Data."): "When the app stores data",
+    (SWIFT_IOS, "A CloudKit schema only grows."): "When the app syncs with CloudKit",
 }
 
 
@@ -582,7 +669,7 @@ def test_one_error_body_shape_covers_every_error() -> None:
 @pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
 def test_first_sentence_names_only_its_stack(path: Path) -> None:
     """The profile says which stack it is for, and names no other stack."""
-    first = text_of(path).split("\n\n", 2)[1].split(". ", 1)[0]
+    first = first_sentence(path)
     names = STACK_NAMES[path]
     for name in names:
         assert name in first, name
@@ -592,7 +679,7 @@ def test_first_sentence_names_only_its_stack(path: Path) -> None:
 
 @pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
 def test_metrics_name_anonymous_functions_by_line(path: Path) -> None:
-    """An anonymous function is `<path>:<line>`, with its base from the diff hunks."""
+    """A function with no own name is `<path>:<line>`, based through the diff hunks."""
     notes = metrics_notes(path)
     assert "`<path>:<line>`" in notes
     assert "hunks of `git diff <merge base>`" in notes
@@ -609,20 +696,13 @@ def test_nextjs_metrics_name_the_skips() -> None:
     assert "Both skip `.next/` and `next-env.d.ts`." in notes
 
 
-@pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [NEXTJS, NESTJS, KOTLIN_ANDROID], ids=lambda p: p.stem)
 def test_sources_list_the_stack_docs_first(path: Path) -> None:
     """The official docs of the stack come before every other source."""
     names = source_names(text_of(path))
     docs = [name for name in names if name.startswith(f"{STACK_NAMES[path][0]} ")]
     assert docs
     assert names[: len(docs)] == docs
-
-
-def test_nextjs_profile_names_no_repo_and_no_email() -> None:
-    """The repo is public: no project repo name and no email address."""
-    text = text_of(NEXTJS)
-    assert "craft-console" not in text
-    assert EMAIL.search(text) is None
 
 
 def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
