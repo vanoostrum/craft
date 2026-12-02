@@ -24,6 +24,7 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Keep smoke cases in the repo and in budget.** A smoke case does not reach Linear or GitHub. The suite runs one run per case within `--max-cost-usd 1`. Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`.
 - **Share test helpers in `tests/skill_text.py`.** A helper or path constant that two test files need lives in `tests/skill_text.py`, and no test file keeps its own copy. Source: `tests/skill_text.py`.
 - **One check per profile fact.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, never a copy per profile in `tests/test_profiles.py`. Source: lesson, https://github.com/vanoostrum/craft/pull/75
+- **One check per profile fact, in every test file.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, whatever test file holds the checks of a profile. Source: lesson, https://github.com/vanoostrum/craft/pull/78
 
 ## In CLAUDE.md
 
