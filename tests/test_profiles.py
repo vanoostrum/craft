@@ -8,10 +8,12 @@ import pytest
 
 from tests.skill_text import (
     KOTLIN_ANDROID,
+    PROFILE_FILES,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
     SOURCE_ENTRY,
+    STACKS,
     SWIFT_IOS,
     TEMPLATE,
     has_profile_sections,
@@ -24,7 +26,6 @@ from tests.skill_text import (
     text_of,
 )
 
-PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
 RULE_SECTIONS = ["Structure", "Naming", "Libraries", "Error handling"]
 METRICS = ["complexity", "crap", "duplication", "file length"]
 REPLACES = re.compile(r"Replaces: engineering\.md \*\*(.+?)\*\*")
@@ -386,7 +387,6 @@ STACK_NAMES = {
     SWIFT_IOS: ["Swift", "iOS"],
 }
 CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
-STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 
 
 def rule_bullets(text: str) -> list[str]:

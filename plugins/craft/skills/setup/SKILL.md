@@ -15,7 +15,7 @@ It has two modes:
 
 | Mode | When | Covers | Brief |
 |---|---|---|---|
-| `dev` (default) | At the start of a new project, after `craft:brainstorm`, or to bring an existing project into craft. | Running locally, on cloud agents, and in CI, and the craft wiring: the values of `.claude/craft.md`, the required checks, the verify skill, and the app driver skill. | `Brief: Dev environment` |
+| `dev` (default) | At the start of a new project, after `craft:brainstorm`, or to bring an existing project into craft. | Running locally, on cloud agents, and in CI, and the craft wiring: the values of `.claude/craft.md`, the stack profiles and first project rules, the required checks, the verify skill, and the app driver skill. | `Brief: Dev environment` |
 | `deploy` | When the owner wants real users on the app: by default when the milestone checkpoint in `craft:next` finishes the milestone that the owner calls v1. | Staging, production, and how a change gets from one to the other. | `Brief: Staging and production` |
 
 The brief is a snapshot, as in `craft:brainstorm`. After the plan gate, the ADRs, the code, `.claude/craft.md`, and the tickets are the truth.
@@ -36,6 +36,8 @@ Next to this skill, in its base directory:
 1. **Read what exists.** Read the product brief, the repo (code, `CLAUDE.md`, `.claude/`, CI workflows, lock files, Docker or compose files), `docs/adr/`, `GLOSSARY.md`, and the notes. Read `parts.md` and `preferences.md`. For `deploy`, also read the `Brief: Dev environment` document and the ADRs it led to. In a cloud session, read the environment documentation about setup scripts, network access, and secrets, so the cloud agent answers are what the platform offers today. Do not ask the owner what these already answer.
 2. **Where craft works.** Only for `dev` in a repo without `.claude/craft.md`. That file is missing here by design: `craft:plan` writes it from this brief. Ask the owner for the GitHub repo first. Take the Linear team key and the Linear project from the product brief, if it names them. Otherwise ask the owner: the team that holds the owner's other craft projects, if there is one, and a new project named after the product. Use them in place of `.claude/craft.md` for the rest of this step. Then run `python3 <setup>/scripts/linear_team.py <TEAM KEY> <team name> <project name>`, where `<setup>` is this skill's base directory. It creates the Linear team, or completes an existing one, with the craft states and the `ui` label, and creates the Linear project in it if it is missing. A second run changes nothing. It needs the Linear API key: in a cloud session, a network secret for `api.linear.app` in the cloud environment (header `Authorization`, the key without `Bearer`); in a terminal, `LINEAR_API_KEY`. If it fails, such as for a missing key or a plan limit on teams, put its message and the fix on the owner checklist. A team shared by several projects is the normal case: each project is a Linear project in it. If Linear's plan limits refuse a new team, offer to use an existing team of the owner's as the shared team.
 3. **Name the parts.** A project is a set of parts, not one type: web frontend, mobile app, backend API, storage, background jobs, external services. Say back which parts you see, from the brief and the repo, and what each part is for. Ask the owner what is wrong or missing. A part that is not in `parts.md` gets the same questions as the others: how does it run locally, on a cloud agent, and in CI, or, for `deploy`, in staging and production?
+
+   For `dev`, for each part, also name its folder in the repo and its stack profile: list `<rules>/profiles/`, where `<rules>` is the base directory of `craft:rules`, leave out the files whose name starts with `_`, and match each part to a profile by its first paragraph. Of a profile, read only its first paragraph and its `## Metrics` section: the table and the lines below it. Spec, build, and review read its rules.
 4. **The conversation.** Go through the checklist of each part in `parts.md`, for this mode. Ask one question at a time, in chat.
    - This step is about technical matters, unlike `craft:brainstorm`. Still, decide what is cheap to change later yourself, and say so in one line. Ask the owner only about what is costly to undo, such as the stack, the database, the hosting provider, or a mobile build service, and about what only the owner knows: accounts, plans, budgets, and services they already use.
    - Give each question a recommended answer, with its trade-off, and follow `preferences.md` in it.
@@ -57,6 +59,13 @@ Next to this skill, in its base directory:
      and the craft-only rule, word for word:
 
      > Every code change goes through craft. Start with `craft:spec` for a single ticket, or `craft:plan` for bigger work. Never edit code outside a craft step.
+
+     Also these four items, for the engineering rules of the project:
+
+     - **Stacks:** the row `| Stacks | <list> |` for `.claude/craft.md`, in the format of **Engineering rules** in `craft:rules`. Map `/` only when one profile covers every part. Otherwise map the folder of each part with a profile. When that part sits at the repo root and another part has no profile, map its top-level folders, never `/`. No `Stacks` path may hold the folder of a part without a profile: where a top-level folder holds both, map its subfolders. Say in the brief that files right at the repo root follow only the shared rules. Write `none` when no part has a profile. A part whose stack has no profile is not in `Stacks`. Say so in the brief. **After approval** files its profile ticket.
+     - **Metric tools:** for each `Stacks` path, the tool and the command of each metric, copied from the `## Metrics` table of its profile. For a part without a profile, choose a tool and a command for each metric of `## Metrics` in `<rules>/engineering.md`, and write `Not measured: <metric> — <reason>` for a metric the stack cannot measure. A `crap` tool counts a file that no test loads as 0% covered.
+     - **Project rules:** the first rules for `docs/engineering.md`, as rule bullets under `## <topic>` headings, in its format in `craft:rules`. Each `(ADR)` decision that tells the code how to be written is one rule, with `Source:` that decision. In a repo with code, also name the conventions that the code and its ADRs show, with `Source:` the code path or the ADR.
+     - **Test seam:** the `CLAUDE.md` line that says where the tests of each part connect to the code, from **CI**. It starts with `**Test seams.**`. If `CLAUDE.md` already has a test seam line, name that line instead.
 
      For `deploy`, the checks the deploy adds, where the app driver runs against staging, and the changes to `.claude/craft.md`.
    - **Constraints:** hard values, word for word as the owner gave them, such as versions, regions, plan limits, and budgets.
@@ -82,6 +91,8 @@ In the same message, say that the plan of this brief runs gated: an environment 
 ## After approval
 
 A `note=` given at approval is added to the notes already in **Steering** in the brief; it does not replace them.
+
+For each part that **Craft wiring** says has no profile, file a ticket `Write the <stack> profile` in the Linear team from the brief and the Linear project `Craft`, in **Backlog**, with the label `profile`. Create the label in the team when it is missing. Name in it the project and the folder that wait for the profile. If an open ticket in the Craft project has that title, add a link to the brief there instead.
 
 When the **Before the plan** items are done, start `craft:plan` in a new session on the brief, as **After approval** in `craft:brainstorm` describes, with this prompt: `Run craft:plan on <brief link>.` For `dev`, tell the owner that the product brief, if there is one, gets its own plan when the walking skeleton is merged. Tell the owner in chat in one line.
 
