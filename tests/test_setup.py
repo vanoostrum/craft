@@ -195,7 +195,7 @@ def test_the_readme_lists_the_craft_only_rule() -> None:
 
 
 def wiring_item(name: str) -> str:
-    """Return one bold-named item of **Craft wiring** in `craft:setup`, such as `Stacks:`."""
+    """Return one bold-named item of **Craft wiring** in `craft:setup`."""
     return item(numbered_step(skill("setup"), "Write the brief."), f"{name}:")
 
 
