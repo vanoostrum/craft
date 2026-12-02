@@ -73,6 +73,23 @@ def section(text: str, heading: str) -> str:
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
+def subsection(text: str, heading: str) -> str:
+    """Return the body of the `### <heading>` subsection of `text`."""
+    rest = text.split(f"### {heading}\n", 1)[1]
+    end = re.search(r"\n#{2,3} ", rest)
+    return rest[: end.start()] if end else rest
+
+
+def after(text: str, marker: str) -> str:
+    """Return the part of `text` after the first `marker`."""
+    return text.split(marker, 1)[1]
+
+
+def intro(text: str) -> str:
+    """Return the text of a skill or rule file before its first `## ` section."""
+    return text.split("\n## ", 1)[0]
+
+
 def step(text: str, name: str) -> str:
     """Return the numbered step or item whose bold name is `name`."""
     rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]

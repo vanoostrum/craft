@@ -11,14 +11,18 @@ from tests.skill_text import (
     ROOT,
     RULES,
     SHARED,
+    after,
+    build_review,
     findings,
     frontmatter,
     glossary_row,
     grader_passes,
+    intro,
     item,
     quoted_task,
     section,
     skill,
+    subsection,
     table_row,
 )
 
@@ -229,7 +233,7 @@ def test_module_reviewer_writes_a_technical_part_only() -> None:
 
 def test_codebase_layout_lists_what_the_reviewer_read() -> None:
     """Criterion 10: rule files, duplicate search, metric line, and Files read."""
-    layout = codebase_review().split("### Codebase layout", 1)[1]
+    layout = subsection(codebase_review(), "Codebase layout")
     assert "the rule files read, the duplicate search, the `Metric report:` line" in (
         layout
     )
@@ -391,7 +395,7 @@ def test_new_document_has_every_module_not_reached() -> None:
 
 def test_document_layout() -> None:
     """Criterion 15: status, Runs, Modules, and one section per done module."""
-    layout = codebase_review().split("The Linear document", 1)[1]
+    layout = after(codebase_review(), "The Linear document")
     assert "`Status: running`, or `Status: done`" in layout
     assert "| Module | Profile | Files | Lines | Status |" in layout
     assert "The status is `not reached`, `done`, or `gone`" in layout
@@ -402,7 +406,7 @@ def test_document_layout() -> None:
 
 def test_runs_row_has_the_metric_line_and_rule_files() -> None:
     """Decision 18b: the metric line with `Head:` and `Not measured`, and the skips."""
-    layout = codebase_review().split("The Linear document", 1)[1]
+    layout = after(codebase_review(), "The Linear document")
     assert (
         "its `Metric report:` line with the report's `Head:` and its `Not measured` "
         "lines, and the rule files it read, with their skips"
@@ -593,12 +597,12 @@ def test_finding_check_is_general() -> None:
 
 def test_findings_intro_limits_the_finding_check() -> None:
     """Criterion 22 and Places: the first paragraph of `findings.md`."""
-    intro = findings().split("\n\n", 2)[1]
+    text = intro(findings())
     assert (
         "**Build review** below holds for the build review only, and **Codebase "
         "review** says how its Technical part runs over a whole repo. **Finding "
         "check** holds only where a step calls it: today, the codebase review."
-    ) in intro
+    ) in text
 
 
 # Criterion 23: the model row and the vote.
@@ -644,7 +648,7 @@ def test_several_checkers_vote_by_majority() -> None:
 
 def test_label_severities_hold_for_the_build_review() -> None:
     """Places: the **Labels** table holds for the build review."""
-    labels = findings().split("### Labels", 1)[1].split("\n- ", 1)[0]
+    labels = subsection(build_review(), "Labels")
     assert (
         "The severities in this table hold for the build review. A codebase review "
         "blocks nothing, as **Codebase review** says."
