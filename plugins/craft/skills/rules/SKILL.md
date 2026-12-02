@@ -103,7 +103,7 @@ The engineering rules are the written rules that a project's code must follow. T
   Touched: a function is touched when the PR adds it or changes a line in it. A file is touched when the PR adds or changes it. A renamed or moved file takes its base value from the old path, through git's rename detection, and a renamed function from its old name, where the tool can tell. Only where it cannot tell does a renamed function count as new. A deleted function or file has no row.
 
   Crossing: the head value is over the threshold, and the base value is at or under it, or `—`. A value equal to the threshold is not over it. A function or file that is already over at the base gives no metric finding, also when the PR makes it worse: that excess is for the codebase review. A function that the diff shows moved from another file or name with its body unchanged is no crossing, also when the report shows it as new. The threshold of a file or function comes from the first layer that sets it: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A profile's `shared` keeps the threshold of `engineering.md`.
-- **Rule exception.** A spec can let its ticket break one rule, with the decision `(exception: <rule name>)` under **Decisions**. The owner picks it in the grill of `craft:spec`. In a review, a break of that rule is no finding.
+- **Rule exception.** A spec can let its ticket break one rule, with the decision `(exception: <rule name>)` under **Decisions**. The owner picks it in the grill of `craft:spec`. In a build review, a break of that rule is no finding. A codebase review applies no spec exception.
 
 ## Watched lens feedback
 
@@ -133,8 +133,11 @@ The engineering rules are the written rules that a project's code must follow. T
 | 🚦 The gate: merge | — | build | In Review |
 | Merge, with the replan check | `craft:merge` | build | Done |
 | Audit how well craft's phases did their job, weekly | `craft:audit` | — | — |
+| Review the whole repo against the engineering rules, when the owner asks | `craft:review scope=codebase` | — | — |
 
 `craft:audit` runs outside the ticket flow, weekly or when the owner says "Run craft:audit". It judges the craft process against rubrics, and may read code as evidence, but proposes fixes only to craft, never to the code (`docs/adr/0010`). It has no ticket, no gate, and no step comment, makes no branch and no commit, and keeps its scores and findings in Linear only (`docs/adr/0009`). The rules below about tickets, gates, step comments, Steering, and git do not apply to it.
+
+`craft:review scope=codebase` runs outside the ticket flow, when the owner says "Run craft:review scope=codebase". It reviews the whole repo against the engineering rules, writes the Linear document `Codebase review: <date>`, and files `cleanup` tickets, but fixes nothing. It has no ticket, no gate, and no step comment, and makes no branch and no commit. The rules below about tickets, gates, step comments, Steering, and git do not apply to it.
 
 Craft works in two lanes, in parallel. The spec lane needs the owner and runs up to four tickets ahead. The build lane runs on its own, up to the merge gate. `craft:next` picks the ticket for each lane and holds the lane rules, the replan check, and the milestone checkpoint.
 

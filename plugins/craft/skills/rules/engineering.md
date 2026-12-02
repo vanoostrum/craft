@@ -22,13 +22,13 @@ Each rule is a habit that agents get wrong although they know better, or a choic
 
 ## Metrics
 
-The shared thresholds. Tools measure each metric in the project's metric report, and the build review judges the change, as **Metric report** in `craft:rules` says. A value equal to the threshold is not over it. A profile or `docs/engineering.md` can change a threshold: a profile in its `## Metrics` table, the project in an optional `## Metrics` table of `docs/engineering.md`.
+The shared thresholds. Tools measure each metric in the project's metric report. The build review judges the change, and the codebase review reports each value over its threshold, as **Metric report** in `craft:rules` and **Codebase review** in `findings.md` say. A value equal to the threshold is not over it. A profile or `docs/engineering.md` can change a threshold: a profile in its `## Metrics` table, the project in an optional `## Metrics` table of `docs/engineering.md`.
 
 | Metric | Measures | Threshold | Rule |
 |---|---|---|---|
 | `complexity` | The cyclomatic complexity of one function. | 10 | **Keep a function to one read.** |
 | `crap` | The CRAP score of one function: complexity² × (1 − coverage)³ + complexity, with its line coverage from the project's tests. | 12 | **Keep a function to one read.** |
-| `duplication` | The number of lines of one file that are in a clone of at least 50 tokens, in the same file or another one. | 0 | The rule that `## Build review` in `findings.md` names for a new duplicate: **Reuse before you write.** for a copy of code already in the repo, **Clean up what you touch.** for a copy of other new code in the same PR. |
+| `duplication` | The number of lines of one file that are in a clone of at least 50 tokens, in the same file or another one. | 0 | The rule that `## Build review` in `findings.md` names for a new duplicate: **Reuse before you write.** for a copy of code already in the repo, **Clean up what you touch.** for a copy of other new code in the same PR. **Reuse before you write.** for an existing duplicate that a codebase review finds. |
 | `file length` | The number of lines of one file. | 800 | **Keep a file to one read.** |
 
 ## Named, not restated

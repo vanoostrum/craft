@@ -1,6 +1,6 @@
 ---
 name: review
-description: Craft step 3. Review a craft pull request against its spec in a fresh agent, then stop at the merge gate. Use when a craft PR has green CI.
+description: Craft step 3. Review a craft pull request against its spec in a fresh agent, then stop at the merge gate. Use when a craft PR has green CI. With scope=codebase, review the whole repo against the engineering rules, module by module, and file cleanup tickets. Use it when the owner says "Run craft:review scope=codebase".
 model: opus
 ---
 
@@ -10,9 +10,11 @@ Load the `craft:rules` skill first, and follow it. Then load `craft:bstack` with
 
 ## Input
 
-A ticket with an open PR and green required checks.
+A ticket with an open PR and green required checks, or `scope=codebase` with no ticket, for a codebase review: see **Codebase scope**.
 
 ## Steps
+
+The steps below review one PR. For `scope=codebase`, follow **Codebase scope** instead.
 
 1. Move the ticket to **In Review**.
 2. **Review in a fresh agent.** Start a subagent on the `fresh reviewer` model from `models.md` from `craft:rules`, so the review is not biased by having written the code. Give it only the ticket key and PR number, the absolute path of each engineering rule file that applies, and this task. The rule files are `<rules>/engineering.md`, each profile that `Stacks` names, and `docs/engineering.md` in the PR branch checkout, as **Engineering rules** in `craft:rules` says. Write `<rules>` out as the base directory of `craft:rules`, because the subagent does not know it. Leave out a missing file, and name each skip in the step comment, as **Skips** in `craft:rules` says: the `🤖 Gate: merge` comment, the `🤖 review: success` comment in one-shot mode, or, after a FAIL, the review comment on the PR. The first review of the PR is a full review. For a follow-up review, also give it the previous review and the fix summaries since it: the latest review comment on the PR, and the fix summary comments after it.
@@ -24,9 +26,40 @@ A ticket with an open PR and green required checks.
 5. **If PASS:** post `🤖 Gate: merge` on the ticket with the PR link, the criteria table, and the review's non-blocking findings in three lists, as **At the gate** in `findings.md` says: **Lens findings**, then **Non-blocking findings**, then **Proposed rules**, with the line of each proposed rule and the approve sentence from **At the gate**. Leave out each `gone` finding. The owner can turn any of them into feedback, but owner feedback on a proposed rule changes no file: it gives new wording or drops the rule. In chat, ask for approval, by 👍 on the message or a reply "approve", with the PR link and the review link. Stop.
    For a ticket with `mode=one-shot` in `## Steering`, there is no merge gate. Comment `🤖 review: success — PASS — 0 blocking, <m> non-blocking (<k> lens), merging (one-shot)` on the ticket with the PR link and the criteria table, where `<m>` counts the `lens` findings too, and continue with `craft:merge` at once. Send no chat message.
 
+
+## Codebase scope
+
+`craft:review scope=codebase` is the codebase review. The owner starts it with "Run craft:review scope=codebase" in a session of the project repo. It runs outside the ticket flow: it needs no ticket and no PR. It moves no ticket, posts no step comment, has no gate, makes no branch, and makes no commit. It fixes nothing: it writes the Linear document `Codebase review: <YYYY-MM-DD>`, and files each finding as a cleanup ticket, which goes through craft from `craft:spec` like any ticket. `## Codebase review` in `findings.md` says how the Technical part of the build review runs over a whole repo, and gives the layout of the review and of the document. A codebase review does not read **Watched lens feedback**, and its `lens` findings add no entries to it.
+
+In this section, `<review>` is the base directory of this skill, and the project's Linear project and team are the ones in `.claude/craft.md`.
+
+1. **Head.** Fetch the base branch from `.claude/craft.md`, and check out its latest commit. That commit is the run's head. Record it in the document.
+2. **Rule files.** List the absolute path of each engineering rule file: `<rules>/engineering.md`, each profile that `Stacks` names, and `docs/engineering.md` at the head, as **Engineering rules** in `craft:rules` says. Note each skip, as **Skips** says, for the **Runs** row.
+3. **Metric report.** Start the verify subagent on the `verify` model from `models.md` from `craft:rules`. It runs the verify skill from `.claude/craft.md` at the head, and returns the codebase form of the metric report, as **Metric report** in `craft:rules` defines it. Save it to `codebase-metrics.md` in the scratch directory. When the verify skill prints no codebase form, or its value in `.claude/craft.md` is `none yet`, the run's line is `Metric report: none — <reason>`, and the review has no metric findings.
+4. **Modules.** Run `python3 <review>/scripts/codebase_modules.py --files` at the head. It prints each module with its profile or `none`, its file count, its line count, and its files.
+5. **Document.** Search the project's Linear project for the documents whose title starts with `Codebase review:`, and read the newest.
+   - **Continue.** When it has a module that is `not reached`, continue that document. Its module list stays: its first run fixed it. Compare it with the modules at the head only to find what changed. A `not reached` module that holds no file at the head becomes `gone`. A file that no module of the document holds goes into a new module, as `codebase_modules.py` names it, with the status `not reached`. A module holds each file that `codebase_modules.py` would put in it: a file whose longest `Stacks` path, or `/`, is the module's path, and that is under the module's folder; for a part `F (files)`, directly in the folder F; for a part `F (files <first> to <last>)`, directly in F, with a name that sorts from `<first>` to `<last>`; for a module named by one file, that file. This holds for the parts of a split module too, such as `src/ (files)`. A `done` module is never reviewed again, also when its files moved inside it or its line count changed. Add a row to **Runs**.
+   - **New.** Otherwise, create the document `Codebase review: <YYYY-MM-DD>` in the project's Linear project, with the run's start date in UTC. When a document of that title exists, add ` (2)`, ` (3)`, and so on to the title. Write `Status: running`, the first row of **Runs**, and **Modules** with each module from step 4, with the status `not reached`.
+6. **Cluster.** By default, one fresh reviewer reviews one module at a time, and one reviewer for one module is not a cluster. When the owner's start message asks for more than one reviewer at a time, ask for that cluster as **Non-negotiables** in `craft:bstack` says: the number of agents, their roles (module reviewers, and finding checkers when the owner asked for several per module), why they help, and that token use increases. Then stop until the owner answers. After approval, review up to that number of modules at once. After a decline, review one module at a time.
+7. **Review each module.** For each module that is `not reached`, in path order:
+   1. **Reviewer.** Start a fresh subagent on the `fresh reviewer` model from `models.md`. Give it the module's name and files, the run's head, the absolute path of `<rules>/engineering.md`, of the module's profile when it has one, and of `docs/engineering.md` when it exists, the path of `codebase-metrics.md` or the `Metric report: none` line, and this task:
+
+      > Load the `craft:bstack` skill first. This is a codebase review: follow `## Codebase review` in `findings.md` from `craft:rules`, and write the review in its **Codebase layout**. Review the module you got at the head you got. Open each file of the module in full. You may skip a binary file, a lock file, and a generated file. Read in full each engineering rule file whose path you got, and list it under **Files read**. A project rule wins over a profile rule, and a profile rule wins over a shared rule. Report each break of a rule at the head as a `rule` finding that names the file and the rule's bold name. **Clean up what you touch** gives no finding, and no spec exception applies. For each function, type, and constant of the module, search the repo for other code that does the same job, and report an existing duplicate as `## Codebase review` says. Read the codebase form of the metric report whose path you got, and report each value over its threshold as `## Codebase review` says. You do not measure. Judge the structure and fit of the module's code, and report each problem as a `lens` finding that names its smell or principle. Do not read the Linear document `Watched lens feedback`. One finding names every place of the same problem in the module. Write no verdict line, no `spec` finding, and no `lesson`. Write the review with the `craft:clear-technical-prose` skill.
+
+   2. **Finding check.** Start one fresh `finding checker` on its model from `models.md`, as `## Finding check` in `findings.md` says. Give it the module's findings, the run's head, the absolute paths of the rule files that the reviewer got, and the path of `codebase-metrics.md`, or the `Metric report: none` line. In a cluster that the owner approved with several checkers per module, start that number, and keep the findings that more than half of them say hold.
+   3. **Tickets.** For each finding that holds, with only the places that hold, first look for a match: a ticket with the label `cleanup` in the project's Linear project, with the same rule or smell, that shares a place with the finding: the same file, and the same function where both name one.
+      - An open match gets the comment `🤖 codebase review: <document link>`, and no new ticket. The section lists the finding with `reused <key>`.
+      - A canceled match gets no new ticket. The section lists the finding with `canceled before: <key>`.
+      - A done match does not count. With no other match, file a new ticket.
+      - A new ticket goes into the project's Linear project and team, in **Backlog**, with no priority. Its title is `Clean up <place>: <rule or smell>`, where `<place>` is the finding's first place in path order, such as `Clean up src/cli.py:parse_args: Keep a function to one read`. Its description has the finding line, its label, every place with file and line, the why, the run's head, and a link to the document. Its labels are `cleanup`, and also `lens` for a `lens` finding. Create a label that the team does not have yet.
+   4. **Done.** Right after the tickets, write the module's section in the layout of `## Codebase review`, with the head, this run, each finding that holds with its ticket key, `reused <key>`, or `canceled before: <key>`, and **Dropped**. Then set the module's status to `done`. So a run that stops keeps what it did.
+8. **End.** When no module is `not reached`, set the document's status to `done`. Send one chat message: the document link, the modules done and the modules left, and the tickets filed and reused. With modules left, say that another "Run craft:review scope=codebase" continues the document.
+
 ## Done when
 
 The PR has a review comment that ends with a PASS verdict line, and the ticket has a `🤖 Gate: merge` comment, or, for `mode=one-shot`, a `🤖 review: success` comment.
+
+For `scope=codebase`: no module of the document is `not reached`, or the run sent its end message with the modules left.
 
 ## Escalation
 
@@ -34,4 +67,4 @@ After 5 failed attempts in the shared count, follow Retries in `craft:rules`.
 
 ## Next
 
-After approval, continue with `craft:merge`.
+After approval, continue with `craft:merge`. A codebase review has no next step.

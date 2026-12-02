@@ -25,10 +25,11 @@ A craft step starts each of these subagents with the model in this table.
 
 | Subagent | Started by | Model |
 |---|---|---|
-| verify | `craft:build` | sonnet |
+| verify | `craft:build`, `craft:review` (codebase scope) | sonnet |
 | app driver | `craft:build` | sonnet |
 | CI polling and log reading | `craft:build` | haiku |
 | fresh reviewer | `craft:review` | opus |
+| finding checker | `craft:review` | opus |
 | brief reviewer | `craft:brainstorm`, `craft:setup` | opus |
 | plan reviewer | `craft:plan` | opus |
 | spec reviewer | `craft:spec`, `craft:next` | opus |
