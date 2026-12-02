@@ -230,7 +230,8 @@ def test_craft_wiring_maps_each_profiled_part_in_stacks() -> None:
     assert "Map `/` only when one profile covers every part." in stacks
     assert "map its top-level folders, never `/`" in stacks
     assert "map its subfolders" in stacks
-    assert "files right at the repo root follow only the shared rules" in stacks
+    root = "files right at the repo root follow no profile: only the shared rules"
+    assert f"{root} and `docs/engineering.md`" in stacks
     assert "Write `none` when no part has a profile." in stacks
 
 
@@ -353,8 +354,7 @@ def test_rules_say_plan_writes_the_stacks_row_and_the_rules_file() -> None:
 
 def test_profile_tickets_live_in_the_craft_project() -> None:
     """A profile ticket from setup is an exception to one project's tickets."""
-    rules = skill("rules")
-    tickets = rules.split("- **One project's tickets.**", 1)[1].split("\n- **", 1)[0]
+    tickets = item(skill("rules"), "One project's tickets.")
     assert "`Write the <stack> profile` ticket from `craft:setup`" in tickets
 
 
