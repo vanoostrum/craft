@@ -16,6 +16,8 @@ SHARED = RULES / "engineering.md"
 GLOSSARY = ROOT / "GLOSSARY.md"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
+# The stack profiles; a file whose name starts with `_` is a template.
+PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
 SWIFT_IOS = PROFILES / "swift-ios.md"
 KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The sections of a stack profile, in order, as `_template.md` has them.
@@ -34,6 +36,8 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 # An email address, which no rule file holds: the repo is public.
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# The stack names that the profiles name, and no other rule text names.
+STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 # A bullet of `## Sources` in a stack profile, and its short name.
 SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
 
