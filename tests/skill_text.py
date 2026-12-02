@@ -16,6 +16,7 @@ SHARED = RULES / "engineering.md"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 SWIFT_IOS = PROFILES / "swift-ios.md"
+KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The sections of a stack profile, in order, as `_template.md` has them.
 PROFILE_SECTIONS = [
     "Structure",
@@ -32,8 +33,8 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 # An email address, which no rule file holds: the repo is public.
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
-# An entry of `## Sources` in a stack profile, and its short name.
-SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\(https://\S+\)")
+# A bullet of `## Sources` in a stack profile, and its short name.
+SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -161,10 +162,16 @@ def profile_rule(path: Path, name: str) -> str:
     return bullet(text_of(path), name).strip()
 
 
+def source_entries(text: str) -> list[tuple[str, str]]:
+    """Return the short name and the URL of each `## Sources` bullet of a profile."""
+    lines = section(text, "Sources").splitlines()
+    matches = (SOURCE_ENTRY.fullmatch(line) for line in lines)
+    return [(m.group(1), m.group(2)) for m in matches if m]
+
+
 def source_names(text: str) -> list[str]:
     """Return the short names that `## Sources` of a profile lists."""
-    lines = section(text, "Sources").splitlines()
-    return [m.group(1) for line in lines if (m := SOURCE_ENTRY.fullmatch(line))]
+    return [name for name, _ in source_entries(text)]
 
 
 def metrics_notes(path: Path) -> str:

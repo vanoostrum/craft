@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
+    KOTLIN_ANDROID,
     PROFILE_SECTIONS,
     PROFILES,
     RULE_NAME,
@@ -216,6 +217,81 @@ NESTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
+KOTLIN_ANDROID_RULES = {
+    "Structure": [
+        "One activity with Compose screens.",
+        "A ViewModel per screen.",
+        "Data through repositories.",
+        "Use cases only for shared logic.",
+        "ViewModels without Android types.",
+        "State, not one-off events.",
+        "Constructor injection.",
+        "Dispatchers and the clock are inputs.",
+        "No GlobalScope.",
+    ],
+    "Naming": [
+        "The Kotlin coding conventions.",
+        "No grab-bag files.",
+        "Names from the architecture guide.",
+        "The narrowest visibility.",
+        "Tests named by behavior.",
+    ],
+    "Libraries": [
+        "The APIs of the installed AGP and Kotlin versions.",
+        "A version catalog with exact versions.",
+        "Jetpack Compose for UI.",
+        "Coroutines and Flow, not callbacks.",
+        "Hilt or manual injection.",
+        "kotlinx.serialization for JSON.",
+        "Room and DataStore.",
+        "Room migrations, never destructive.",
+        "Android Lint and ktlint.",
+        "Local tests with fakes.",
+        "Log without personal data.",
+    ],
+    "Error handling": [
+        "Exceptions for failures, values for outcomes.",
+        "Never swallow cancellation.",
+        "Catch specific exceptions.",
+        "No !! on run-time nulls.",
+        "Tell the user what failed.",
+        "Parse outside data at the boundary.",
+    ],
+}
+KOTLIN_ANDROID_METRICS = {
+    "complexity": (
+        "detekt `CyclomaticComplexMethod` rule",
+        (
+            "`java -jar detekt-cli-<version>-all.jar --input <paths> --config <metric"
+            " config> --report xml:<report>`, with an exact detekt version and a metric"
+            " config in which `CyclomaticComplexMethod` is the only active rule, with"
+            " `threshold: 1` and `ignoreNestingFunctions: true`; each finding gives one"
+            " function's value; the report reads the XML and ignores exit code 2, which"
+            " detekt returns when the findings pass `build: maxIssues`"
+        ),
+    ),
+    "crap": (
+        "Kover and detekt",
+        (
+            "`./gradlew koverXmlReport<Variant>`, such as `koverXmlReportDebug`, in an"
+            " Android module, and `./gradlew koverXmlReport` in a Kotlin JVM module,"
+            " with the Kover plugin at an exact version; a function's coverage comes"
+            " from the per-line counters of its source file in the XML, over the lines"
+            " from its first line to its last line, so the lambdas inside it count;"
+            " with the detekt complexity of each function; a class that no local test"
+            " loads counts as 0% covered"
+        ),
+    ),
+    "duplication": (
+        "jscpd",
+        (
+            "`npx --yes jscpd@<version> --min-tokens 50 --format kotlin --reporters"
+            " json --absolute <paths>`, with an exact version that the project pins"
+            " in its verify skill and CI"
+        ),
+    ),
+    "file length": ("line count", "the line count of the file"),
+}
 SWIFT_IOS_RULES = {
     "Structure": [
         "Logic in a local package.",
@@ -289,30 +365,27 @@ SPEC_RULES = {
     FASTAPI: FASTAPI_RULES,
     NEXTJS: NEXTJS_RULES,
     NESTJS: NESTJS_RULES,
+    KOTLIN_ANDROID: KOTLIN_ANDROID_RULES,
     SWIFT_IOS: SWIFT_IOS_RULES,
 }
 SPEC_METRICS = {
     FASTAPI: FASTAPI_METRICS,
     NEXTJS: NEXTJS_METRICS,
     NESTJS: NESTJS_METRICS,
+    KOTLIN_ANDROID: KOTLIN_ANDROID_METRICS,
     SWIFT_IOS: SWIFT_IOS_METRICS,
 }
 SPEC_REPLACES = {
     NESTJS: {"Controller, service, and the ORM's repository.": "Few layers."}
 }
-STACK_NAMES = {NEXTJS: ["Next.js"], NESTJS: ["NestJS"], SWIFT_IOS: ["Swift", "iOS"]}
-CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
-# The rules that hold only for a project with a tool or a feature, and the
-# condition that each one starts with.
-FEATURE_CONDITIONS = {
-    (FASTAPI, "SQLAlchemy 2.0 style."): "When the project uses SQLAlchemy",
-    (FASTAPI, "Schema changes through Alembic."): (
-        "When the project has a relational database"
-    ),
-    (SWIFT_IOS, "A generated Xcode project."): "When the project generates",
-    (SWIFT_IOS, "SwiftData or Core Data."): "When the app stores data",
-    (SWIFT_IOS, "A CloudKit schema only grows."): "When the app syncs with CloudKit",
+# The stack names that the first sentence of a profile holds; the first names its docs.
+STACK_NAMES = {
+    NEXTJS: ["Next.js"],
+    NESTJS: ["NestJS"],
+    KOTLIN_ANDROID: ["Kotlin", "Android"],
+    SWIFT_IOS: ["Swift", "iOS"],
 }
+CONSOLE_RULES = {NEXTJS: "No stray console output.", NESTJS: "Logger, not console."}
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 
 
@@ -530,11 +603,25 @@ def test_fastapi_metrics_name_the_skips() -> None:
 # The python-fastapi rules that the owner shaped at its spec gate.
 
 
+# A rule that needs a feature of the app starts with its condition.
+FEATURE_CONDITIONS = {
+    (FASTAPI, "SQLAlchemy 2.0 style."): "When the project uses SQLAlchemy",
+    (FASTAPI, "Schema changes through Alembic."): (
+        "When the project has a relational database"
+    ),
+    (KOTLIN_ANDROID, "Room and DataStore."): "When the app stores data",
+    (KOTLIN_ANDROID, "Room migrations, never destructive."): "When the app uses Room",
+    (SWIFT_IOS, "A generated Xcode project."): "When the project generates",
+    (SWIFT_IOS, "SwiftData or Core Data."): "When the app stores data",
+    (SWIFT_IOS, "A CloudKit schema only grows."): "When the app syncs with CloudKit",
+}
+
+
 @pytest.mark.parametrize(
     ("path", "name"), FEATURE_CONDITIONS, ids=lambda v: getattr(v, "stem", v)
 )
-def test_feature_rule_starts_with_its_condition(path: Path, name: str) -> None:
-    """A rule that needs a tool or a feature says so first."""
+def test_feature_rules_say_when_they_apply(path: Path, name: str) -> None:
+    """A rule for a tool or feature that many projects lack names its condition."""
     assert profile_rule(path, name).startswith(FEATURE_CONDITIONS[path, name])
 
 
@@ -583,8 +670,11 @@ def test_one_error_body_shape_covers_every_error() -> None:
 def test_first_sentence_names_only_its_stack(path: Path) -> None:
     """The profile says which stack it is for, and names no other stack."""
     first = first_sentence(path)
-    for stack in STACKS:
-        assert (stack in first) == (stack in STACK_NAMES[path]), stack
+    names = STACK_NAMES[path]
+    for name in names:
+        assert name in first, name
+    for other in set(STACKS) - set(names):
+        assert other not in first, other
 
 
 @pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
