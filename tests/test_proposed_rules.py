@@ -9,6 +9,7 @@ from tests.skill_text import (
     bullet,
     engineering_rules,
     findings,
+    glossary_row,
     item,
     numbered_step,
     reviewer_task,
@@ -53,12 +54,6 @@ def fix() -> str:
 def merge_step(name: str) -> str:
     """Return the numbered step of `craft:merge` whose bold name is `name`."""
     return numbered_step(skill("merge"), name)
-
-
-def glossary_row(term: str) -> str:
-    """Return the glossary row of `term`."""
-    text = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
-    return next(line for line in text.splitlines() if line.startswith(f"| {term} |"))
 
 
 def adr(name: str) -> str:

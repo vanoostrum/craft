@@ -32,7 +32,7 @@ LIMIT = 8000
 ROOT = "/"
 FILES = " (files)"
 CONFIG = Path(".claude") / "craft.md"
-STACKS_ROW = re.compile(r"^\| Stacks \|(.*)\|\s*$", re.MULTILINE)
+STACKS_ROW = re.compile(r"^\|[ \t]*Stacks[ \t]*\|(.*)\|[ \t]*$", re.MULTILINE)
 STACKS_PAIR = re.compile(r"`([^`]+)`\s*→\s*`([^`]+)`")
 # Lock files that tools write: no reviewer reads them.
 LOCK_FILES = frozenset(

@@ -10,6 +10,7 @@ from tests.skill_text import (
     RULES,
     build_review,
     findings,
+    glossary_row,
     reviewer_task,
     section,
     skill,
@@ -40,14 +41,6 @@ def ripple_check() -> str:
 def follow_up_review() -> str:
     """Return the **Follow-up review** section of `findings.md`."""
     return section(findings(), "Follow-up review")
-
-
-def glossary_row(term: str) -> str:
-    """Return the meaning of `term` in `GLOSSARY.md`."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
-    return next(
-        line for line in glossary.splitlines() if line.startswith(f"| {term} |")
-    )
 
 
 # Criterion 1: the repo search and the sibling check in Full review.

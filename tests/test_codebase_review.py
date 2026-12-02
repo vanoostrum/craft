@@ -7,19 +7,21 @@ import pytest
 
 from tests.skill_text import (
     EVALS,
+    GLOSSARY,
     ROOT,
     RULES,
     SHARED,
     findings,
     frontmatter,
+    glossary_row,
     grader_passes,
     item,
+    quoted_task,
     section,
     skill,
     table_row,
 )
 
-GLOSSARY = ROOT / "GLOSSARY.md"
 # Words that tie a text to the codebase review; `## Finding check` has none.
 CODEBASE_WORDS = ("codebase", "module", "cleanup", "whole repo", "Codebase review")
 
@@ -44,20 +46,9 @@ def scope_step(name: str) -> str:
     return item(scope(), name)
 
 
-def flat(text: str) -> str:
-    """Return `text` with the quote marks and line breaks of a quoted task removed."""
-    return " ".join(line.strip().lstrip(">").strip() for line in text.splitlines())
-
-
 def reviewer_task() -> str:
     """Return the quoted task that the codebase review gives each module reviewer."""
-    text = scope_step("Reviewer.")
-    return flat("\n".join(line for line in text.splitlines() if ">" in line))
-
-
-def glossary_row(term: str) -> str:
-    """Return the glossary row of `term`."""
-    return table_row(GLOSSARY.read_text(encoding="utf-8"), term)
+    return quoted_task(scope_step("Reviewer."))
 
 
 # Criterion 1: the codebase scope needs no ticket and changes none.

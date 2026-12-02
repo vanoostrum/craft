@@ -123,6 +123,19 @@ def test_root_stack_gives_root_modules_its_profile(tmp_path: Path) -> None:
     }
 
 
+def test_a_padded_stacks_row_is_read(tmp_path: Path) -> None:
+    """Criterion 5: a `Stacks` row with padded cells, as Prettier writes it, counts."""
+    path = repo(tmp_path, {"src/app.ts": lines(2)}, None)
+    (path / ".claude").mkdir()
+    (path / ".claude" / "craft.md").write_text(
+        "| Key                | Value                      |\n"
+        "| ------------------ | -------------------------- |\n"
+        "| Stacks             | `/` → `nextjs`             |\n",
+        encoding="utf-8",
+    )
+    assert modules(path)["src/"] == ("nextjs", 1, 2)
+
+
 def test_folder_stack_leaves_the_rest_without_a_profile(tmp_path: Path) -> None:
     """Review focus 2: `web/` follows `nextjs`; `api/` and root files have none."""
     path = repo(

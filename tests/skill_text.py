@@ -13,6 +13,7 @@ SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
+GLOSSARY = ROOT / "GLOSSARY.md"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 SWIFT_IOS = PROFILES / "swift-ios.md"
@@ -116,11 +117,20 @@ def frontmatter(path: Path) -> dict[str, Any]:
     return yaml.safe_load(match.group(1))
 
 
-def reviewer_task() -> str:
-    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
-    text = step(skill("review"), "Review in a fresh agent.")
+def quoted_task(text: str) -> str:
+    """Return the quoted task in `text`: its `>` lines, joined into one line."""
     lines = (line.strip() for line in text.splitlines())
     return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
+
+
+def reviewer_task() -> str:
+    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
+    return quoted_task(step(skill("review"), "Review in a fresh agent."))
+
+
+def glossary_row(term: str) -> str:
+    """Return the row of `term` in `GLOSSARY.md`."""
+    return table_row(GLOSSARY.read_text(encoding="utf-8"), term)
 
 
 def grader_passes(case: str, grader: str, message: str) -> bool:
