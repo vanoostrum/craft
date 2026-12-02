@@ -696,7 +696,7 @@ def test_nextjs_metrics_name_the_skips() -> None:
     assert "Both skip `.next/` and `next-env.d.ts`." in notes
 
 
-@pytest.mark.parametrize("path", [NEXTJS, NESTJS], ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [NEXTJS, NESTJS, KOTLIN_ANDROID], ids=lambda p: p.stem)
 def test_sources_list_the_stack_docs_first(path: Path) -> None:
     """The official docs of the stack come before every other source."""
     names = source_names(text_of(path))
