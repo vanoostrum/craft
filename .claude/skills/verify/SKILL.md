@@ -49,6 +49,7 @@ The command exits non-zero when any case scores below 1.0.
 | `spec-loads-rules-first` | `craft:spec` on a ticket key: it loads `craft:rules` before any other skill, and reads the shared rules `engineering.md` with the Read tool. This is the start of every craft step. |
 | `one-shot-grills-one-ticket` | `craft:spec` on a one-shot plan that an earlier session left with three tickets in **Specifying**: the first chat round asks the first ticket's questions only. The state is in the prompt, because the suite cannot reach Linear. |
 | `review-flags-metric-over-threshold` | `craft:review` on a PR whose **Metrics** section shows one function crossing the `complexity` threshold, from 9 to 13, and one file that was already over the `file length` threshold at the base and grows: the Technical part has a `rule` finding against **Keep a function to one read** for that function, and none against **Keep a file to one read**. The state is in the prompt, because the suite cannot reach Linear or GitHub. |
+| `codebase-review-flags-excess` | `craft:review scope=codebase` on one module whose codebase form of the metric report shows one function over the `complexity` and `crap` thresholds, that no PR touched: the module review has a `rule` finding against **Keep a function to one read** for that function, no verdict line, and no `lesson`. The state is in the prompt, because the suite cannot reach Linear, GitHub, or Bash. |
 
 Not covered by a smoke case:
 
