@@ -292,7 +292,9 @@ def test_glossary_defines_the_parts_and_new_duplicate() -> None:
     label = next(
         line for line in glossary.splitlines() if line.startswith("| Finding label |")
     )
-    assert "`rule` always blocks; `lens` and `lesson` never do" in label
+    assert "`rule` always blocks in a build review; `lens` and `lesson` never do" in (
+        label
+    )
 
 
 def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:

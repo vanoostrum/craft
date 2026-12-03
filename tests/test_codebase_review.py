@@ -455,30 +455,40 @@ def test_done_module_is_never_reviewed_again() -> None:
     )
 
 
+def test_continue_compares_the_module_list_with_the_script() -> None:
+    """Paths and Criterion 17: the script, not the prose, says what a module holds."""
+    text = item(scope(), "Continue.")
+    assert "write its module names to `listed.txt` in the scratch directory" in text
+    assert (
+        "run `python3 <review>/scripts/codebase_modules.py --files --compare "
+        "<scratch>/listed.txt` at the head"
+    ) in text
+    assert "The script decides which files each listed module holds" in text
+    assert "such as `src/ (files)`" in text
+    assert "for a part `F (files)`" not in text, "no second copy of the rule"
+
+
 def test_module_without_files_becomes_gone() -> None:
     """Paths: a `not reached` module with no file at the head becomes `gone`."""
     text = item(scope(), "Continue.")
-    assert "A `not reached` module that holds no file at the head becomes `gone`." in (
-        text
-    )
+    assert "or as `gone` when it holds no file at the head" in text
+    assert "Set each `not reached` module that it prints as `gone`" in text
 
 
 def test_new_file_gets_a_new_module() -> None:
     """Paths: a file that no module holds goes into a new `not reached` module."""
     text = item(scope(), "Continue.")
-    assert (
-        "A file that no module of the document holds goes into a new module, as "
-        "`codebase_modules.py` names it, with the status `not reached`."
-    ) in text
+    assert "each new module of the files that no listed module holds as `new`" in text
+    assert "Add each `new` module with the status `not reached`." in text
 
 
-def test_split_module_parts_hold_their_files() -> None:
-    """Criterion 17: what a part of a split module holds on a continuing run."""
+def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
+    """Criterion 17: a `kept` module's reviewer gets the files at the head."""
     text = item(scope(), "Continue.")
-    assert "for a part `F (files)`, directly in the folder F" in text
-    assert "for a part `F (files <first> to <last>)`, directly in F" in text
-    assert "for a module named by one file, that file" in text
-    assert "such as `src/ (files)`" in text
+    assert (
+        "A `not reached` module that is `kept` is reviewed with the files that the "
+        "script prints for it."
+    ) in text
 
 
 # Criteria 18 and 19, and Review focus 4: tickets and dedupe.
@@ -680,6 +690,7 @@ def test_metrics_intro_names_the_codebase_review() -> None:
         ("Technical part", "and the whole of a codebase review"),
         ("Rule exception", "A codebase review applies no spec exception."),
         ("Finding label", "The codebase review uses `rule` and `lens` only."),
+        ("Finding label", "`rule` always blocks in a build review;"),
     ],
 )
 def test_glossary_entries(term: str, meaning: str) -> None:

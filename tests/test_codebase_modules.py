@@ -291,3 +291,82 @@ def test_an_untracked_file_is_not_in_a_module(tmp_path: Path) -> None:
     path = repo(tmp_path, {"src/a.py": lines(1)}, None)
     (path / "src" / "scratch.py").write_text(lines(3), encoding="utf-8")
     assert module_files(path) == {"src/": ["src/a.py"]}
+
+
+def compare(path: Path, listed: list[str]) -> dict[str, tuple[str, list[str]]]:
+    """Return each module that `--compare` prints, with its status and files."""
+    (path.parent / "listed.txt").write_text("".join(f"{m}\n" for m in listed), "utf-8")
+    found: dict[str, tuple[str, list[str]]] = {}
+    current = ""
+    for line in run(path, "--files", "--compare", "../listed.txt").splitlines():
+        if line.startswith("  "):
+            found[current][1].append(line.strip())
+        else:
+            status, current = line.split("\t")[:2]
+            assert current not in found, f"{current} printed twice"
+            found[current] = (status, [])
+    return found
+
+
+def test_compare_marks_kept_and_gone_modules(tmp_path: Path) -> None:
+    """Paths: a listed module with no file at the head is `gone`."""
+    path = repo(tmp_path, {"src/a.py": lines(2)}, None)
+    assert compare(path, ["src/", "old/"]) == {
+        "src/": ("kept", ["src/a.py"]),
+        "old/": ("gone", []),
+    }
+
+
+def test_compare_puts_unheld_files_in_new_modules(tmp_path: Path) -> None:
+    """Paths: a file that no listed module holds goes into a `new` module."""
+    path = repo(tmp_path, {"src/a.py": lines(2), "web/b.ts": lines(3)}, "none")
+    assert compare(path, [".claude/", "src/"]) == {
+        ".claude/": ("kept", [".claude/craft.md"]),
+        "src/": ("kept", ["src/a.py"]),
+        "web/": ("new", ["web/b.ts"]),
+    }
+
+
+def test_compare_keeps_a_module_whose_files_moved_inside_it(tmp_path: Path) -> None:
+    """Criterion 17: a module holds a file that moved to a subfolder of it."""
+    path = repo(tmp_path, {"src/x/y.py": lines(2)}, None)
+    assert compare(path, ["src/"]) == {"src/": ("kept", ["src/x/y.py"])}
+
+
+def test_compare_reads_the_parts_of_a_split_module(tmp_path: Path) -> None:
+    """Criterion 17: `src/ (files)` and `src/core/` hold their files; no overlap."""
+    path = repo(
+        tmp_path,
+        {"src/c.py": lines(1), "src/core/m.py": lines(2), "src/web/r.py": lines(3)},
+        None,
+    )
+    assert compare(path, ["src/ (files)", "src/core/"]) == {
+        "src/ (files)": ("kept", ["src/c.py"]),
+        "src/core/": ("kept", ["src/core/m.py"]),
+        "src/web/": ("new", ["src/web/r.py"]),
+    }
+
+
+def test_compare_reads_packed_parts_and_file_modules(tmp_path: Path) -> None:
+    """Criterion 17: a packed part holds the names in its range."""
+    files = {f"src/{name}.py": lines(1) for name in ("a", "ab", "b", "c", "d")}
+    path = repo(tmp_path, files, None)
+    assert compare(path, ["src/ (files a.py to b.py)", "src/c.py"]) == {
+        "src/ (files a.py to b.py)": ("kept", ["src/a.py", "src/ab.py", "src/b.py"]),
+        "src/c.py": ("kept", ["src/c.py"]),
+        "src/d.py": ("new", ["src/d.py"]),
+    }
+
+
+def test_compare_follows_the_longest_stacks_path(tmp_path: Path) -> None:
+    """Criterion 4: a listed folder does not hold a file of a longer `Stacks` path."""
+    path = repo(
+        tmp_path,
+        {"apps/api/main.py": lines(1), "apps/web/page.tsx": lines(2)},
+        "`apps/web/` → `nextjs`",
+    )
+    assert compare(path, [".claude/", "apps/"]) == {
+        ".claude/": ("kept", [".claude/craft.md"]),
+        "apps/": ("kept", ["apps/api/main.py"]),
+        "apps/web/ (files)": ("new", ["apps/web/page.tsx"]),
+    }

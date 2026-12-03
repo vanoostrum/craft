@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Print the modules of a repo for the codebase review.
 
-Usage: codebase_modules.py [--files]
+Usage: codebase_modules.py [--files] [--compare LIST]
 
 Run it at the root of the project repo. It reads `Stacks` from
 `.claude/craft.md`, and lists the tracked files with `git ls-files`. It skips
@@ -20,6 +20,19 @@ file is named by the file's path, and another part is named
 It prints one line per module, in path order, with tabs between the fields:
 the module, its profile or `none`, its file count, and its line count. With
 `--files`, the files of each module follow its line, indented by two spaces.
+
+With `--compare LIST`, LIST is a file with a module name on each line: the
+modules of a codebase review document. A listed module holds each file that
+this script would put in it: a file whose longest `Stacks` path is the
+module's path, and that is in the module's folder, directly in F for a part
+`F (files)`, directly in F with a name in the range for a part
+`F (files <first> to <last>)`, or that is the module's file. When more than
+one listed module holds a file, the most specific one holds it. Each line then
+starts with a status field: `kept` for a listed module that holds files, then
+its fields as above; `gone` and the name for a listed module that holds none;
+and `new` for each module of the files that no listed module holds, then its
+fields. A new module is named by the shallowest folder, own-files part, or
+file of its file that has no listed module in it, and splits as above.
 """
 
 import re
@@ -34,6 +47,7 @@ FILES = " (files)"
 CONFIG = Path(".claude") / "craft.md"
 STACKS_ROW = re.compile(r"^\|[ \t]*Stacks[ \t]*\|(.*)\|[ \t]*$", re.MULTILINE)
 STACKS_PAIR = re.compile(r"`([^`]+)`\s*→\s*`([^`]+)`")
+PACKED = re.compile(r"^(.*) \(files (.+) to (.+)\)$")
 # Lock files that tools write: no reviewer reads them.
 LOCK_FILES = frozenset(
     {
@@ -167,28 +181,130 @@ def part_name(name: str, files: list[tuple[str, int]]) -> str:
     return f"{name[: -len(FILES)]} (files {first} to {last})"
 
 
-def modules(stacks: dict[str, str]) -> list[Module]:
-    """Return the modules of the repo, in path order."""
+def modules(stacks: dict[str, str], files: list[tuple[str, int]]) -> list[Module]:
+    """Return the modules of `files`, in path order."""
     by_path: dict[str, list[tuple[str, int]]] = {}
-    for name, count in text_files():
+    for name, count in files:
         by_path.setdefault(stack_path(name, stacks), []).append((name, count))
     found = []
-    for path, files in by_path.items():
+    for path, held in by_path.items():
         profile = stacks.get(path, "none")
         folder = "" if path == ROOT else path
-        for name, members in group(files, folder).items():
+        for name, members in group(held, folder).items():
             found.extend(split(Module(name, profile, tuple(members))))
     return sorted(found, key=lambda module: module.files[0][0])
 
 
+def parent(name: str) -> str:
+    """Return the folder that directly holds `name`, or `` for the root."""
+    head = name.rstrip("/").rpartition("/")[0]
+    return f"{head}/" if head else ""
+
+
+def folders(name: str, path: str) -> list[str]:
+    """Return the folders of file `name` under its `Stacks` path, deepest first."""
+    start = "" if path == ROOT else path
+    found = []
+    folder = parent(name)
+    while len(folder) > len(start):
+        found.append(folder)
+        folder = parent(folder)
+    return found
+
+
+def own_part(name: str) -> str:
+    """Return the own-files part of the folder directly holding file `name`."""
+    return (parent(name) or ROOT) + FILES
+
+
+def holder(name: str, path: str, listed: list[str]) -> str | None:
+    """Return the most specific listed module that holds file `name`, or None."""
+    own = own_part(name)
+    base = Path(name).name
+    for module in listed:
+        packed = PACKED.match(module)
+        if module == name or (
+            packed
+            and packed.group(1) == own[: -len(FILES)]
+            and packed.group(2) <= base <= packed.group(3)
+        ):
+            return module
+    return next((m for m in [own, *folders(name, path)] if m in listed), None)
+
+
+def new_name(name: str, path: str, listed: list[str]) -> str:
+    """Return the shallowest part of file `name` with no listed module in it."""
+    own = own_part(name)
+    shallow = [*reversed(folders(name, path)), own]
+    starts = [
+        own[: -len(FILES)] + " (files" if part == own else part for part in shallow
+    ]
+    return next(
+        (
+            part
+            for part, start in zip(shallow, starts, strict=True)
+            if not any(module.startswith(start) for module in listed)
+        ),
+        name,
+    )
+
+
+def compare(stacks: dict[str, str], listed: list[str]) -> list[tuple[str, Module]]:
+    """Return each listed module as `kept` or `gone`, then the `new` modules."""
+    held: dict[str, list[tuple[str, int]]] = {module: [] for module in listed}
+    unheld: dict[str, list[tuple[str, int]]] = {}
+    for name, count in text_files():
+        path = stack_path(name, stacks)
+        module = holder(name, path, listed)
+        if module is None:
+            unheld.setdefault(new_name(name, path, listed), []).append((name, count))
+        else:
+            held[module].append((name, count))
+    found = [
+        (
+            "kept" if files else "gone",
+            Module(module, profile_of(files, stacks), tuple(files)),
+        )
+        for module, files in held.items()
+    ]
+    for module, files in sorted(unheld.items()):
+        whole = Module(module, profile_of(files, stacks), tuple(files))
+        found.extend(("new", piece) for piece in split(whole))
+    return found
+
+
+def profile_of(files: list[tuple[str, int]], stacks: dict[str, str]) -> str:
+    """Return the profile of the first of `files`, or `none`."""
+    return stacks.get(stack_path(files[0][0], stacks), "none") if files else "none"
+
+
+def lines_of(module: Module, *, show_files: bool, status: str = "") -> list[str]:
+    """Return the line of a module, and with `show_files` the lines of its files."""
+    prefix = f"{status}\t" if status else ""
+    if status == "gone":
+        return [f"{prefix}{module.name}"]
+    count = f"{len(module.files)} files\t{module.lines} lines"
+    out = [f"{prefix}{module.name}\t{module.profile}\t{count}"]
+    if show_files:
+        out.extend(f"  {name}" for name, _ in module.files)
+    return out
+
+
 def main(args: list[str]) -> None:
     """Print the modules, and with `--files` the files of each."""
-    out = []
-    for module in modules(read_stacks()):
-        count = f"{len(module.files)} files\t{module.lines} lines"
-        out.append(f"{module.name}\t{module.profile}\t{count}")
-        if "--files" in args:
-            out.extend(f"  {name}" for name, _ in module.files)
+    show_files = "--files" in args
+    stacks = read_stacks()
+    if "--compare" in args:
+        text = Path(args[args.index("--compare") + 1]).read_text(encoding="utf-8")
+        listed = [line.strip() for line in text.splitlines() if line.strip()]
+        found = compare(stacks, listed)
+    else:
+        found = [("", module) for module in modules(stacks, text_files())]
+    out = [
+        line
+        for status, module in found
+        for line in lines_of(module, show_files=show_files, status=status)
+    ]
     sys.stdout.write("".join(f"{line}\n" for line in out))
 
 
