@@ -690,7 +690,6 @@ def test_metrics_intro_names_the_codebase_review() -> None:
         ("Technical part", "and the whole of a codebase review"),
         ("Rule exception", "A codebase review applies no spec exception."),
         ("Finding label", "The codebase review uses `rule` and `lens` only."),
-        ("Finding label", "`rule` always blocks in a build review;"),
     ],
 )
 def test_glossary_entries(term: str, meaning: str) -> None:

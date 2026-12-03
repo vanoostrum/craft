@@ -212,14 +212,9 @@ def folders(name: str, path: str) -> list[str]:
     return found
 
 
-def own_part(name: str) -> str:
-    """Return the own-files part of the folder directly holding file `name`."""
-    return (parent(name) or ROOT) + FILES
-
-
 def holder(name: str, path: str, listed: list[str]) -> str | None:
     """Return the most specific listed module that holds file `name`, or None."""
-    own = own_part(name)
+    own = part(name, parent(name))
     base = Path(name).name
     for module in listed:
         packed = PACKED.match(module)
@@ -234,7 +229,7 @@ def holder(name: str, path: str, listed: list[str]) -> str | None:
 
 def new_name(name: str, path: str, listed: list[str]) -> str:
     """Return the shallowest part of file `name` with no listed module in it."""
-    own = own_part(name)
+    own = part(name, parent(name))
     shallow = [*reversed(folders(name, path)), own]
     starts = [
         own[: -len(FILES)] + " (files" if part == own else part for part in shallow
