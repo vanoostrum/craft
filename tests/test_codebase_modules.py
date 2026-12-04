@@ -370,3 +370,14 @@ def test_compare_follows_the_longest_stacks_path(tmp_path: Path) -> None:
         "apps/": ("kept", ["apps/api/main.py"]),
         "apps/web/ (files)": ("new", ["apps/web/page.tsx"]),
     }
+
+
+def test_compare_names_no_new_part_over_a_listed_file(tmp_path: Path) -> None:
+    """Criterion 17: a new own file next to listed file modules gets its own name."""
+    files = {f"src/{name}.py": lines(1) for name in ("c", "d", "e")}
+    path = repo(tmp_path, files, None)
+    assert compare(path, ["src/c.py", "src/d.py"]) == {
+        "src/c.py": ("kept", ["src/c.py"]),
+        "src/d.py": ("kept", ["src/d.py"]),
+        "src/e.py": ("new", ["src/e.py"]),
+    }

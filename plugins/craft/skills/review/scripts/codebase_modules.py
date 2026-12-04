@@ -231,17 +231,21 @@ def new_name(name: str, path: str, listed: list[str]) -> str:
     """Return the shallowest part of file `name` with no listed module in it."""
     own = part(name, parent(name))
     shallow = [*reversed(folders(name, path)), own]
-    starts = [
-        own[: -len(FILES)] + " (files" if part == own else part for part in shallow
-    ]
     return next(
-        (
-            part
-            for part, start in zip(shallow, starts, strict=True)
-            if not any(module.startswith(start) for module in listed)
-        ),
+        (piece for piece in shallow if not any(inside(m, piece) for m in listed)),
         name,
     )
+
+
+def inside(module: str, piece: str) -> bool:
+    """Return whether listed `module` lies in part `piece`: a folder or own files."""
+    if not piece.endswith(FILES):
+        return module.startswith(piece)
+    folder = piece[: -len(FILES)]
+    packed = PACKED.match(module)
+    if packed:
+        return folder == packed.group(1)
+    return not module.endswith("/") and (parent(module) or ROOT) == folder
 
 
 def compare(stacks: dict[str, str], listed: list[str]) -> list[tuple[str, Module]]:
