@@ -1,6 +1,6 @@
 # Review findings
 
-These rules hold for every fresh review in craft: the build review in `craft:review`, the spec review in `spec-review.md` in ticket scope and in plan scope, and the plan review in `craft:plan`. Every fix step follows **Ripple check** below. **Build review** below holds for the build review only. The brief checks in `craft:brainstorm` and `craft:setup` do not use these rules.
+These rules hold for every fresh review in craft: the build review in `craft:review`, the spec review in `spec-review.md` in ticket scope and in plan scope, and the plan review in `craft:plan`. Every fix step follows **Ripple check** below. **Build review** below holds for the build review only, and **Codebase review** says how its Technical part runs over a whole repo. **Finding check** holds only where a step calls it: today, the codebase review. The brief checks in `craft:brainstorm` and `craft:setup` do not use these rules.
 
 A finding is one problem that a review reports. It is blocking or non-blocking.
 
@@ -76,6 +76,8 @@ The build review in `craft:review` has two parts: a **Functional part** and a **
 | `lens` | A judgement call on the structure and fit of the change. | Always non-blocking. |
 | `lesson` | A rule candidate, marked `project`, `stack`, or `shared`. | Always non-blocking. |
 
+The severities in this table hold for the build review. A codebase review blocks nothing, as **Codebase review** says.
+
 A finding that fits two labels takes the first of `rule`, `spec`, `lens`: it is one finding, not two. A `lesson` is always a finding of its own, never the label of a merged finding.
 
 - **`rule`.** A `rule` finding names its rule by file and bold name, such as `engineering.md` **Reuse before you write**, or `docs/engineering.md` **<name>**. A break of a rule that the spec allows with `(exception: <rule name>)` under **Decisions** is no finding, and the Technical part names each exception that it applied. A security issue is a `rule` finding when a written rule names it, such as **No secrets in the code**, and a blocking `spec` finding otherwise. A test that breaks the test seam rule is a `rule` finding. It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold name when that file exists, and otherwise `CLAUDE.md` and the bold name of the line that holds the rule, such as `CLAUDE.md` **Test seams**.
@@ -99,6 +101,47 @@ A finding that fits two labels takes the first of `rule`, `spec`, `lens`: it is 
 6. The verdict line, in the form that **Verdict** gives, such as `FAIL — 2 blocking, 3 non-blocking`.
 
 Each finding is one line: its number, its label in backticks, what and where, then why, such as `` 3. `rule` — `engineering.md` **Reuse before you write**: `src/a.py:12` copies `src/b.py:40` — <why> ``. A `lesson` adds `(project)`, `(stack)`, or `(shared)` after its label, and ends with its source, such as `` 4. `lesson` (project) — **<name>**: <one sentence> — from 3 `` or `` 4. `lesson` (stack) — **<name>**: <one sentence> — from feedback 2, <fix summary link>, <PR URL>, <PR URL> ``.
+
+## Codebase review
+
+A codebase review, `craft:review scope=codebase`, runs the Technical part of **Build review** over the whole repo at one head, one module at a time, as **Codebase scope** in `craft:review` says. A whole-repo run has no PR, no change, and no gate, so the Technical part maps to it as follows.
+
+- **Technical part only.** The module reviewer writes a Technical part only, with the labels `rule` and `lens`. It writes no Functional part, no `spec` finding, no `lesson`, no verdict line, and no **Gone** list. A codebase review has no follow-up review.
+- **No severity.** A codebase review blocks nothing. Its findings form one numbered list per module, with no **Blocking** and **Non-blocking** lists. A `rule` finding there is only a cleanup ticket.
+- **One finding.** One finding names every place of the same problem in its module, as **Full review** asks. A file or a function over a threshold is one finding.
+- **Rules at the head.** `engineering.md` **Clean up what you touch** gives no finding in a codebase review: it is about a change, and a whole-repo run has no change. Each other rule gives a `rule` finding when the code at the head breaks it, also a rule worded about a change: **Leave no dead code**, **Keep a file to one read**, **Keep a function to one read**, **Make the code pass, not the test**, and **Add dependencies on purpose** hold at the head too. For example, dead code or a skipped test that is there now is a finding. A `rule` finding names its rule by file and bold name, as `rule` in **Build review** says.
+- **No spec exceptions.** A `(exception: <rule name>)` in the spec of a merged ticket held for that ticket only. A codebase review applies no spec exception, and reports the break.
+- **Existing duplicate.** Code in the module that does the same job as other code in the repo is a `rule` finding against `engineering.md` **Reuse before you write**. It names both places, with file and line. It is one finding per clone, and only the module that holds the clone's first place, in path order, reports it. A `duplication` value over its threshold and an existing duplicate on the same clone are one finding. A module whose file is the second place of a clone reports no finding for that clone, also not for the file's `duplication` value. Code with a similar shape that does a different job is at most a `lens` finding.
+- **Metric report.** The reviewer reads the codebase form of the metric report, as **Metric report** in `craft:rules` defines it, and reports values over the threshold, not crossings. Each value of a file or function of the module that is over its threshold is a `rule` finding, also when no PR touched it: it has no base value. The threshold comes from the rule files the reviewer read, in the layer order of **Metric report**: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A value equal to the threshold is not over it. The finding names the metric's rule from `## Metrics` in `engineering.md`, the place, the value, and the threshold, such as `` 2. `rule` — `engineering.md` **Keep a function to one read**: `src/cli.py:parse_args` complexity 13, threshold 10 — <why> ``. A function over both `complexity` and `crap` is one finding that names both values. The reviewer does not measure. The report's `Head:` is the run's head, so the review has no `Head:` check. `Metric report: none` and a `Not measured` line give no finding.
+- **`lens`.** As in **Build review**, a `lens` finding names one smell or principle. It judges the structure and fit of the module's code, not of a change.
+- **Watched lens feedback.** A codebase review does not read **Watched lens feedback**, because that document is only for lessons. Its `lens` findings add no entries: entries come only from **Fix** in `craft:build`.
+
+### Codebase layout
+
+The module reviewer writes its review in this layout:
+
+1. `### Technical part`: the rule files read, the duplicate search, the `Metric report:` line with the `Head:` of the report it read, or `Metric report: none` with the reason, and the structure and fit. With no findings, it says `No technical findings`.
+2. **Findings**: one numbered list, one line per finding, in the form of **Layout** in **Build review**, with the label `rule` or `lens`.
+3. **Files read**: each file of the module, read in full or skipped with the reason, and each rule file.
+
+It has no verdict line.
+
+The Linear document `Codebase review: <YYYY-MM-DD>` has:
+
+1. a line `Status: running`, or `Status: done` when no module is `not reached`;
+2. `## Runs`: a table `| Run | Date | Head | Metric report | Rule files |`, with one row per run: its date, its head, its `Metric report:` line with the report's `Head:` and its `Not measured` lines, and the rule files it read, with their skips;
+3. `## Modules`: a table `| Module | Profile | Files | Lines | Status |`, with one row per module. The status is `not reached`, `done`, or `gone`;
+4. one `## <module>` section per `done` module: the head and the run that reviewed it, its numbered findings, each with its label and its ticket key, `reused <key>`, or `canceled before: <key>`, and **Dropped**: each finding that the finding check dropped, with its reason.
+
+## Finding check
+
+A finding check rereads each finding of a review at the code before a step acts on it. It runs only where a step calls it.
+
+- **Who.** A fresh `finding checker` subagent, on the model from `models.md` from `craft:rules`. It starts after the review returns, so the reviewer and the checker are not a cluster.
+- **Inputs.** The findings, as the review wrote them; the head that the review read; the absolute path of each rule file that the review read; and the metric report that the review read, or `Metric report: none`.
+- **Check.** For each finding, the checker rereads each place that the finding cites, at the head, and the rule or the smell that the finding names. It answers `holds` or `dropped`, with a reason in one sentence. A finding that holds at some of its places holds at those places only, and the checker names them. A metric finding holds when the metric report shows the value over the threshold from the rule files: the checker does not measure.
+- **Result.** The step acts only on a finding that holds, with only the places that hold. It lists each dropped finding under **Dropped**, with its reason.
+- **Vote.** One checker checks each set of findings. In a cluster that the owner asked for, the owner may ask for several checkers per set of findings. A finding then holds when more than half of them say `holds`, at each place that more than half of them name.
 
 ## Follow-up review
 

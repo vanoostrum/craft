@@ -26,6 +26,7 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **One check per profile fact.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, in any test file, never a copy per profile, also not in a profile's own test file. Source: lesson, https://github.com/vanoostrum/craft/pull/77
 - **Profile parts through one helper.** Each part of a profile that a test reads, such as a rule, a metrics row, the notes below the metrics table, or the first sentence, is read through one helper in `tests/skill_text.py`, or in `tests/test_profiles.py` when only that file reads it, and no test parses it inline. Source: lesson, https://github.com/vanoostrum/craft/pull/77
 - **Skill parts through one helper.** A test reads a step, bullet, item, or section of a skill through a helper in `tests/skill_text.py`, such as `numbered_step`, `item`, `bullet`, or `section`, and never splits skill text inline. Source: lesson, https://github.com/vanoostrum/craft/pull/79
+- **One check per doc sentence.** A sentence of a skill or of `GLOSSARY.md` is asserted by one test, and a test in another file does not assert it again. Source: lesson, https://github.com/vanoostrum/craft/pull/80
 
 ## In CLAUDE.md
 

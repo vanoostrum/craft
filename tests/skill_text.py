@@ -13,6 +13,7 @@ SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
+GLOSSARY = ROOT / "GLOSSARY.md"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 # The stack profiles; a file whose name starts with `_` is a template.
@@ -72,6 +73,23 @@ def section(text: str, heading: str) -> str:
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
+def subsection(text: str, heading: str) -> str:
+    """Return the body of the `### <heading>` subsection of `text`."""
+    rest = text.split(f"### {heading}\n", 1)[1]
+    end = re.search(r"\n#{2,3} ", rest)
+    return rest[: end.start()] if end else rest
+
+
+def after(text: str, marker: str) -> str:
+    """Return the part of `text` after the first `marker`."""
+    return text.split(marker, 1)[1]
+
+
+def intro(text: str) -> str:
+    """Return the text of a skill or rule file before its first `## ` section."""
+    return text.split("\n## ", 1)[0]
+
+
 def step(text: str, name: str) -> str:
     """Return the numbered step or item whose bold name is `name`."""
     rest = text.split(f"**{name}**", 1)[1].split("\n## ", 1)[0]
@@ -120,11 +138,20 @@ def frontmatter(path: Path) -> dict[str, Any]:
     return yaml.safe_load(match.group(1))
 
 
-def reviewer_task() -> str:
-    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
-    text = step(skill("review"), "Review in a fresh agent.")
+def quoted_task(text: str) -> str:
+    """Return the quoted task in `text`: its `>` lines, joined into one line."""
     lines = (line.strip() for line in text.splitlines())
     return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
+
+
+def reviewer_task() -> str:
+    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
+    return quoted_task(step(skill("review"), "Review in a fresh agent."))
+
+
+def glossary_row(term: str) -> str:
+    """Return the row of `term` in `GLOSSARY.md`."""
+    return table_row(GLOSSARY.read_text(encoding="utf-8"), term)
 
 
 def grader_passes(case: str, grader: str, message: str) -> bool:
