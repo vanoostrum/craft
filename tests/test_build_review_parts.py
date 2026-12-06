@@ -188,10 +188,10 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
 def test_follow_up_build_review_keeps_labels_and_copies_forward() -> None:
     """Review focus 4: labels stay, `lens` and `lesson` findings are copied."""
     text = section(findings(), "Follow-up review")
-    assert "each earlier blocking finding keeps its label" in text
+    assert "Each earlier blocking finding keeps its label" in text
     assert (
-        "copies each earlier `lens` and `lesson` finding forward "
-        "with its label, as still open" in text
+        "copies each earlier non-blocking `spec`, `lens`, and `lesson` finding "
+        "forward with its label, as still open" in text
     )
     assert "mark it `gone`, with a reason" in text
     assert "keeps its source as written" in text
