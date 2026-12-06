@@ -9,6 +9,7 @@ results per rubric, and the results of the checks judged once per craft version:
 
     {"rubrics": ["review"],
      "tickets": [{"project": "Craft", "ticket": "CRAFT-72", "pr": 47,
+                  "stacks": ["none"],
                   "rubrics": {"review": {
                       "craft_version": "2.9.1",
                       "checks": {"Read in context": "pass", ...},
@@ -30,15 +31,16 @@ judge a ticket holds `"not in this phase"` instead of results.
 
 The table has one row per rubric, rubric version, craft version, and item: the
 Phase score (the share of per-ticket checks passed), each per-ticket check, one
-row per measure value (the median), and each check judged once per craft
+row per measure value (the median, or the mean for a value that the item's
+`Aggregate:` line names), and each check judged once per craft
 version. Judged counts what the value is based on: the check answers other
 than no data, or the tickets with data for a measure value.
 
 After its rows per craft version, each rubric and rubric version gets its
 audit-wide rows, with the craft version `all`: the Phase score, each per-ticket
 check, each measure value, and its escape row, over all tickets of the audit.
-A measure's median is taken over the tickets, never over the medians per
-version. An audit-wide escape row's Judged is the sum of the Judged of its rows
+A measure's median or mean is taken over the tickets, never over the values
+per version. An audit-wide escape row's Judged is the sum of the Judged of its rows
 per craft version. A check judged once per craft version has no audit-wide row.
 Each `No rubric` row gets its audit-wide row after its rows per craft version.
 
@@ -119,11 +121,16 @@ def check_cells(results: list[str]) -> Cells:
     return str(len(judged)), f"{judged.count('pass') / len(judged):.2f}", counts
 
 
-def measure_cells(values: list[float | None]) -> Cells:
-    """Return the cells of one measure value: the median over tickets with data."""
+def measure_cells(values: list[float | None], *, mean: bool = False) -> Cells:
+    """Return the cells of one measure value over the tickets with data.
+
+    The value is the median, or the mean when the item's `Aggregate:` line
+    names it.
+    """
     known = [v for v in values if v is not None]
-    median = number(statistics.median(known)) if known else NO_DATA
-    return str(len(known)), median, DASH
+    combine = statistics.mean if mean else statistics.median
+    value = number(combine(known)) if known else NO_DATA
+    return str(len(known)), value, DASH
 
 
 def escape_cells(counts: Counts) -> Cells:
@@ -275,7 +282,8 @@ class Results:
                 rows.append((craft_version, item.name, cells))
             for value_name, values in version.measures.get(item.name, {}).items():
                 label = f"{item.name}: {value_name}"
-                rows.append((craft_version, label, measure_cells(values)))
+                cells = measure_cells(values, mean=value_name in item.means)
+                rows.append((craft_version, label, cells))
             if item.name in version.per_version:
                 cells = (DASH, version.per_version[item.name], DASH)
                 rows.append((craft_version, item.name, cells))
