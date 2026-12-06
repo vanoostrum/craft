@@ -132,11 +132,11 @@ def test_each_fix_round_gets_its_own_build_segment(
 
 
 def test_review_fail_loads_build_again_before_any_fix() -> None:
-    """`craft:review` step 4 loads `craft:build` again before it changes a file."""
-    step = section(skill("review"), "Steps").split("4. **If FAIL:**", 1)[1]
-    step = step.split("\n5. ", 1)[0]
+    """`craft:review` **If FAIL** loads `craft:build` again before it changes a file."""
+    step = section(skill("review"), "Steps").split("5. **If FAIL:**", 1)[1]
+    step = step.split("\n6. ", 1)[0]
     assert RELOAD_BUILD in step
-    assert "before you change any file" in step
+    assert "Before you change any file" in step
     assert "**Fix** in `craft:build`" in step
     assert "failed attempt" in step
 

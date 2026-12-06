@@ -611,7 +611,8 @@ def test_findings_intro_limits_the_finding_check() -> None:
     assert (
         "**Build review** below holds for the build review only, and **Codebase "
         "review** says how its Technical part runs over a whole repo. **Finding "
-        "check** holds only where a step calls it: today, the codebase review."
+        "check** holds only where a step calls it: today, the build review and the "
+        "codebase review."
     ) in text
 
 

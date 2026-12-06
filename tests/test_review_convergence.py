@@ -267,8 +267,8 @@ def test_at_the_gate_lists_decide_and_fix_findings() -> None:
     assert "turn any of them into feedback" not in text
 
 
-def test_merge_gate_keeps_its_three_lists() -> None:
-    """The merge gate is unchanged."""
+def test_merge_gate_keeps_its_non_blocking_lists() -> None:
+    """The merge gate keeps its lists of non-blocking findings."""
     text = section(findings(), "At the gate")
     assert (
         "**Lens findings**, then **Non-blocking findings** for the `spec` "

@@ -134,9 +134,11 @@ def test_layout_lists_the_parts_in_order() -> None:
         "`### Technical part`",
         "**Blocking**",
         "**Non-blocking**",
+        "**Dropped**",
         "**Gone**",
-        "**Files read**",
-        "verdict line",
+        "`New findings:`",
+        "\n8. **Files read**",
+        "\n9. The verdict line",
     ]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
@@ -197,7 +199,7 @@ def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> Non
 # Criterion 10: the merge gate.
 
 
-def test_at_the_gate_has_three_lists() -> None:
+def test_at_the_gate_lists_the_non_blocking_findings() -> None:
     """The merge gate lists lens findings, non-blocking findings, and proposed rules."""
     text = section(findings(), "At the gate")
     order = [
@@ -212,8 +214,8 @@ def test_at_the_gate_has_three_lists() -> None:
     assert "`**Proposed rules:** none`" in text
 
 
-def test_merge_gate_step_has_three_lists() -> None:
-    """Step 5 of `craft:review` posts the three lists in `🤖 Gate: merge`."""
+def test_merge_gate_step_lists_the_non_blocking_findings() -> None:
+    """**If PASS** in `craft:review` posts the non-blocking lists."""
     text = step(skill("review"), "If PASS:")
     order = ["**Lens findings**", "**Non-blocking findings**", "**Proposed rules**"]
     positions = [text.index(part) for part in order]

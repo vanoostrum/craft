@@ -270,7 +270,7 @@ def test_at_the_gate_lists_proposed_rules() -> None:
 
 
 def test_merge_gate_step_posts_proposed_rules() -> None:
-    """Step 5 of `craft:review` lists **Proposed rules** as **At the gate** says."""
+    """**If PASS** lists **Proposed rules** as **At the gate** says."""
     text = step(skill("review"), "If PASS:")
     assert "**Lessons**" not in text
     assert (
