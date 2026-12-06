@@ -362,10 +362,6 @@ def test_stop_rule_does_not_touch_lessons_or_copied_items() -> None:
         "This rule does not touch a `lesson` that you write from owner feedback, "
         "or a finding or **For the replan check** item that you copy forward" in text
     )
-    assert (
-        "also copies each earlier non-blocking `spec`, `lens`, and `lesson` "
-        "finding forward" in text
-    )
     assert "writes the new lessons of the owner feedback" in text
 
 

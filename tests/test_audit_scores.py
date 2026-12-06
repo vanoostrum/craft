@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from tests.skill_text import table
+
 type Json = dict[str, object]
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -128,16 +130,6 @@ def run(  # noqa: PLR0913 - each argument is one part of the fixture.
     return subprocess.run(  # noqa: S603
         args, capture_output=True, text=True, check=False
     )
-
-
-def table(output: str) -> list[dict[str, str]]:
-    """Return the data rows of the printed table, keyed by column."""
-    lines = [line for line in output.splitlines() if line.startswith("|")]
-    names = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    return [
-        dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
-        for line in lines[2:]
-    ]
 
 
 def row(output: str, version: str, item: str, rubric: str = "Review") -> dict[str, str]:

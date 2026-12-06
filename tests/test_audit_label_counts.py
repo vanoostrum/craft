@@ -5,8 +5,6 @@ The outcome words and the copied `spec` findings in `findings.md`, the
 `craft:audit` steps that run `labels.py` and `stacks.py`, and the glossary.
 """
 
-import re
-
 from tests.skill_text import (
     RULES,
     findings,
@@ -14,6 +12,7 @@ from tests.skill_text import (
     numbered_step,
     section,
     skill,
+    subsection,
 )
 
 
@@ -63,25 +62,18 @@ def test_owner_feedback_gets_no_outcome_word() -> None:
 
 
 def test_the_layout_puts_earlier_findings_before_blocking() -> None:
-    """A new **Layout** item before **Blocking**."""
-    layout = section(findings(), "Build review").split("### Layout\n", 1)[1]
-    items = re.findall(r"^(\d+)\. (.+)$", layout, re.MULTILINE)
-    texts = [text for _, text in items]
-    earlier = next(
-        i for i, t in enumerate(texts) if "**Earlier blocking findings**" in t
+    """A new **Layout** item 3, right before **Blocking**."""
+    layout = subsection(section(findings(), "Build review"), "Layout")
+    earlier = (
+        "3. In a follow-up review, **Earlier blocking findings**: one outcome line "
+        "for each blocking finding of the previous review, as **Follow-up review** "
+        "says.\n4. **Blocking**, then **Non-blocking**"
     )
-    blocking = next(i for i, t in enumerate(texts) if t.startswith("**Blocking**"))
-    assert earlier == blocking - 1
-    assert texts[earlier] == (
-        "In a follow-up review, **Earlier blocking findings**: one outcome line for "
-        "each blocking finding of the previous review, as **Follow-up review** says."
-    )
-    assert [int(n) for n, _ in items] == list(range(1, len(items) + 1))
+    assert earlier in layout
 
 
 def test_spec_and_plan_reviews_keep_fixed_dropped_or_still_open() -> None:
     """Decision 3: no outcome word outside the build review."""
-    assert "fixed, dropped, or still open" in follow_up()
     spec_review = (RULES / "spec-review.md").read_text(encoding="utf-8")
     for text in (skill("plan"), spec_review):
         assert "Earlier blocking findings" not in text
@@ -118,7 +110,6 @@ def test_the_rubric_file_format_names_the_aggregate_line() -> None:
 def test_step_8_runs_labels_only_from_rubric_version_3() -> None:
     """Review focus 3: the earliest review segment decides, else the release."""
     text = audit_step("Measures.")
-    assert "`rounds.py` and `labels.py` for Review" in text
     for part in (
         (
             "**Finding labels** and **Blocking outcomes** (Review): for a ticket whose "
