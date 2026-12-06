@@ -156,6 +156,31 @@ def one_shot() -> str:
     return section(skill("next"), "One-shot")
 
 
+def spec_one_shot_step(name: str) -> str:
+    """Return the numbered item `name` of the One-shot loop of `craft:spec`."""
+    return step(section(skill("spec"), "One-shot"), name)
+
+
+def plan_review_step() -> str:
+    """Return step 9 of `craft:plan`: the task and what follows it."""
+    return step(skill("plan"), "Review in a fresh agent.")
+
+
+def ripple_check() -> str:
+    """Return the **Ripple check** section of `findings.md`."""
+    return section(findings(), "Ripple check")
+
+
+def build_fix() -> str:
+    """Return the **Fix** section of `craft:build`."""
+    return section(skill("build"), "Fix")
+
+
+def rules_bullet(name: str) -> str:
+    """Return the text of the `- **<name>.**` bullet in `craft:rules`."""
+    return skill("rules").split(f"- **{name}.**", 1)[1].split("\n- **", 1)[0]
+
+
 def frontmatter(path: Path) -> dict[str, Any]:
     """Return the YAML frontmatter of a markdown file."""
     match = FRONTMATTER.match(path.read_text(encoding="utf-8"))

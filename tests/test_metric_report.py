@@ -7,6 +7,7 @@ from tests.skill_text import (
     EVALS,
     SHARED,
     TEMPLATE,
+    build_fix,
     build_review,
     engineering_rules,
     findings,
@@ -269,7 +270,7 @@ def test_ci_fix_runs_verify_before_the_push() -> None:
 
 def test_fix_updates_the_metrics_section() -> None:
     """**Fix** names the `## Metrics` update of step 7."""
-    assert "`## Metrics`" in section(skill("build"), "Fix")
+    assert "`## Metrics`" in build_fix()
 
 
 # Criterion 8 and Review focus 1, 2, 3, and 5: the findings.

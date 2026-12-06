@@ -8,12 +8,16 @@ import pytest
 from tests.skill_text import (
     ROOT,
     RULES,
+    build_fix,
     build_review,
     bullet,
     findings,
+    follow_up_review,
     glossary_row,
     layout,
+    plan_review_step,
     reviewer_task,
+    ripple_check,
     section,
     skill,
     step,
@@ -46,7 +50,7 @@ def test_spec_and_plan_reviews_have_no_parts_and_no_labels() -> None:
     ("name", "text"),
     [
         ("spec-review.md", lambda: (RULES / "spec-review.md").read_text("utf-8")),
-        ("plan review", lambda: step(skill("plan"), "Review in a fresh agent.")),
+        ("plan review", plan_review_step),
     ],
 )
 def test_spec_and_plan_review_tasks_name_no_labels(
@@ -185,7 +189,7 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
 
 def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> None:
     """Review focus 4: labels stay, and a `gone` finding is not counted."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "Each earlier blocking finding keeps its label" in text
     assert "keeps its source as written" in text
     assert "A `gone` finding is not counted in the verdict line" in text
@@ -324,7 +328,7 @@ def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:
 
 def test_ripple_check_notes_feedback_on_a_lesson() -> None:
     """Feedback on a `lesson` changes no file, and the fix summary notes it."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "Owner feedback on a `lesson` changes no file" in text
     assert "except feedback on a `lesson`" in text.split("\n1. ", 1)[0]
     assert "as `noted`" in text
@@ -332,13 +336,13 @@ def test_ripple_check_notes_feedback_on_a_lesson() -> None:
 
 def test_follow_up_review_accepts_a_noted_lesson() -> None:
     """The follow-up review accepts `noted` for feedback on a `lesson`."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "`noted` for an item on a `lesson`" in text
 
 
 def test_build_fix_changes_no_file_for_a_lesson() -> None:
     """The Fix step of `craft:build` notes feedback on a `lesson`."""
-    text = section(skill("build"), "Fix")
+    text = build_fix()
     assert "owner feedback on a `lesson` changes no file" in text
 
 

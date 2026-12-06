@@ -6,7 +6,7 @@ A finding is one problem that a review reports. It is blocking or non-blocking.
 
 ## Full review
 
-The first review of a spec, a plan, or a PR is a full review.
+The first review of a spec, a plan, or a PR is a full review, and so is the first review of a PR after a `🤖 build: escalated — spec approach` comment.
 
 - Make one complete pass. Check each acceptance criterion, each line under **Review focus**, each row of the **Paths** table, each row of the **Places** table, and each changed file or spec section. Do not stop at the first problem.
 - Report all findings at once, in one review. A problem that you see now and hold back costs the ticket a round.
@@ -149,12 +149,13 @@ A finding check rereads each finding of a review at the code before a step acts 
 
 ## Follow-up review
 
-Each later review of the same spec, plan, or PR, in the same scope, is a follow-up review. Its inputs are the previous review and the fix summaries since it. It checks:
+Each later review of the same spec, plan, or PR, in the same scope, is a follow-up review, except the first review of a PR after a `🤖 build: escalated — spec approach` comment. Its inputs are the previous review and the fix summaries since it. It checks:
 
 - each blocking finding of the previous review, and each item of owner feedback in the fix summaries: fixed or not. Accept `noted` for an item on a `lesson`, with the new wording or the word `dropped`;
 - the changed text;
 - every place that states a changed rule, name, or value. Search for them yourself, in the spec, the other specs, the skills, the code, the tests, and the docs. The fix summary lists the places that the fix changed, but a place that it missed is what this check is for;
-- each item under **New decisions** in the fix summaries, as a full review would check it.
+- each item under **New decisions** in the fix summaries, as a full review would check it;
+- after a step back, each blocking finding and each item of owner feedback that the **Step back** section lists: fixed or not. An older finding that the fix opened again is a blocking finding.
 
 A follow-up review does not review unchanged parts again. A blocking problem that it sees outside that scope still counts.
 
@@ -175,11 +176,26 @@ Every fix step runs it: a fix after a blocking finding, and a fix after owner fe
 1. Fix each blocking finding and each item of owner feedback. A spec fix and a plan fix also fix each `fix` finding of the review. A build fix never fixes a non-blocking finding on its own: it fixes one only when the owner turns it into feedback. Owner feedback on a `lesson` changes no file: a `lesson` is not code to fix. At the merge gate a `lesson` is a proposed rule, and the feedback gives it new wording or drops it.
 2. For each rule, name, or value that the fix changes, search every place that states it: the spec, the other specs, the skills, the code, the tests, and the docs. Search without case, and for each way the text can say it. Change each place in the same fix.
 3. In a spec fix or a plan fix, for each new decision that the fix adds, list the new states and edge cases that it creates. In a spec fix, add a **Paths** row or an acceptance criterion for each one, or name it under **Out of scope**. In a plan fix, name each one in the plan document, under **Decisions** or **Out of scope**, or leave it to the grill of the ticket it concerns.
-4. Post a fix summary: each blocking finding and each item of owner feedback, as fixed, or as disputed, with a reason, and each item on a `lesson` as `noted`, with the new wording or the word `dropped`; and every place that the fix changed. Number each item of owner feedback from 1, so that a `lesson` can name it as `feedback <n>`. A spec fix posts it on the ticket as `🤖 fix: <one line>`, with the list below it. A build fix or a plan fix posts it as a PR comment. A spec or plan fix summary also has a **New decisions** list.
+4. Post a fix summary: each blocking finding and each item of owner feedback, as fixed, or as disputed, with a reason, and each item on a `lesson` as `noted`, with the new wording or the word `dropped`; and every place that the fix changed. Number each item of owner feedback from 1, so that a `lesson` can name it as `feedback <n>`. A spec fix posts it on the ticket as `🤖 fix: <one line>`, with the list below it. A build fix or a plan fix posts it as a PR comment. A spec or plan fix summary also has a **New decisions** list. After a step back, the fix summary starts with a **Step back** section: the line `**Step back:** kept — <why>` or `**Step back:** changed — <what changed and why>`, then each blocking finding and each item of owner feedback so far, grouped by cause, with the link of its review.
 
 A gate cycle runs from the first spec or plan text, or from owner feedback at a gate, to the next gate, or to **Ready to build** in one-shot mode. An `ask` finding goes to the owner before the gate, and the answer counts as owner feedback. The first spec or plan review in a gate cycle that passes with `fix` or `ask` findings gets one fix, which covers the `fix` findings and the owner's answers, and one follow-up review. That fix and follow-up review are the round for `fix` findings. After the round, a passing review's `fix` findings go to the gate, with the recommended answer "fix", and a fix of `ask` answers covers the answers only. A fix after a FAIL still fixes the `fix` findings of that review.
 
 The follow-up reviewer reads the fix summary, but searches the changed rules itself.
+
+## Step back
+
+A fix after the third failed review of the same spec, plan, or PR, and after each failed review after it, steps back before the ripple check. A failed review is a build review in `craft:review`, a spec review in ticket scope, or a plan review in `craft:plan` that ends in FAIL and counts as a failed attempt. For the build review, that is the posted review after the finding check. CI, the app driver, and a failed merge give failed attempts, but no failed reviews. The plan-scope review in `craft:next` gets no step back.
+
+Count the FAIL verdict lines of the reviews of this spec, plan, or PR that count in the retry count. After a `🤖 build: escalated — spec approach` comment, count only after it. In one-shot mode, for a spec and a build alike, count after the latest `🤖 resume:` comment.
+
+1. List every blocking finding and every item of owner feedback of every review of this spec, plan, or PR so far.
+2. Name their common cause: the class of problem, and the part of the approach that let it in, or say that they have none.
+3. Decide: keep the approach, or change it. A changed approach stays inside the spec for a build, and inside the owner's decisions and the plan for a spec or a plan.
+4. Fix as **Ripple check** says.
+
+When a build step back finds that the spec causes the findings, such as a spec that cannot be met without breaking a rule, or two criteria that contradict each other, the build does not fix, and escalates as **Fix** in `craft:build` says. When a spec or plan step back would change a decision of the owner, ask it in chat as a grill round before the fix.
+
+A step back adds no failed attempt and saves none: the fifth failed attempt escalates by Retries in `craft:rules`.
 
 ## At the gate
 
@@ -190,5 +206,7 @@ At the merge gate, the non-blocking findings and the dropped findings of the bui
 Each proposed rule is one line: the lesson's number, its kind, the bold name and its sentence, and what approval does: the rule goes into `docs/engineering.md`, and a stack or shared rule also into a rule change ticket. In a project without `docs/engineering.md`, the line says that approval files a rule change ticket instead. Below the last list, the gate says: "approve" merges the PR and does for every proposed rule what its line says; to change the wording or to drop a rule, reply with feedback.
 
 A list with no findings says `**Lens findings:** none`, `**Non-blocking findings:** none`, `**Proposed rules:** none`, or `**Dropped findings:** none`, or is left out.
+
+Each gate also lists each step back since the previous gate, and the merge gate each step back of the PR, one line each: `Step back after review <n>: kept — <why>` or `changed — <why>`, with the link of the fix summary.
 
 In one-shot mode there is no gate. The non-blocking findings stay in the review comment, and the done report in `craft:next` counts them per ticket and lists each `lens` finding and each `lesson` that is not `gone` and not in **Dropped**.

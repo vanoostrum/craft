@@ -3,7 +3,7 @@
 
 import pytest
 
-from tests.skill_text import SKILLS, section, skill
+from tests.skill_text import SKILLS, rules_bullet, section, skill
 
 
 def test_plan_takes_the_mode_argument() -> None:
@@ -36,7 +36,7 @@ def test_rules_describe_one_shot_mode() -> None:
 def test_launch_gate_is_an_old_marker() -> None:
     """The gate rule keeps the launch gate only as an old marker."""
     rules = skill("rules")
-    gate = rules.split("- **The gate.**", 1)[1].split("\n- **", 1)[0]
+    gate = rules_bullet("The gate")
     assert "🤖 Gate: launch" in gate
     assert "old marker" in gate
     terms = rules.split("## Terms", 1)[1].split("\n## ", 1)[0]
@@ -102,8 +102,7 @@ def test_one_shot_build_does_not_need_a_spec_gate() -> None:
 
 def test_one_shot_retries_keep_the_run_going() -> None:
     """After the fifth failure in one-shot mode, Retries starts the next ticket."""
-    rules = skill("rules")
-    retries = rules.split("- **Retries.**", 1)[1].split("\n- **", 1)[0]
+    retries = rules_bullet("Retries")
     assert "run `craft:next`" in retries.split("In one-shot mode", 1)[1]
 
 

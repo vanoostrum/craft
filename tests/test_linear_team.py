@@ -18,7 +18,7 @@ from typing import Any, override
 
 import pytest
 
-from tests.skill_text import SKILLS, numbered_step, skill
+from tests.skill_text import SKILLS, numbered_step, rules_bullet, skill
 
 SCRIPT = SKILLS / "setup" / "scripts" / "linear_team.py"
 ROOT = Path(__file__).resolve().parents[1]
@@ -372,8 +372,6 @@ def test_several_plans_share_one_linear_project() -> None:
 
 def test_a_step_refuses_a_ticket_of_another_project() -> None:
     """In a shared team, a step checks the ticket's Linear project first."""
-    rule = (
-        skill("rules").split("- **One project's tickets.**", 1)[1].split("\n- **", 1)[0]
-    )
+    rule = rules_bullet("One project's tickets")
     assert "Linear project from the config" in rule
     assert "stop and tell the owner" in rule
