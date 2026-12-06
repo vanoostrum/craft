@@ -13,6 +13,7 @@ from tests.skill_text import (
     frontmatter,
     grader_passes,
     item,
+    layout,
     reviewer_task,
     section,
     skill,
@@ -307,11 +308,10 @@ def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
 
 
 def test_technical_layout_lists_the_metric_report_line() -> None:
-    """The Technical part names the report next to the rule files and duplicates."""
-    layout = build_review().split("### Layout", 1)[1]
-    lines = layout.splitlines()
-    technical = next(line for line in lines if "### Technical part" in line)
-    assert "the duplicate search, the `Metric report:` line" in technical
+    """The Technical part names the metric report that it judged."""
+    assert (
+        "the `Metric report:` line with the `Head:` of the report it judged" in layout()
+    )
 
 
 def test_blocking_list_names_a_crossing() -> None:

@@ -68,6 +68,21 @@ def build_review() -> str:
     return section(findings(), "Build review")
 
 
+def layout() -> str:
+    """Return `### Layout` of `## Build review` in `findings.md`."""
+    return subsection(build_review(), "Layout")
+
+
+def follow_up_review() -> str:
+    """Return `## Follow-up review` of `findings.md`."""
+    return section(findings(), "Follow-up review")
+
+
+def finding_check() -> str:
+    """Return `## Finding check` of `findings.md`."""
+    return section(findings(), "Finding check")
+
+
 def section(text: str, heading: str) -> str:
     """Return the body of the `## <heading>` section of `text`."""
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]

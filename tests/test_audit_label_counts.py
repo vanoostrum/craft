@@ -7,18 +7,13 @@ The outcome words and the copied `spec` findings in `findings.md`, the
 
 from tests.skill_text import (
     RULES,
-    findings,
+    follow_up_review,
     glossary_row,
+    layout,
     numbered_step,
     section,
     skill,
-    subsection,
 )
-
-
-def follow_up() -> str:
-    """Return the **Follow-up review** section of `findings.md`."""
-    return section(findings(), "Follow-up review")
 
 
 def audit_step(name: str) -> str:
@@ -35,12 +30,12 @@ def test_a_build_follow_up_review_names_an_outcome_word() -> None:
         "In a spec review or a plan review, name each earlier blocking finding as "
         "fixed, dropped, or still open. In a build review, name it with an outcome "
         "word, as the next paragraph says. So a finding is never silently lost."
-    ) in follow_up()
+    ) in follow_up_review()
 
 
 def test_earlier_blocking_findings_has_one_line_per_finding() -> None:
     """Paragraph 7: the line format and the meaning of each outcome."""
-    text = follow_up()
+    text = follow_up_review()
     for part in (
         (
             "a follow-up review lists each earlier blocking finding under "
@@ -58,18 +53,17 @@ def test_earlier_blocking_findings_has_one_line_per_finding() -> None:
 
 def test_owner_feedback_gets_no_outcome_word() -> None:
     """Decision 4: the audit counts the reviewer's findings only."""
-    assert "Items of owner feedback get no outcome word." in follow_up()
+    assert "Items of owner feedback get no outcome word." in follow_up_review()
 
 
 def test_the_layout_puts_earlier_findings_before_blocking() -> None:
     """A new **Layout** item 3, right before **Blocking**."""
-    layout = subsection(section(findings(), "Build review"), "Layout")
     earlier = (
         "3. In a follow-up review, **Earlier blocking findings**: one outcome line "
         "for each blocking finding of the previous review, as **Follow-up review** "
         "says.\n4. **Blocking**, then **Non-blocking**"
     )
-    assert earlier in layout
+    assert earlier in layout()
 
 
 def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
@@ -84,7 +78,7 @@ def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
 
 def test_a_build_follow_up_review_copies_spec_findings_forward() -> None:
     """Decision 5: open non-blocking `spec` findings too, and `gone` when removed."""
-    text = follow_up()
+    text = follow_up_review()
     assert (
         "A build follow-up review also copies each earlier non-blocking `spec`, "
         "`lens`, and `lesson` finding forward with its label, as still open"

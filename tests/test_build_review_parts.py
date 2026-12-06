@@ -11,10 +11,13 @@ from tests.skill_text import (
     build_review,
     bullet,
     findings,
+    glossary_row,
+    layout,
     reviewer_task,
     section,
     skill,
     step,
+    table_row,
 )
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
@@ -61,16 +64,9 @@ def test_spec_and_plan_review_tasks_name_no_labels(
 
 def test_labels_have_their_severity() -> None:
     """`spec` by the lists, `rule` always blocking, `lens` and `lesson` never."""
-    lines = build_review().splitlines()
-    rows = {
-        label: line
-        for line in lines
-        for label in LABELS
-        if line.startswith(f"| {label} |")
-    }
-    assert set(rows) == set(LABELS)
+    rows = {label: table_row(build_review(), label) for label in LABELS}
     assert "Blocking or non-blocking" in rows["`spec`"]
-    assert "Always blocking" in rows["`rule`"]
+    assert "Always blocking, once the finding check keeps it." in rows["`rule`"]
     assert "Always non-blocking" in rows["`lens`"]
     assert "Always non-blocking" in rows["`lesson`"]
 
@@ -127,16 +123,18 @@ def test_lens_finding_names_a_smell_or_principle() -> None:
 
 def test_layout_lists_the_parts_in_order() -> None:
     """The layout runs from the parts to the verdict line."""
-    text = build_review().split("### Layout", 1)[1].split("\n### ", 1)[0]
+    text = layout()
     order = [
         "`### Functional part`",
         "each **Paths** row",
         "`### Technical part`",
         "**Blocking**",
         "**Non-blocking**",
+        "**Dropped**",
         "**Gone**",
-        "**Files read**",
-        "verdict line",
+        "`New findings:`",
+        "\n8. **Files read**",
+        "\n9. The verdict line",
     ]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
@@ -149,7 +147,7 @@ def test_layout_lists_the_parts_in_order() -> None:
 
 def test_technical_part_always_shows_it_ran() -> None:
     """Review focus 1: with no technical findings, the part still says so."""
-    text = build_review().split("### Layout", 1)[1]
+    text = layout()
     assert "the rule files read" in text
     assert "the duplicate search" in text
     assert "`No technical findings`" in text
@@ -197,25 +195,42 @@ def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> Non
 # Criterion 10: the merge gate.
 
 
-def test_at_the_gate_has_three_lists() -> None:
-    """The merge gate lists lens findings, non-blocking findings, and proposed rules."""
+def test_at_the_gate_has_four_lists() -> None:
+    """The merge gate has four lists; **Dropped findings** is the last one."""
     text = section(findings(), "At the gate")
+    assert (
+        "the non-blocking findings and the dropped findings of the build review go "
+        "into four lists" in text
+    )
     order = [
         "**Lens findings**",
         "**Non-blocking findings** for the `spec` findings",
         "**Proposed rules**",
+        "**Dropped findings**",
     ]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
+    assert (
+        "**Dropped findings** lists each finding that the finding check dropped, with "
+        "its reason. The owner can turn one into feedback, which the build fixes."
+        in text
+    )
     assert "owner feedback on it changes no file" in text
-    assert "`**Lens findings:** none`" in text
-    assert "`**Proposed rules:** none`" in text
+    assert "Below the last list, the gate says:" in text
+    for empty in ("Lens findings", "Proposed rules", "Dropped findings"):
+        assert f"`**{empty}:** none`" in text
 
 
-def test_merge_gate_step_has_three_lists() -> None:
-    """Step 5 of `craft:review` posts the three lists in `🤖 Gate: merge`."""
+def test_merge_gate_step_has_four_lists() -> None:
+    """**If PASS** in `craft:review` posts the four lists."""
     text = step(skill("review"), "If PASS:")
-    order = ["**Lens findings**", "**Non-blocking findings**", "**Proposed rules**"]
+    assert "in four lists" in text
+    order = [
+        "**Lens findings**",
+        "**Non-blocking findings**",
+        "**Proposed rules**",
+        "**Dropped findings**",
+    ]
     positions = [text.index(part) for part in order]
     assert positions == sorted(positions)
     assert "owner feedback on a proposed rule changes no file" in text
@@ -271,9 +286,11 @@ def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
 def test_done_report_lists_lens_findings_per_ticket() -> None:
     """The one-shot done report lists each `lens` finding of each ticket."""
     report = step(skill("next"), "Done report.")
-    line = next(line for line in report.splitlines() if "`lens` finding" in line)
-    assert "each ticket's latest build review" in line
-    assert "one line each with its smell or principle and a link to the review" in line
+    assert (
+        "each `lens` finding of each ticket's latest build review, one line each with "
+        "its smell or principle and a link to the review, without the `gone` findings "
+        "and the findings in **Dropped**" in report
+    )
     assert "non-blocking findings per ticket" in report
 
 
@@ -284,11 +301,10 @@ def test_glossary_defines_the_parts_and_new_duplicate() -> None:
     """The glossary has the changed terms and **New duplicate**."""
     glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
     assert "| New duplicate |" in glossary
-    label = next(
-        line for line in glossary.splitlines() if line.startswith("| Finding label |")
-    )
-    assert "`rule` always blocks in a build review; `lens` and `lesson` never do" in (
-        label
+    label = glossary_row("Finding label")
+    assert (
+        "`rule` always blocks in a build review, once the finding check keeps it; "
+        "`lens` and `lesson` never do" in label
     )
 
 
