@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""The CI workflow runs the checks and the eval smoke suite as agreed."""
+"""The CI workflow runs the checks, and skips the eval smoke suite, as agreed."""
 
 from pathlib import Path
 from typing import Any
@@ -43,9 +43,9 @@ def test_checks_uses_shellcheck_from_uv() -> None:
     )
 
 
-def test_evals_runs_only_on_pull_requests() -> None:
-    """A push to `main` was checked on its PR, so `evals` runs on PRs only."""
-    assert job("evals")["if"] == "github.event_name == 'pull_request'"
+def test_evals_job_is_skipped() -> None:
+    """The `evals` job is off, so CI runs no smoke suite (docs/adr/0014)."""
+    assert job("evals")["if"] is False
 
 
 def test_evals_checks_out_the_full_history() -> None:

@@ -8,7 +8,7 @@ The craft plugin reads these values. Its rules are in the `craft:rules` skill.
 | Linear project | `Craft` |
 | GitHub repo | `vanoostrum/craft` |
 | Base branch | `dev` |
-| Required CI checks | `checks`, `evals` |
+| Required CI checks | `checks` |
 | Verify skill | `project-verify` |
 | App driver skill | `verify` |
 | Stacks | none |

@@ -18,9 +18,9 @@ env -u CRAFT_GCS_BUCKET \
 
 - Add `--case <glob>` to run only the cases that a change touches, such as `--case spec-loads-rules-first`.
 - `env -u` turns off the transcript upload hook, which reads `CRAFT_GCS_BUCKET`.
-- Locally the suite runs on the session's own login and needs no API key. CI uses the secret `ANTHROPIC_API_KEY`.
-- CI pins Claude Code `2.1.322`. If your `claude --version` differs and a case fails, check the version first.
-- Each case costs about $0.10. The CI job adds `--max-cost-usd 1`.
+- Locally the suite runs on the session's own login and needs no API key. The `evals` CI job used the secret `ANTHROPIC_API_KEY`, and is off now (`docs/adr/0014`).
+- While it was on, the `evals` CI job pinned Claude Code `2.1.322`. If your `claude --version` differs and a case fails, check the version first.
+- Each case costs about $0.10. The `evals` CI job added `--max-cost-usd 1`.
 
 ## Evidence
 
