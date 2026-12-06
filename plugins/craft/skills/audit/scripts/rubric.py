@@ -103,7 +103,7 @@ def parse_aggregate(name: str, kind: str, lines: dict[str, str]) -> tuple[str, .
         if value == part or not value:
             message = f"item {name!r}: Aggregate: names each value with `mean`"
             raise RubricError(message)
-        if value not in lines["Score"]:
+        if not re.search(rf"(?:: |, |; |and ){re.escape(value)}[,;.]", lines["Score"]):
             message = f"item {name!r}: Aggregate: names {value!r}, not in Score:"
             raise RubricError(message)
         means.append(value)

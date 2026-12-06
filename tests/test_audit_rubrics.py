@@ -49,7 +49,7 @@ Fail: It took longer.
 
 Kind: Measure
 Reads: The PR's comments.
-Score: `scripts/rounds.py` prints Rounds until PASS, as a median.
+Score: `scripts/rounds.py` prints one value: Rounds until PASS, as a median.
 
 ### Late bugs
 
@@ -160,6 +160,14 @@ def test_an_aggregate_line_on_a_measure_passes(tmp_path: Path) -> None:
         ),
         (
             ("as a median.", "as a median.\nAggregate: Blocking per round mean"),
+            "not in Score:",
+        ),
+        (
+            ("as a median.", "as a median.\nAggregate: Rounds mean"),
+            "not in Score:",
+        ),
+        (
+            ("as a median.", "as a median.\nAggregate: Rounds until PAS mean"),
             "not in Score:",
         ),
         (

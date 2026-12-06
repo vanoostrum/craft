@@ -61,7 +61,7 @@ COUNTED = ("fixed", "dropped")
 EARLIER = "Earlier blocking findings"
 BLOCKING = "Blocking"
 NON_BLOCKING = "Non-blocking"
-HEADING = re.compile(r"^(?:#{1,6} +(.+?)|\*\*(.+?)\*\*:?)\s*$")
+HEADING = re.compile(r"^(?:#{1,6} +(.+?)[.:]?|\*\*(.+?)[.:]?\*\*[.:]?)\s*$")
 FINDING = re.compile(
     r"^\s*\d+\.\s+`(spec|rule|lens|lesson)`(?:\s+\((project|stack|shared)\))?"
     r"(?:\s+`(fixed|dropped|kept|still open)`)?"

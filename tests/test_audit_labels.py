@@ -39,12 +39,12 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
     blocking: list[str] | None = None,
     non_blocking: list[str] | None = None,
     gone: list[str] | None = None,
-    heading: str = "bold",
+    heading: str = "**X**",
 ) -> str:
     """Return a build review comment in the layout of `findings.md`."""
 
     def head(name: str) -> str:
-        return f"**{name}**" if heading == "bold" else f"### {name}"
+        return f"### {name}" if heading == "#" else heading.replace("X", name)
 
     def numbered(found: list[str] | None, start: int = 1) -> str:
         if found is None or len(found) == 0:
@@ -284,6 +284,24 @@ def test_heading_lines_with_hashes_count_too(tmp_path: Path) -> None:
             earlier=[RULE.replace("`rule`", "`rule` `fixed`")],
             non_blocking=[LENS],
             heading="#",
+        ),
+    )
+    assert labels(tmp_path, *bodies) == label_counts(rule=1, lens=1)
+    assert outcomes(tmp_path, *bodies) == outcome_counts(Fixed=1)
+
+
+@pytest.mark.parametrize("heading", ["**X:**", "**X.**", "**X**:", "### X:"])
+def test_bold_headings_with_a_colon_or_a_full_stop_count_too(
+    tmp_path: Path, heading: str
+) -> None:
+    """`**Blocking:**` and `**Earlier blocking findings.**` name their lists."""
+    bodies = (
+        review(FAIL.format(1, 1), blocking=[RULE], heading=heading),
+        review(
+            FOLLOW_UP_PASSED.format(1),
+            earlier=[RULE.replace("`rule`", "`rule` `fixed`")],
+            non_blocking=[LENS],
+            heading=heading,
         ),
     )
     assert labels(tmp_path, *bodies) == label_counts(rule=1, lens=1)

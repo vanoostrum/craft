@@ -121,6 +121,16 @@ def check_cells(results: list[str]) -> Cells:
     return str(len(judged)), f"{judged.count('pass') / len(judged):.2f}", counts
 
 
+def table_row(cells: list[str]) -> str:
+    """Return one Markdown table line."""
+    return "| " + " | ".join(cells) + " |"
+
+
+def table_header(names: list[str]) -> list[str]:
+    """Return the heading line and the separator line of a Markdown table."""
+    return [table_row(names), "|" + "|".join(" --- " for _ in names) + "|"]
+
+
 def measure_cells(values: list[float | None], *, mean: bool = False) -> Cells:
     """Return the cells of one measure value over the tickets with data.
 
@@ -405,16 +415,11 @@ def render(
         for rubric in results
         for version, item, cells in rubric.rows()
     ] + [(NO_RUBRIC, DASH, version, item, cells) for version, item, cells in no_rubric]
-    lines = [
-        "## Scores",
-        "",
-        "| " + " | ".join(HEADER) + " |",
-        "|" + "|".join(" --- " for _ in HEADER) + "|",
-    ]
+    lines = ["## Scores", "", *table_header(list(HEADER))]
     for title, rubric_version, version, item, cells in rows:
         key = (title, rubric_version, version, item)
         line = [*key, *cells, previous.get(key, DASH)]
-        lines.append("| " + " | ".join(line) + " |")
+        lines.append(table_row(line))
     if not rows:
         lines += ["", "No tickets judged."]
     return "\n".join(lines) + "\n"

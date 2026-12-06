@@ -105,6 +105,10 @@ def test_the_rubric_file_format_names_the_aggregate_line() -> None:
         "A Measure may have the line `Aggregate: <value> mean, ...`. Each value it "
         "names is a mean over the tickets; every other value is a median."
     ) in rubric_file
+    assert (
+        "`Score:` names each such value as one item of its list of values: after "
+        "`: `, `, `, `; `, or `and `, and before `,`, `;`, or `.`."
+    ) in rubric_file
 
 
 def test_step_8_runs_labels_only_from_rubric_version_3() -> None:

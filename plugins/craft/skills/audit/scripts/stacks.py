@@ -42,7 +42,7 @@ from typing import Any
 
 from escapes import read, when
 from rubric import RUBRICS, Rubric, RubricError, find, parse
-from scores import DASH, NOT_IN_PHASE, measure_cells
+from scores import DASH, NOT_IN_PHASE, measure_cells, table_header, table_row
 
 NONE = "none"
 REVIEW = "review"
@@ -76,16 +76,6 @@ def stacks_of(craft_md: str, files: list[str]) -> list[str]:
     modules = codebase_modules()
     paths = modules.parse_stacks(craft_md)
     return sorted({str(modules.file_profile(path, paths)) for path in files})
-
-
-def row(cells: list[str]) -> str:
-    """Return one table line."""
-    return "| " + " | ".join(cells) + " |"
-
-
-def header(names: list[str]) -> list[str]:
-    """Return the heading line and the separator line of a table."""
-    return [row(names), "|" + "|".join(" --- " for _ in names) + "|"]
 
 
 def judged_per_stack(audit: Json) -> dict[str, list[Json]]:
@@ -131,11 +121,11 @@ def per_stack(audit: Json, rubrics: Path) -> str:
     rubric = parse(find(REVIEW, rubrics))
     judged = judged_per_stack(audit)
     columns = value_columns(rubric, judged)
-    lines = header(["Stack", "Tickets", *(f"{i}: {v}" for i, v in columns)])
+    lines = table_header(["Stack", "Tickets", *(f"{i}: {v}" for i, v in columns)])
     for stack in sorted(judged):
         found = judged[stack]
         lines.append(
-            row([stack, str(len(found)), *stack_cells(found, columns, rubric)])
+            table_row([stack, str(len(found)), *stack_cells(found, columns, rubric)])
         )
     if not judged:
         lines += ["", "No tickets judged."]
@@ -165,10 +155,10 @@ def rule_change_tickets(issues: list[Json], start: str, end: str) -> str:
         count[0] += begin <= when(issue["createdAt"]) <= finish
         count[1] += issue["state"] not in CLOSED
     order = [kind for kind, _ in KINDS]
-    lines = header(["Kind", "Stack or project", "Created in window", "Open"])
+    lines = table_header(["Kind", "Stack or project", "Created in window", "Open"])
     for kind, where in sorted(counts, key=lambda k: (order.index(k[0]), k[1])):
         created, open_now = counts[kind, where]
-        lines.append(row([kind, where, str(created), str(open_now)]))
+        lines.append(table_row([kind, where, str(created), str(open_now)]))
     if not counts:
         lines += ["", "No rule change tickets."]
     return "\n".join(lines) + "\n"

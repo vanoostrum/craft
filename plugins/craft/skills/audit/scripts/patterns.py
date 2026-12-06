@@ -62,7 +62,16 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from scores import ALL, DASH, NO_RUBRIC, SEPARATOR, cells, version_order
+from scores import (
+    ALL,
+    DASH,
+    NO_RUBRIC,
+    SEPARATOR,
+    cells,
+    table_header,
+    table_row,
+    version_order,
+)
 
 MIN_FAILING = 3
 MIN_JUDGED = 3
@@ -290,10 +299,7 @@ def moved_value(before: object, now: str, *, check: bool) -> str:
 
 def moved(proposals: list[dict[str, object]], now: list[Row], ran: set[str]) -> str:
     """Return the table of the earlier proposals."""
-    lines = [
-        "| " + " | ".join(COLUMNS) + " |",
-        "|" + "|".join(" --- " for _ in COLUMNS) + "|",
-    ]
+    lines = table_header(list(COLUMNS))
     for proposal in proposals:
         current = value_now(proposal, now, ran)
         rubric, version = str(proposal["rubric"]), str(proposal["rubric_version"])
@@ -320,7 +326,7 @@ def moved(proposals: list[dict[str, object]], now: list[Row], ran: set[str]) -> 
             current,
             movement,
         )
-        lines.append("| " + " | ".join(cells_) + " |")
+        lines.append(table_row(list(cells_)))
     return "\n".join(lines) + "\n"
 
 

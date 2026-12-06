@@ -37,7 +37,7 @@ A rubric file has, in this order:
 - `## Items`, with one `### <item name>` heading per item. Each item has the lines `Kind:` (Measure, Check, or Escape), `Reads:` (where its data comes from), and `Score:` (how it is scored).
   - A **Check** also has `Pass:`, `Partial:`, and `Fail:` lines. With the line `Per: craft version`, it is judged once per craft version instead of per ticket.
   - A **Measure** names its script in `Score:`, such as `scripts/rounds.py`, and the values that the script prints.
-    - A Measure may have the line `Aggregate: <value> mean, ...`. Each value it names is a mean over the tickets; every other value is a median.
+    - A Measure may have the line `Aggregate: <value> mean, ...`. Each value it names is a mean over the tickets; every other value is a median. `Score:` names each such value as one item of its list of values: after `: `, `, `, `; `, or `and `, and before `,`, `;`, or `.`.
   - An **Escape** item counts the escapes that the audit traces to the rubric's phase, per searched ticket and craft version, as step 11 says. A rubric has at most one Escape item. A custom rubric has no Escape item, because an escape traces to a phase, not to a custom rubric.
 
 `python3 <audit>/scripts/rubric.py check <file>` checks that a file follows this format.
