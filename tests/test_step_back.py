@@ -66,10 +66,14 @@ def test_the_plan_scope_review_gets_no_step_back() -> None:
 @pytest.mark.parametrize(
     "part",
     [
-        "1. List every blocking finding and every item of owner feedback of every "
-        "review of this spec, plan, or PR so far.",
-        "2. Name their common cause: the class of problem, and the part of the "
-        "approach that let it in, or say that they have none.",
+        (
+            "1. List every blocking finding and every item of owner feedback of "
+            "every review of this spec, plan, or PR so far."
+        ),
+        (
+            "2. Name their common cause: the class of problem, and the part of "
+            "the approach that let it in, or say that they have none."
+        ),
         "3. Decide: keep the approach, or change it.",
         "4. Fix as **Ripple check** says.",
     ],
@@ -164,8 +168,7 @@ def test_follow_up_checks_each_finding_the_step_back_lists() -> None:
     assert (
         "- after a step back, each blocking finding and each item of owner "
         "feedback that the **Step back** section lists: fixed or not. An older "
-        "finding that the fix opened again is a blocking finding."
-        in follow_up_review()
+        "finding that the fix opened again is a blocking finding." in follow_up_review()
     )
 
 
@@ -237,7 +240,7 @@ def test_spec_review_fix_steps_back() -> None:
 def test_one_shot_spec_writer_steps_back() -> None:
     """**One-shot** step 2.4: the spec writer steps back."""
     assert (
-        "From the third FAIL on, the spec writer steps back first, as **Step "
+        "From the third failed review on, the spec writer steps back first, as **Step "
         "back** in `findings.md` says." in one_shot_step("Review.")
     )
 
@@ -245,7 +248,7 @@ def test_one_shot_spec_writer_steps_back() -> None:
 def test_one_shot_spec_writer_gets_the_earlier_reviews() -> None:
     """**One-shot** step 2.3: the inputs it needs to step back."""
     assert (
-        "After the third FAIL and later, give it the earlier reviews and fix "
+        "After the third failed review and later, give it the earlier reviews and fix "
         "summaries too, so it can step back." in one_shot_step("Write.")
     )
 
@@ -283,9 +286,8 @@ def test_at_the_gate_gives_the_step_back_line() -> None:
 )
 def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
     """The spec gate, the plan gate, and the merge gate."""
-    assert (
-        "the step back lines that **At the gate** in `findings.md` lists"
-        in step(skill(name), gate)
+    assert "the step back lines that **At the gate** in `findings.md` lists" in step(
+        skill(name), gate
     )
 
 
@@ -355,10 +357,14 @@ def test_full_review_after_a_spec_approach_escalation() -> None:
 
 def test_follow_up_review_excepts_the_review_after_the_escalation() -> None:
     """The first sentence of **Follow-up review**."""
-    assert follow_up_review().strip().startswith(
-        "Each later review of the same spec, plan, or PR, in the same scope, is a "
-        "follow-up review, except the first review of a PR after a "
-        f"{SPEC_APPROACH}` comment."
+    assert (
+        follow_up_review()
+        .strip()
+        .startswith(
+            "Each later review of the same spec, plan, or PR, in the same scope, is a "
+            "follow-up review, except the first review of a PR after a "
+            f"{SPEC_APPROACH}` comment."
+        )
     )
 
 
