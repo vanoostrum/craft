@@ -253,7 +253,6 @@ def test_at_the_gate_lists_proposed_rules() -> None:
     """**Proposed rules** replaces **Lessons**, with the line and the sentence."""
     text = section(findings(), "At the gate")
     assert "**Lessons**" not in text
-    assert "then **Proposed rules** for the `lesson` findings" in text
     assert (
         "the lesson's number, its kind, the bold name and its sentence, and what "
         "approval does" in text

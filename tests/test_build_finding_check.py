@@ -6,30 +6,20 @@ import re
 from tests.skill_text import (
     build_review,
     finding_check,
-    findings,
+    follow_up_review,
     glossary_row,
     item,
+    layout,
     reviewer_task,
     section,
     skill,
     step,
-    subsection,
 )
 
 
 def check_step() -> str:
     """Return the step **Check the findings.** of `craft:review`."""
     return step(skill("review"), "Check the findings.")
-
-
-def layout() -> str:
-    """Return `### Layout` of `## Build review`."""
-    return subsection(build_review(), "Layout")
-
-
-def follow_up_review() -> str:
-    """Return `## Follow-up review` of `findings.md`."""
-    return section(findings(), "Follow-up review")
 
 
 # Criterion 1: where the check runs, and the general `## Finding check`.

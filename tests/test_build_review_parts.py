@@ -11,6 +11,8 @@ from tests.skill_text import (
     build_review,
     bullet,
     findings,
+    glossary_row,
+    layout,
     reviewer_task,
     section,
     skill,
@@ -121,7 +123,7 @@ def test_lens_finding_names_a_smell_or_principle() -> None:
 
 def test_layout_lists_the_parts_in_order() -> None:
     """The layout runs from the parts to the verdict line."""
-    text = build_review().split("### Layout", 1)[1].split("\n### ", 1)[0]
+    text = layout()
     order = [
         "`### Functional part`",
         "each **Paths** row",
@@ -145,7 +147,7 @@ def test_layout_lists_the_parts_in_order() -> None:
 
 def test_technical_part_always_shows_it_ran() -> None:
     """Review focus 1: with no technical findings, the part still says so."""
-    text = build_review().split("### Layout", 1)[1]
+    text = layout()
     assert "the rule files read" in text
     assert "the duplicate search" in text
     assert "`No technical findings`" in text
@@ -299,9 +301,7 @@ def test_glossary_defines_the_parts_and_new_duplicate() -> None:
     """The glossary has the changed terms and **New duplicate**."""
     glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
     assert "| New duplicate |" in glossary
-    label = next(
-        line for line in glossary.splitlines() if line.startswith("| Finding label |")
-    )
+    label = glossary_row("Finding label")
     assert (
         "`rule` always blocks in a build review, once the finding check keeps it; "
         "`lens` and `lesson` never do" in label

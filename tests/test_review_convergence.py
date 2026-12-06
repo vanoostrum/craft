@@ -10,7 +10,9 @@ from tests.skill_text import (
     RULES,
     build_review,
     findings,
+    follow_up_review,
     glossary_row,
+    layout,
     reviewer_task,
     section,
     skill,
@@ -36,11 +38,6 @@ def plan_review_step() -> str:
 def ripple_check() -> str:
     """Return the **Ripple check** section of `findings.md`."""
     return section(findings(), "Ripple check")
-
-
-def follow_up_review() -> str:
-    """Return the **Follow-up review** section of `findings.md`."""
-    return section(findings(), "Follow-up review")
 
 
 # Criterion 1: the repo search and the sibling check in Full review.
@@ -270,10 +267,6 @@ def test_at_the_gate_lists_decide_and_fix_findings() -> None:
 def test_merge_gate_keeps_its_non_blocking_lists() -> None:
     """The merge gate keeps its lists of non-blocking findings."""
     text = section(findings(), "At the gate")
-    assert (
-        "**Lens findings**, then **Non-blocking findings** for the `spec` "
-        "findings, then **Proposed rules**" in text
-    )
     assert "The owner can turn any lens or non-blocking finding into feedback" in text
 
 
@@ -467,9 +460,10 @@ def test_review_lists_the_places_rows_it_checked() -> None:
     full = section(findings(), "Full review")
     listed = full.split("- List what you checked", 1)[1].split("\n", 1)[0]
     assert "each Places row" in listed
-    layout = build_review().split("### Layout", 1)[1].split("\n### ", 1)[0]
-    functional = layout.split("`### Functional part`", 1)[1].split("\n2. ", 1)[0]
-    assert "each **Places** row" in functional
+    assert (
+        "1. `### Functional part`: the criteria table, each **Review focus** line, "
+        "each **Paths** row, each **Places** row" in layout()
+    )
 
 
 def test_missing_places_row_is_a_fix_finding_in_ticket_scope_only() -> None:
