@@ -32,11 +32,13 @@ Each row shows the tickets created in the window, and the tickets open now: in
 any state but Done and Canceled. The window times are ISO 8601 in UTC.
 """
 
+import importlib.util
 import json
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from rubric import RUBRICS, Rubric, RubricError, find, parse
@@ -44,8 +46,8 @@ from scores import DASH, NOT_IN_PHASE, measure_cells
 
 NONE = "none"
 REVIEW = "review"
-STACKS_ROW = re.compile(r"^\|\s*Stacks\s*\|(.+)\|\s*$", re.MULTILINE)
-PAIR = re.compile(r"`([^`]+)`\s*→\s*`([^`]+)`")
+# The codebase review reads `Stacks` the same way: one parser for both.
+MODULES = Path(__file__).resolve().parents[2] / "review/scripts/codebase_modules.py"
 KINDS = (
     ("profile rule", re.compile(r"^Change profiles/(\S+)\.md rule \*\*.+\*\*$")),
     ("new profile", re.compile(r"^Write the (\S+) profile$")),
@@ -58,22 +60,22 @@ type Json = dict[str, Any]
 type Column = tuple[str, str]  # A measure item and one of its values.
 
 
-def stack_paths(craft_md: str) -> dict[str, str]:
-    """Return the profile of each `Stacks` path, or nothing for `none`."""
-    row = STACKS_ROW.search(craft_md)
-    return dict(PAIR.findall(row.group(1))) if row else {}
-
-
-def profile_of(path: str, paths: dict[str, str]) -> str:
-    """Return the profile of the longest `Stacks` path that holds a file."""
-    holding = [p for p in paths if p == "/" or path.startswith(p)]
-    return paths[max(holding, key=len)] if holding else NONE
+def codebase_modules() -> ModuleType:
+    """Return the module script of the codebase review, which parses `Stacks`."""
+    spec = importlib.util.spec_from_file_location("codebase_modules", MODULES)
+    if spec is None or spec.loader is None:
+        message = f"cannot load {MODULES}"
+        raise ImportError(message)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def stacks_of(craft_md: str, files: list[str]) -> list[str]:
     """Return the stacks of a ticket's changed files, each once, sorted."""
-    paths = stack_paths(craft_md)
-    return sorted({profile_of(path, paths) for path in files})
+    modules = codebase_modules()
+    paths = modules.parse_stacks(craft_md)
+    return sorted({str(modules.file_profile(path, paths)) for path in files})
 
 
 def row(cells: list[str]) -> str:

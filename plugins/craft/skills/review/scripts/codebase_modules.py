@@ -88,10 +88,13 @@ class Module:
 
 
 def read_stacks() -> dict[str, str]:
+    """Return each `Stacks` path of the repo's config with its profile."""
+    return parse_stacks(CONFIG.read_text(encoding="utf-8")) if CONFIG.is_file() else {}
+
+
+def parse_stacks(config: str) -> dict[str, str]:
     """Return each `Stacks` path with its profile; empty for `none` or no key."""
-    if not CONFIG.is_file():
-        return {}
-    row = STACKS_ROW.search(CONFIG.read_text(encoding="utf-8"))
+    row = STACKS_ROW.search(config)
     return dict(STACKS_PAIR.findall(row.group(1))) if row else {}
 
 
@@ -274,7 +277,12 @@ def compare(stacks: dict[str, str], listed: list[str]) -> list[tuple[str, Module
 
 def profile_of(files: list[tuple[str, int]], stacks: dict[str, str]) -> str:
     """Return the profile of the first of `files`, or `none`."""
-    return stacks.get(stack_path(files[0][0], stacks), "none") if files else "none"
+    return file_profile(files[0][0], stacks) if files else "none"
+
+
+def file_profile(name: str, stacks: dict[str, str]) -> str:
+    """Return the profile of the longest `Stacks` path that holds file `name`."""
+    return stacks.get(stack_path(name, stacks), "none")
 
 
 def lines_of(module: Module, *, show_files: bool, status: str = "") -> list[str]:
