@@ -42,15 +42,21 @@ VALUES = (
 MANY_ROUNDS = 5
 
 
-def verdicts(comments: list[dict[str, str]]) -> list[tuple[str, int]]:
-    """Return the verdict and blocking count of each review round, in order."""
-    found: list[tuple[str, int]] = []
+def review_rounds(comments: list[dict[str, str]]) -> list[tuple[str, int, str]]:
+    """Return the verdict, blocking count, and body of each review round, in order."""
+    found: list[tuple[str, int, str]] = []
     for comment in sorted(comments, key=lambda comment: comment["created_at"]):
-        lines = VERDICT.findall(comment.get("body") or "")
+        body = comment.get("body") or ""
+        lines = VERDICT.findall(body)
         if lines:
             verdict, blocking = lines[-1]
-            found.append((str(verdict), int(blocking)))
+            found.append((str(verdict), int(blocking), body))
     return found
+
+
+def verdicts(comments: list[dict[str, str]]) -> list[tuple[str, int]]:
+    """Return the verdict and blocking count of each review round, in order."""
+    return [(verdict, blocking) for verdict, blocking, _ in review_rounds(comments)]
 
 
 def score(rounds: list[tuple[str, int]]) -> dict[str, object]:

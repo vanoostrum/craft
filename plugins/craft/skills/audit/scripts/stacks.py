@@ -36,11 +36,11 @@ import importlib.util
 import json
 import re
 import sys
-from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from escapes import read, when
 from rubric import RUBRICS, Rubric, RubricError, find, parse
 from scores import DASH, NOT_IN_PHASE, measure_cells
 
@@ -142,11 +142,6 @@ def per_stack(audit: Json, rubrics: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def when(stamp: str) -> datetime:
-    """Return an ISO 8601 time, with `Z` read as UTC."""
-    return datetime.fromisoformat(stamp)
-
-
 def kind_of(issue: Json) -> tuple[str, str] | None:
     """Return the kind of a rule change ticket and its stack or project."""
     for kind, title in KINDS:
@@ -179,17 +174,13 @@ def rule_change_tickets(issues: list[Json], start: str, end: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def read(path: str) -> Any:  # noqa: ANN401 - parsed JSON of any shape.
-    """Return the parsed JSON of a file."""
-    return json.loads(Path(path).read_text(encoding="utf-8"))
-
-
 def of(args: list[str]) -> int:
     """Print the stacks of a ticket."""
     if len(args) != 2:  # noqa: PLR2004 - craft.md and the files.
         return usage()
     craft_md = Path(args[0]).read_text(encoding="utf-8")
-    sys.stdout.write(json.dumps(stacks_of(craft_md, read(args[1]))) + "\n")
+    files = [str(path) for path in json.loads(Path(args[1]).read_text("utf-8"))]
+    sys.stdout.write(json.dumps(stacks_of(craft_md, files)) + "\n")
     return 0
 
 
@@ -201,7 +192,8 @@ def table(args: list[str]) -> int:
     if len(args) != 1:
         return usage()
     try:
-        sys.stdout.write(per_stack(read(args[0]), rubrics))
+        audit = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        sys.stdout.write(per_stack(audit, rubrics))
     except (RubricError, KeyError) as error:
         sys.stderr.write(f"stacks.py: {error}\n")
         return 2

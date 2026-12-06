@@ -41,7 +41,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from rounds import VERDICT, score, verdicts
+from rounds import VERDICT, review_rounds, score, verdicts
 
 LABELS = (
     "spec",
@@ -95,14 +95,8 @@ def lists(body: str) -> Lists:
 
 
 def reviews(comments: list[dict[str, str]]) -> list[Review]:
-    """Return the lists of each review comment, in order."""
-    ordered = sorted(comments, key=lambda comment: comment["created_at"])
-    bodies = [comment.get("body") or "" for comment in ordered]
-    return [
-        (VERDICT.findall(body)[-1][0], lists(body))
-        for body in bodies
-        if VERDICT.search(body)
-    ]
+    """Return the verdict and the lists of each review round, in order."""
+    return [(verdict, lists(body)) for verdict, _, body in review_rounds(comments)]
 
 
 def count_labels(found: list[Review]) -> dict[str, int]:
