@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from tests.skill_text import table
+
 type Json = dict[str, object]
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,16 +132,6 @@ def run(  # noqa: PLR0913 - each argument is one part of the fixture.
     )
 
 
-def table(output: str) -> list[dict[str, str]]:
-    """Return the data rows of the printed table, keyed by column."""
-    lines = [line for line in output.splitlines() if line.startswith("|")]
-    names = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    return [
-        dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
-        for line in lines[2:]
-    ]
-
-
 def row(output: str, version: str, item: str, rubric: str = "Review") -> dict[str, str]:
     """Return the row of one rubric, craft version, and item."""
     rows = [
@@ -195,7 +187,7 @@ def test_one_row_per_rubric_version_craft_version_and_item(tmp_path: Path) -> No
         ("2.10.0", "Process logic"),
         *(("all", item) for item in items),
     ]
-    assert {r["Rubric version"] for r in table(out)} == {"2"}
+    assert {r["Rubric version"] for r in table(out)} == {"3"}
 
 
 def test_a_check_row_shows_its_share_and_counts(tmp_path: Path) -> None:
@@ -241,8 +233,12 @@ def test_the_phase_score_counts_only_per_ticket_checks(tmp_path: Path) -> None:
     )
 
 
-def test_measures_are_medians_per_craft_version(tmp_path: Path) -> None:
-    """One row per value; no data is left out of the median."""
+def test_measures_are_medians_or_means_per_craft_version(tmp_path: Path) -> None:
+    """One row per value; no data is left out of the median and the mean.
+
+    CRAFT-120 criterion 5: the Review rubric's `Aggregate:` line names Rounds
+    until PASS as a mean; Blocking per round stays a median.
+    """
     out = scores(
         tmp_path,
         [
@@ -252,7 +248,7 @@ def test_measures_are_medians_per_craft_version(tmp_path: Path) -> None:
             ticket(4, judged("2.9.0", rounds=None)),
         ],
     )
-    assert row(out, "2.9.0", ROUNDS)["Value"] == "2"
+    assert row(out, "2.9.0", ROUNDS)["Value"] == "2.67"
     assert row(out, "2.9.0", ROUNDS)["Judged"] == "3"
     assert row(out, "2.9.0", BLOCKING)["Value"] == "0.50"
 
@@ -330,7 +326,7 @@ def test_the_last_audit_value_comes_from_the_same_row(tmp_path: Path) -> None:
 def test_another_rubric_version_gives_dashes(tmp_path: Path) -> None:
     """Scores are compared only within one rubric version."""
     first = scores(tmp_path, [ticket(1, judged("2.9.0"))])
-    older = first.replace("| Review | 2 |", "| Review | 1 |")
+    older = first.replace("| Review | 3 |", "| Review | 1 |")
     second = scores(tmp_path, [ticket(2, judged("2.9.0"))], previous=older)
     assert {r["At last audit"] for r in table(second)} == {"—"}
 
@@ -554,7 +550,7 @@ def test_an_escape_row_is_a_rate_per_searched_ticket(tmp_path: Path) -> None:
     )
     blind = row(out, "2.9.2", BLIND_SPOTS)
     assert (blind["Rubric version"], blind["Judged"], blind["Value"]) == (
-        "2",
+        "3",
         "4",
         "0.25",
     )
@@ -567,8 +563,8 @@ def test_each_phase_with_no_escape_item_gets_a_no_rubric_row(
     """Q3: plan, spec, and build; the review phase has Blind spots."""
     out = scores(tmp_path, [], escapes=escapes([searched(1), searched(2)], []))
     assert escape_rows(out) == [
-        ("Review", "2", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
-        ("Review", "2", "all", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "3", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "3", "all", BLIND_SPOTS, "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "all", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: spec", "2", "0.00", "—"),
@@ -797,18 +793,35 @@ def test_an_audit_wide_median_is_over_the_tickets(tmp_path: Path) -> None:
     out = scores(
         tmp_path,
         [
-            ticket(1, judged("2.9.1", rounds=1)),
-            ticket(2, judged("2.9.1", rounds=1)),
+            ticket(1, judged("2.9.1", blocking=1)),
+            ticket(2, judged("2.9.1", blocking=1)),
             ticket(3, judged("2.9.1", rounds=None)),
-            ticket(4, judged("2.9.2", rounds=5)),
-            ticket(5, judged("2.9.2", rounds=10)),
-            ticket(6, judged("2.9.2", rounds=6)),
+            ticket(4, judged("2.9.2", blocking=5)),
+            ticket(5, judged("2.9.2", blocking=10)),
+            ticket(6, judged("2.9.2", blocking=6)),
+        ],
+    )
+    assert row(out, "2.9.1", BLOCKING)["Value"] == "1"
+    assert row(out, "2.9.2", BLOCKING)["Value"] == "6"
+    audit_wide = row(out, "all", BLOCKING)
+    assert (audit_wide["Judged"], audit_wide["Value"]) == ("5", "5")
+
+
+def test_an_audit_wide_mean_is_over_the_tickets(tmp_path: Path) -> None:
+    """CRAFT-120 criterion 5: means 1 (2.9.1) and 3 (2.9.2), 7/3 over all."""
+    out = scores(
+        tmp_path,
+        [
+            ticket(1, judged("2.9.1", rounds=1)),
+            ticket(2, judged("2.9.1", rounds=None)),
+            ticket(3, judged("2.9.2", rounds=2)),
+            ticket(4, judged("2.9.2", rounds=4)),
         ],
     )
     assert row(out, "2.9.1", ROUNDS)["Value"] == "1"
-    assert row(out, "2.9.2", ROUNDS)["Value"] == "6"
+    assert row(out, "2.9.2", ROUNDS)["Value"] == "3"
     audit_wide = row(out, "all", ROUNDS)
-    assert (audit_wide["Judged"], audit_wide["Value"]) == ("5", "5")
+    assert (audit_wide["Judged"], audit_wide["Value"]) == ("3", "2.33")
 
 
 def test_an_audit_wide_escape_row_sums_its_rows(tmp_path: Path) -> None:

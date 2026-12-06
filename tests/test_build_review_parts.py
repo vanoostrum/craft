@@ -185,15 +185,10 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
 # Criterion 12: follow-up review.
 
 
-def test_follow_up_build_review_keeps_labels_and_copies_forward() -> None:
-    """Review focus 4: labels stay, `lens` and `lesson` findings are copied."""
+def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> None:
+    """Review focus 4: labels stay, and a `gone` finding is not counted."""
     text = section(findings(), "Follow-up review")
-    assert "each earlier blocking finding keeps its label" in text
-    assert (
-        "copies each earlier `lens` and `lesson` finding forward "
-        "with its label, as still open" in text
-    )
-    assert "mark it `gone`, with a reason" in text
+    assert "Each earlier blocking finding keeps its label" in text
     assert "keeps its source as written" in text
     assert "A `gone` finding is not counted in the verdict line" in text
     assert "the merge gate and the done report leave it out" in text

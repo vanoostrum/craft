@@ -26,6 +26,7 @@ CHECK_LINES = ("Pass", "Partial", "Fail")
 TITLE = re.compile(r"\A# (.+) rubric\n")
 FIELD = re.compile(r"^([A-Z][a-z ]*): (.+)$", re.MULTILINE)
 SCRIPT = re.compile(r"`scripts/[a-z_]+\.py`")
+MEAN = " mean"
 
 
 class RubricError(Exception):
@@ -39,6 +40,7 @@ class Item:
     name: str
     kind: str
     per_version: bool
+    means: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -83,7 +85,29 @@ def parse_item(block: str) -> Item:
     if kind == "Measure" and not SCRIPT.search(lines["Score"]):
         message = f"item {name!r}: a Measure names its script in Score:"
         raise RubricError(message)
-    return Item(name, kind, per_version=per is not None)
+    means = parse_aggregate(name, kind, lines)
+    return Item(name, kind, per_version=per is not None, means=means)
+
+
+def parse_aggregate(name: str, kind: str, lines: dict[str, str]) -> tuple[str, ...]:
+    """Return the values that an item's `Aggregate:` line names as means."""
+    aggregate = lines.get("Aggregate")
+    if aggregate is None:
+        return ()
+    if kind != "Measure":
+        message = f"item {name!r}: Aggregate: is only for a Measure"
+        raise RubricError(message)
+    means: list[str] = []
+    for part in aggregate.split(", "):
+        value = part.removesuffix(MEAN)
+        if value == part or not value:
+            message = f"item {name!r}: Aggregate: names each value with `mean`"
+            raise RubricError(message)
+        if not re.search(rf"(?:: |, |; |and ){re.escape(value)}[,;.]", lines["Score"]):
+            message = f"item {name!r}: Aggregate: names {value!r}, not in Score:"
+            raise RubricError(message)
+        means.append(value)
+    return tuple(means)
 
 
 def parse(path: Path) -> Rubric:

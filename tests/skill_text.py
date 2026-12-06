@@ -114,6 +114,16 @@ def table_row(text: str, key: str) -> str:
     return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
 
 
+def table(output: str) -> list[dict[str, str]]:
+    """Return the data rows of a printed Markdown table, keyed by column."""
+    lines = [line for line in output.splitlines() if line.startswith("|")]
+    names = [cell.strip() for cell in lines[0].strip("|").split("|")]
+    return [
+        dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
+        for line in lines[2:]
+    ]
+
+
 def engineering_rules() -> str:
     """Return the **Engineering rules** section of `craft:rules`."""
     return section(skill("rules"), "Engineering rules")

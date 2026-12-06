@@ -34,7 +34,7 @@
 | Rubric item | One thing a rubric looks at in its phase. It has a kind (measure, check, or escape), the data it reads, and how it is scored. |
 | Rubric version | The version line of a rubric. Each change to a rubric gets a new rubric version. Scores are compared only within one rubric version (`docs/adr/0010`). |
 | Rubric file | The Markdown file of one rubric, in `plugins/craft/skills/audit/rubrics/` or in `rubrics/custom/`. It holds the rubric's name, its rubric version, its phase, the tickets it applies to, and its items, each with its kind, the data it reads, and how it is scored. A file whose name starts with _ is a template that the audit skips. |
-| Measure | A rubric item that a script scores from metadata, Linear, or GitHub, with no AI judge, such as review rounds per ticket. Reported as a median per craft version. |
+| Measure | A rubric item that a script scores from metadata, Linear, or GitHub, with no AI judge, such as review rounds per ticket. Reported per craft version as a median, or as a mean when its rubric item names the value on an `Aggregate:` line. |
 | Check | A rubric item that an audit judge answers as pass, partial, or fail, per ticket or once per craft version, with the evidence it cites. Its score is the share that passes. |
 | Escape | A problem found after a ticket passed a phase: a fix PR that merged within 14 days after the ticket's PR and changes a file it changed, or the owner's feedback at a gate. An audit judge traces each escape to the one phase that should have caught it. As a rubric item, it shows these escapes per searched ticket, per craft version. |
 | Escape trace | The audit judge's answer for one escape: the phase that should have caught it, the other phases that missed it, and why, with evidence. |

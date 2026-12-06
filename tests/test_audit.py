@@ -457,10 +457,10 @@ def test_the_judge_prompt_says_a_cut_result_is_no_evidence_against() -> None:
 
 
 def test_measures_run_per_rubric() -> None:
-    """Criterion 8: `rounds.py` for Review, `build.py` for Build."""
+    """Criterion 8: `rounds.py` and `labels.py` for Review, `build.py` for Build."""
     text = step("Measures")
     assert "each Measure of each rubric that judges the ticket" in text
-    assert "`rounds.py` for Review" in text
+    assert "`rounds.py` and `labels.py` for Review" in text
     assert "`build.py` for Build" in text
     for part in (
         "python3 <audit>/scripts/build.py attempts build.json",
