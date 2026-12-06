@@ -16,9 +16,12 @@ Prints JSON: `{"status": ..., "values": {...}}`.
 
 - `PASS`: `Rounds until PASS` counts the rounds up to the first PASS, and
   `Blocking per round` is their blocking findings divided by that count.
+  `Failed round 1` is 1 when the first verdict line is a FAIL, else 0.
+  `Five or more rounds` is 1 when 5 or more rounds come up to and with the
+  first PASS, else 0: rounds after it, from merge gate feedback, do not count.
 - `no PASS`: the same values over all rounds, for a PR that never passed.
 - `no data`: no verdict line, such as a review from before craft 2.9.0, which
-  ended with a bare PASS or FAIL. Both values are `null`.
+  ended with a bare PASS or FAIL. All four values are `null`.
 """
 
 import json
@@ -30,7 +33,13 @@ VERDICT = re.compile(
     r"^(PASS|FAIL) — (\d+) blocking, \d+ non-blocking(?: \(follow-up review\))?$",
     re.MULTILINE,
 )
-VALUES = ("Rounds until PASS", "Blocking per round")
+VALUES = (
+    "Rounds until PASS",
+    "Blocking per round",
+    "Failed round 1",
+    "Five or more rounds",
+)
+MANY_ROUNDS = 5
 
 
 def verdicts(comments: list[dict[str, str]]) -> list[tuple[str, int]]:
@@ -45,17 +54,21 @@ def verdicts(comments: list[dict[str, str]]) -> list[tuple[str, int]]:
 
 
 def score(rounds: list[tuple[str, int]]) -> dict[str, object]:
-    """Return the status and the two values."""
+    """Return the status and the four values."""
     if not rounds:
         return {"status": "no data", "values": dict.fromkeys(VALUES)}
     passes = [i for i, (verdict, _) in enumerate(rounds) if verdict == "PASS"]
     counted = rounds[: passes[0] + 1] if passes else rounds
     blocking = sum(n for _, n in counted)
+    values = (
+        len(counted),
+        blocking / len(counted),
+        int(rounds[0][0] == "FAIL"),
+        int(len(counted) >= MANY_ROUNDS),
+    )
     return {
         "status": "PASS" if passes else "no PASS",
-        "values": dict(
-            zip(VALUES, (len(counted), blocking / len(counted)), strict=True)
-        ),
+        "values": dict(zip(VALUES, values, strict=True)),
     }
 
 
