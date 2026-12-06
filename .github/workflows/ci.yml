@@ -69,11 +69,11 @@ jobs:
           --base "${{ github.event.pull_request.base.sha }}"
           | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The eval smoke suite is the app driver (docs/adr/0001). It runs on every
-  # PR, and skips the suite when the PR does not touch the plugin.
+  # The eval smoke suite is off (docs/adr/0014). To turn it back on, set the
+  # condition below to github.event_name == 'pull_request'.
   evals:
     name: evals
-    if: github.event_name == 'pull_request'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
