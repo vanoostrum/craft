@@ -21,6 +21,8 @@ REVIEW_ITEMS = (
     "Criteria evidence",
     "Design and maintainability",
     "Findings rounds",
+    "Finding labels",
+    "Blocking outcomes",
     "Process logic",
     "Blind spots",
 )
@@ -118,6 +120,17 @@ def test_a_rubric_with_all_kinds_passes(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout
 
 
+def test_an_aggregate_line_on_a_measure_passes(tmp_path: Path) -> None:
+    """CRAFT-120 criterion 4: values of `Score:`, each with `mean`."""
+    text = GOOD.replace(
+        "prints Rounds until PASS, as a median.",
+        "prints Rounds until PASS and Blocking per round.\n"
+        "Aggregate: Rounds until PASS mean, Blocking per round mean",
+    )
+    result = run("check", write(tmp_path, "speed.md", text))
+    assert result.returncode == 0, result.stdout
+
+
 @pytest.mark.parametrize(
     ("change", "error"),
     [
@@ -131,6 +144,32 @@ def test_a_rubric_with_all_kinds_passes(tmp_path: Path) -> None:
         (("`scripts/rounds.py` prints", "a script prints"), "script"),
         (("Kind: Escape", "Kind: Escape\nPer: craft version"), "Per"),
         (("## Items", "## Things"), "Items"),
+        (
+            (
+                "Pass: The review took",
+                "Aggregate: Quick review mean\nPass: The review took",
+            ),
+            "Aggregate: is only for a Measure",
+        ),
+        (
+            (
+                "Score: The count per ticket.",
+                "Score: The count.\nAggregate: count mean",
+            ),
+            "Aggregate: is only for a Measure",
+        ),
+        (
+            ("as a median.", "as a median.\nAggregate: Blocking per round mean"),
+            "not in Score:",
+        ),
+        (
+            ("as a median.", "as a median.\nAggregate: Rounds until PASS sum"),
+            "with `mean`",
+        ),
+        (
+            ("as a median.", "as a median.\nAggregate: Rounds until PASS"),
+            "with `mean`",
+        ),
         (("Phase: review", "Phase: custom"), "custom rubric has no Escape item"),
         (
             (
@@ -199,28 +238,31 @@ def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
 
 
 def test_the_review_rubric_header() -> None:
-    """Version 2 since CRAFT-92, the review phase, tickets with a spec only."""
+    """Version 3 since CRAFT-120, the review phase, tickets with a spec only."""
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
-        "Rubric version: 2",
+        "Rubric version: 3",
         "Phase: review",
         "Applies to: tickets with a spec",
     ):
         assert re.search(f"^{line}$", text, re.MULTILINE), line
 
 
-def test_the_review_rubric_has_the_six_items() -> None:
+def test_the_review_rubric_has_the_eight_items() -> None:
     """In this order."""
     items = re.findall(r"^### (.+)$", review(), re.MULTILINE)
     assert tuple(items) == REVIEW_ITEMS
 
 
 def test_the_review_rubric_item_kinds() -> None:
-    """Four checks, one of them per craft version, one measure, and one escape."""
+    """Four checks, one of them per craft version, three measures, and one escape."""
     kinds = {name: item(review(), name) for name in REVIEW_ITEMS}
     assert "Kind: Measure" in kinds["Findings rounds"]
     assert "`scripts/rounds.py`" in kinds["Findings rounds"]
+    for name in ("Finding labels", "Blocking outcomes"):
+        assert "Kind: Measure" in kinds[name]
+        assert "`scripts/labels.py`" in kinds[name]
     for name in REVIEW_ITEMS[:3]:
         assert "Kind: Check" in kinds[name]
         assert "Per:" not in kinds[name]
@@ -470,3 +512,66 @@ def test_the_plugin_runs_the_review_and_the_build_rubric() -> None:
     """Criterion 9: with no argument, an audit judges both."""
     names = run("names").stdout.split()
     assert names[:2] == ["build", "review"]
+
+
+# CRAFT-120 criterion 3: Review rubric version 3.
+
+
+def aggregate(name: str) -> list[str]:
+    """Return the values that an item's `Aggregate:` line names as means."""
+    found = re.search(r"^Aggregate: (.+)$", item(review(), name), re.MULTILINE)
+    assert found, name
+    return [part.removesuffix(" mean") for part in found.group(1).split(", ")]
+
+
+def test_findings_rounds_has_four_values_and_three_means() -> None:
+    """Decision 10: Rounds until PASS is a mean; Blocking per round a median."""
+    text = item(review(), "Findings rounds")
+    for value in (
+        "Rounds until PASS",
+        "Blocking per round",
+        "Failed round 1",
+        "Five or more rounds",
+    ):
+        assert value in text, value
+    assert aggregate("Findings rounds") == [
+        "Rounds until PASS",
+        "Failed round 1",
+        "Five or more rounds",
+    ]
+
+
+def test_finding_labels_and_blocking_outcomes_are_means() -> None:
+    """Decision 11: every value of the two new measures is a mean."""
+    assert aggregate("Finding labels") == [
+        "spec",
+        "rule",
+        "lens",
+        "lesson (project)",
+        "lesson (stack)",
+        "lesson (shared)",
+    ]
+    assert aggregate("Blocking outcomes") == ["Fixed", "Dropped", "Kept", "Still open"]
+
+
+def test_each_new_value_reads_higher_as_worse() -> None:
+    """Decision 18: the trend patterns apply to the new values as they are."""
+    for name in ("Findings rounds", "Finding labels", "Blocking outcomes"):
+        assert "Each value reads higher as worse" in item(review(), name), name
+
+
+def test_follow_up_reviews_count_in_the_three_measures() -> None:
+    """The intro of the Review rubric names the three measures."""
+    assert (
+        "Follow-up reviews count only in Findings rounds, Finding labels, "
+        "and Blocking outcomes." in review()
+    )
+
+
+def test_old_tickets_have_no_label_data() -> None:
+    """Decision 17: a ticket from before version 3 is no data, not 0."""
+    for name in ("Finding labels", "Blocking outcomes"):
+        assert (
+            "A ticket whose earliest review ran before Review rubric version 3 "
+            'is "no data"' in item(review(), name)
+        ), name
