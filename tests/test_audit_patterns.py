@@ -713,7 +713,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         [
             "check",
             "Review",
-            "2",
+            "3",
             "all",
             DESIGN,
             "0.00",
