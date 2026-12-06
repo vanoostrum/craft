@@ -308,10 +308,9 @@ def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
 
 
 def test_technical_layout_lists_the_metric_report_line() -> None:
-    """The Technical part names the report next to the rule files and duplicates."""
+    """The Technical part names the metric report that it judged."""
     assert (
-        "2. `### Technical part`: the rule files read, the exceptions of the spec "
-        "that it applied, the duplicate search, the `Metric report:` line" in layout()
+        "the `Metric report:` line with the `Head:` of the report it judged" in layout()
     )
 
 

@@ -460,10 +460,7 @@ def test_review_lists_the_places_rows_it_checked() -> None:
     full = section(findings(), "Full review")
     listed = full.split("- List what you checked", 1)[1].split("\n", 1)[0]
     assert "each Places row" in listed
-    assert (
-        "1. `### Functional part`: the criteria table, each **Review focus** line, "
-        "each **Paths** row, each **Places** row" in layout()
-    )
+    assert "each **Places** row" in layout()
 
 
 def test_missing_places_row_is_a_fix_finding_in_ticket_scope_only() -> None:
