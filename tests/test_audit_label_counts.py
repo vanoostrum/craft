@@ -72,7 +72,7 @@ def test_the_layout_puts_earlier_findings_before_blocking() -> None:
     assert earlier in layout
 
 
-def test_spec_and_plan_reviews_keep_fixed_dropped_or_still_open() -> None:
+def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
     """Decision 3: no outcome word outside the build review."""
     spec_review = (RULES / "spec-review.md").read_text(encoding="utf-8")
     for text in (skill("plan"), spec_review):

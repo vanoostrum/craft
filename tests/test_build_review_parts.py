@@ -185,7 +185,7 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
 # Criterion 12: follow-up review.
 
 
-def test_follow_up_build_review_keeps_labels_and_copies_forward() -> None:
+def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> None:
     """Review focus 4: labels stay, and a `gone` finding is not counted."""
     text = section(findings(), "Follow-up review")
     assert "Each earlier blocking finding keeps its label" in text
