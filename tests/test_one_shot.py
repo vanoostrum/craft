@@ -36,7 +36,7 @@ def test_rules_describe_one_shot_mode() -> None:
 def test_launch_gate_is_an_old_marker() -> None:
     """The gate rule keeps the launch gate only as an old marker."""
     rules = skill("rules")
-    gate = rules.split("- **The gate.**", 1)[1].split("\n- **", 1)[0]
+    gate = rules_bullet("The gate")
     assert "🤖 Gate: launch" in gate
     assert "old marker" in gate
     terms = rules.split("## Terms", 1)[1].split("\n## ", 1)[0]

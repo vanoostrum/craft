@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import section, skill
+from tests.skill_text import rules_bullet, section, skill
 from tests.test_require_bstack import skill_call, slash_command
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -183,8 +183,7 @@ def test_spec_ends_at_the_handoff(text: Callable[[], str]) -> None:
 
 def one_step_rule() -> str:
     """Return the One step per session rule of `craft:rules`."""
-    rules = section(skill("rules"), "Rules for every step")
-    return rules.split("- **One step per session.**", 1)[1].split("\n- **", 1)[0]
+    return rules_bullet("One step per session")
 
 
 def work_on_paragraph() -> str:

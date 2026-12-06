@@ -10,10 +10,12 @@ from tests.skill_text import (
     bullet,
     engineering_rules,
     findings,
+    follow_up_review,
     glossary_row,
     item,
     numbered_step,
     reviewer_task,
+    ripple_check,
     section,
     skill,
     step,
@@ -280,14 +282,14 @@ def test_merge_gate_step_posts_proposed_rules() -> None:
 
 def test_ripple_check_notes_the_new_wording_or_dropped() -> None:
     """The `noted` line gives the new wording or `dropped`; items are numbered."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "as `noted`, with the new wording or the word `dropped`" in text
     assert "Number each item of owner feedback from 1" in text
 
 
 def test_follow_up_review_copies_forward_or_marks_gone() -> None:
     """Review focus 2: the owner's wording is copied; a dropped lesson is `gone`."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "`noted` for an item on a `lesson`, with the new wording or the word" in text
     assert "copy it forward with the owner's wording" in text
     assert "mark it `gone` with the reason `dropped by the owner`" in text
