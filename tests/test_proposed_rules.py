@@ -334,7 +334,10 @@ def test_write_step_sits_between_the_gate_and_ci() -> None:
 def test_write_step_writes_each_rule_that_is_not_gone() -> None:
     """Each proposed rule goes into its section with `Source: lesson, <PR URL>`."""
     text = merge_step("Write the approved rules.")
-    assert "add each proposed rule of the latest review that is not `gone`" in text
+    assert (
+        "add each proposed rule of the latest review that is not `gone` and not in "
+        "**Dropped**" in text
+    )
     assert "in a `## Lessons` section" in text
     assert "`Source: lesson, <PR URL>`" in text
     assert "commit with the message `Add the approved rules`" in text
@@ -413,7 +416,10 @@ def test_file_step_removes_the_entries_of_each_lesson() -> None:
     assert "from the document that holds it" in text
     assert "Skip an entry that is already gone" in text
     assert "Keep the entries of a `gone` lesson" in text
-    assert "For each `lesson` of the latest review that is not `gone`" in text
+    assert (
+        "For each `lesson` of the latest review that is not `gone` and not in "
+        "**Dropped**:" in text
+    )
 
 
 def test_reviewer_picks_the_kind_and_reuses_the_bold_name() -> None:
@@ -465,18 +471,20 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 def test_one_shot_gate_text_names_the_lessons_in_the_done_report() -> None:
     """Gate feedback 4: the one-shot line of **At the gate** names the lessons."""
-    text = section(findings(), "At the gate").split("In one-shot mode", 1)[1]
-    assert "lists each `lens` finding and each `lesson`" in text
+    text = section(findings(), "At the gate")
+    assert (
+        "the done report in `craft:next` counts them per ticket and lists each `lens` "
+        "finding and each `lesson` that is not `gone` and not in **Dropped**" in text
+    )
 
 
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
     report = step(skill("next"), "Done report.")
-    line = next(line for line in report.splitlines() if "`lesson`" in line)
-    assert "each ticket's latest build review" in line
     assert (
-        "one line each with its kind, the bold name, and the link to its rule "
-        "change ticket" in line
+        "each `lesson` of each ticket's latest build review, one line each with its "
+        "kind, the bold name, and the link to its rule change ticket, without the "
+        "`gone` findings and the findings in **Dropped**" in report
     )
 
 

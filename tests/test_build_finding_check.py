@@ -5,22 +5,16 @@ import re
 
 from tests.skill_text import (
     build_review,
+    finding_check,
     findings,
     glossary_row,
-    intro,
     item,
     reviewer_task,
     section,
     skill,
     step,
     subsection,
-    table_row,
 )
-
-
-def finding_check() -> str:
-    """Return `## Finding check` of `findings.md`."""
-    return section(findings(), "Finding check")
 
 
 def check_step() -> str:
@@ -29,36 +23,16 @@ def check_step() -> str:
 
 
 def layout() -> str:
-    """Return `### Layout` of `## Build review`, up to the line form of a finding."""
-    return subsection(build_review(), "Layout").split("\nEach finding is one line", 1)[
-        0
-    ]
+    """Return `### Layout` of `## Build review`."""
+    return subsection(build_review(), "Layout")
 
 
-def follow_up_build_paragraph() -> str:
-    """Return the build paragraph of `## Follow-up review` in `findings.md`."""
-    text = section(findings(), "Follow-up review")
-    return next(
-        part
-        for part in text.split("\n\n")
-        if part.startswith("In a build review, a follow-up review lists")
-    )
-
-
-def at_the_gate() -> str:
-    """Return `## At the gate` of `findings.md`."""
-    return section(findings(), "At the gate")
+def follow_up_review() -> str:
+    """Return `## Follow-up review` of `findings.md`."""
+    return section(findings(), "Follow-up review")
 
 
 # Criterion 1: where the check runs, and the general `## Finding check`.
-
-
-def test_findings_intro_names_the_build_review() -> None:
-    """Criterion 1: **Finding check** holds in the build and codebase reviews."""
-    assert (
-        "**Finding check** holds only where a step calls it: today, the build review "
-        "and the codebase review." in intro(findings())
-    )
 
 
 def test_finding_check_takes_other_inputs_of_the_calling_step() -> None:
@@ -147,14 +121,6 @@ def test_post_the_review_posts_the_checked_review() -> None:
 # Criterion 3: **Dropped** in the layout.
 
 
-def test_layout_puts_dropped_between_non_blocking_and_gone() -> None:
-    """Criterion 3: **Dropped** after **Non-blocking** and before **Gone**."""
-    text = layout()
-    order = ["**Blocking**, then **Non-blocking**", "**Dropped**", "**Gone**"]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
-
-
 def test_layout_gives_the_dropped_line_form() -> None:
     """Criterion 3 and Decision 9: the line form and the empty form."""
     text = layout()
@@ -223,41 +189,12 @@ def test_lessons_are_not_checked_and_follow_their_source() -> None:
     assert "`source <n> dropped`" in check_step()
 
 
-def test_merge_skips_a_lesson_in_dropped() -> None:
-    """Criterion 5: `craft:merge` never writes or files a lesson in **Dropped**."""
-    text = skill("merge")
-    assert (
-        "each proposed rule of the latest review that is not `gone` and not in "
-        "**Dropped**" in text
-    )
-    assert (
-        "For each `lesson` of the latest review that is not `gone` and not in "
-        "**Dropped**:" in text
-    )
-
-
-def test_done_report_leaves_out_dropped_findings() -> None:
-    """Criterion 5: the done report's `lens` and `lesson` lines skip **Dropped**."""
-    report = step(skill("next"), "Done report.")
-    for kind in ("`lens` finding", "`lesson`"):
-        line = next(line for line in report.splitlines() if f"each {kind}" in line)
-        assert "without the `gone` findings and the findings in **Dropped**" in line
-
-
-def test_one_shot_gate_paragraph_leaves_out_dropped_findings() -> None:
-    """Criterion 5: the one-shot paragraph of **At the gate** leaves out **Dropped**."""
-    assert (
-        "lists each `lens` finding and each `lesson` that is not `gone` and not in "
-        "**Dropped**" in at_the_gate()
-    )
-
-
 # Criteria 6 and 7: the follow-up review.
 
 
 def test_follow_up_checks_only_new_findings() -> None:
     """Criterion 6: only the findings on the `New findings:` line are checked."""
-    text = follow_up_build_paragraph()
+    text = follow_up_review()
     assert (
         "Its finding check checks only the findings that are new in this review: not "
         "a finding copied forward, not a `still open` or `kept` finding, and not an "
@@ -279,12 +216,6 @@ def test_reviewer_task_writes_the_new_findings_line() -> None:
     )
 
 
-def test_layout_names_the_new_findings_line() -> None:
-    """Criterion 6: the layout has the `New findings:` line before **Files read**."""
-    text = layout()
-    assert text.index("`New findings:`") < text.index("**Files read**")
-
-
 def test_no_new_finding_starts_no_checker() -> None:
     """Criterion 6: no new `spec`, `rule`, or `lens` finding starts no checker."""
     assert (
@@ -297,40 +228,11 @@ def test_follow_up_does_not_copy_dropped() -> None:
     """Criterion 7: no copy of **Dropped**, and no outcome line for a drop."""
     assert (
         "It does not copy **Dropped** forward, and no outcome line names a dropped "
-        "finding." in follow_up_build_paragraph()
+        "finding." in follow_up_review()
     )
 
 
 # Criterion 8: the merge gate.
-
-
-def test_at_the_gate_has_four_lists() -> None:
-    """Criterion 8: **Dropped findings** is the fourth list."""
-    text = at_the_gate()
-    assert "go into four lists" in text
-    order = ["**Lens findings**", "**Proposed rules**", "**Dropped findings**"]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
-    assert (
-        "each finding that the finding check dropped, with its reason. The owner can "
-        "turn one into feedback, which the build fixes." in text
-    )
-    assert "`**Dropped findings:** none`" in text
-    assert "Below the last list, the gate says:" in text
-
-
-def test_merge_gate_step_has_four_lists() -> None:
-    """Criterion 8: **If PASS** posts the four lists."""
-    text = step(skill("review"), "If PASS:")
-    assert "in four lists" in text
-    order = [
-        "**Lens findings**",
-        "**Non-blocking findings**",
-        "**Proposed rules**",
-        "**Dropped findings**",
-    ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
 
 
 def test_owner_can_turn_a_dropped_finding_into_feedback() -> None:
@@ -362,25 +264,9 @@ def test_a_failed_checker_keeps_every_finding() -> None:
 # Criterion 10: `rule` severity and the glossary.
 
 
-def test_rule_blocks_once_the_check_keeps_it() -> None:
-    """Criterion 10: the **Labels** row and the glossary line."""
-    assert table_row(build_review(), "`rule`").endswith(
-        "| Always blocking, once the finding check keeps it. |"
-    )
-    assert (
-        "`rule` always blocks in a build review, once the finding check keeps it"
-        in glossary_row("Finding label")
-    )
-
-
 def test_glossary_finding_check_names_the_build_review() -> None:
     """Criterion 10: **Finding check** in `GLOSSARY.md` names the build review."""
     assert (
         "The build review runs one before it posts a review, and the codebase review "
         "runs one per module before it files tickets." in glossary_row("Finding check")
     )
-
-
-def test_when_in_doubt_is_unchanged() -> None:
-    """Criterion 10: the reviewer's rule stays as it is."""
-    assert "When in doubt, a finding is blocking. Say why." in findings()

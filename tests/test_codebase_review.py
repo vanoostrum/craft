@@ -13,6 +13,7 @@ from tests.skill_text import (
     SHARED,
     after,
     build_review,
+    finding_check,
     findings,
     frontmatter,
     glossary_row,
@@ -38,11 +39,6 @@ def scope() -> str:
 def codebase_review() -> str:
     """Return `## Codebase review` of `findings.md`."""
     return section(findings(), "Codebase review")
-
-
-def finding_check() -> str:
-    """Return `## Finding check` of `findings.md`."""
-    return section(findings(), "Finding check")
 
 
 def scope_step(name: str) -> str:
