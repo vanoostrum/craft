@@ -47,7 +47,7 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
         return f"**{name}**" if heading == "bold" else f"### {name}"
 
     def numbered(found: list[str] | None, start: int = 1) -> str:
-        if not found:
+        if found is None or len(found) == 0:
             return "None."
         return "\n".join(f"{start + i}. {line}" for i, line in enumerate(found))
 
@@ -57,7 +57,7 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
     parts.append(f"{head('Blocking')}\n\n{numbered(blocking)}")
     start = len(blocking or []) + 1
     parts.append(f"{head('Non-blocking')}\n\n{numbered(non_blocking, start)}")
-    if gone:
+    if gone is not None:
         lines = "\n".join(f"- {line}" for line in gone)
         parts.append(f"{head('Gone')}\n\n{lines}")
     parts += [f"{head('Files read')}\n\n- `a.py`, in full", verdict]
@@ -81,12 +81,12 @@ def run(tmp_path: Path, command: str, *bodies: str) -> dict[str, Any]:
     return json.loads(done.stdout)
 
 
-def labels(tmp_path: Path, *bodies: str) -> dict[str, int]:
+def labels(tmp_path: Path, *bodies: str) -> dict[str, Any]:
     """Return the Finding labels values of a PR."""
     return run(tmp_path, "labels", *bodies)["values"]
 
 
-def outcomes(tmp_path: Path, *bodies: str) -> dict[str, int]:
+def outcomes(tmp_path: Path, *bodies: str) -> dict[str, Any]:
     """Return the Blocking outcomes values of a PR."""
     return run(tmp_path, "outcomes", *bodies)["values"]
 

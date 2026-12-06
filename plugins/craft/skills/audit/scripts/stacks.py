@@ -39,7 +39,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from rubric import RUBRICS, RubricError, find, parse
+from rubric import RUBRICS, Rubric, RubricError, find, parse
 from scores import DASH, NOT_IN_PHASE, measure_cells
 
 NONE = "none"
@@ -55,6 +55,7 @@ KINDS = (
 CLOSED = ("Done", "Canceled")
 
 type Json = dict[str, Any]
+type Column = tuple[str, str]  # A measure item and one of its values.
 
 
 def stack_paths(craft_md: str) -> dict[str, str]:
@@ -100,28 +101,40 @@ def judged_per_stack(audit: Json) -> dict[str, list[Json]]:
     return judged
 
 
+def value_columns(rubric: Rubric, judged: dict[str, list[Json]]) -> list[Column]:
+    """Return each measure value of the judged tickets, in rubric item order."""
+    every = [measures for found in judged.values() for measures in found]
+    columns = (
+        (item.name, value)
+        for item in rubric.items
+        for measures in every
+        for value in measures.get(item.name, {})
+    )
+    return list(dict.fromkeys(columns))
+
+
+def stack_cells(found: list[Json], columns: list[Column], rubric: Rubric) -> list[str]:
+    """Return the value cells of one stack: a mean or a median per value."""
+    means = {item.name: item.means for item in rubric.items}
+    cells: list[str] = []
+    for name, value in columns:
+        values = [measures.get(name, {}).get(value) for measures in found]
+        known = [None if v is None else float(v) for v in values]
+        cells.append(measure_cells(known, mean=value in means[name])[1])
+    return cells
+
+
 def per_stack(audit: Json, rubrics: Path) -> str:
     """Return the **Per stack** table of the Review rubric."""
     rubric = parse(find(REVIEW, rubrics))
-    means = {item.name: item.means for item in rubric.items}
     judged = judged_per_stack(audit)
-    every = [measures for found in judged.values() for measures in found]
-    columns = list(
-        dict.fromkeys(
-            (item.name, value)
-            for item in rubric.items
-            for measures in every
-            for value in measures.get(item.name, {})
-        )
-    )
+    columns = value_columns(rubric, judged)
     lines = header(["Stack", "Tickets", *(f"{i}: {v}" for i, v in columns)])
     for stack in sorted(judged):
-        cells = [stack, str(len(judged[stack]))]
-        for name, value in columns:
-            values = [m.get(name, {}).get(value) for m in judged[stack]]
-            known = [None if v is None else float(v) for v in values]
-            cells.append(measure_cells(known, mean=value in means[name])[1])
-        lines.append(row(cells))
+        found = judged[stack]
+        lines.append(
+            row([stack, str(len(found)), *stack_cells(found, columns, rubric)])
+        )
     if not judged:
         lines += ["", "No tickets judged."]
     return "\n".join(lines) + "\n"
@@ -169,29 +182,51 @@ def read(path: str) -> Any:  # noqa: ANN401 - parsed JSON of any shape.
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def main(argv: list[str]) -> int:
-    """Run one command, or print the usage and exit 2."""
-    command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
-    if command == "of" and len(args) == 2:  # noqa: PLR2004 - craft.md and files.
-        craft_md = Path(args[0]).read_text(encoding="utf-8")
-        sys.stdout.write(json.dumps(stacks_of(craft_md, read(args[1]))) + "\n")
-        return 0
-    if command == "table" and args:
-        rubrics = RUBRICS
-        if args[:1] == ["--rubrics"] and len(args) > 1:
-            rubrics, args = Path(args[1]), args[2:]
-        if len(args) == 1:
-            try:
-                sys.stdout.write(per_stack(read(args[0]), rubrics))
-            except (RubricError, KeyError) as error:
-                sys.stderr.write(f"stacks.py: {error}\n")
-                return 2
-            return 0
-    if command == "tickets" and len(args) == 3:  # noqa: PLR2004 - file and window.
-        sys.stdout.write(rule_change_tickets(read(args[0]), args[1], args[2]))
-        return 0
+def of(args: list[str]) -> int:
+    """Print the stacks of a ticket."""
+    if len(args) != 2:  # noqa: PLR2004 - craft.md and the files.
+        return usage()
+    craft_md = Path(args[0]).read_text(encoding="utf-8")
+    sys.stdout.write(json.dumps(stacks_of(craft_md, read(args[1]))) + "\n")
+    return 0
+
+
+def table(args: list[str]) -> int:
+    """Print the **Per stack** table, or an error and exit 2."""
+    rubrics = RUBRICS
+    if args[:1] == ["--rubrics"] and len(args) > 1:
+        rubrics, args = Path(args[1]), args[2:]
+    if len(args) != 1:
+        return usage()
+    try:
+        sys.stdout.write(per_stack(read(args[0]), rubrics))
+    except (RubricError, KeyError) as error:
+        sys.stderr.write(f"stacks.py: {error}\n")
+        return 2
+    return 0
+
+
+def tickets(args: list[str]) -> int:
+    """Print the **Rule change tickets** table."""
+    if len(args) != 3:  # noqa: PLR2004 - the issues and the window.
+        return usage()
+    sys.stdout.write(rule_change_tickets(read(args[0]), args[1], args[2]))
+    return 0
+
+
+def usage() -> int:
+    """Print the usage and exit 2."""
     sys.stderr.write(f"{__doc__}\n")
     return 2
+
+
+COMMANDS = {"of": of, "table": table, "tickets": tickets}
+
+
+def main(argv: list[str]) -> int:
+    """Run one command, or print the usage and exit 2."""
+    command = COMMANDS.get(argv[1]) if len(argv) > 1 else None
+    return command(argv[2:]) if command else usage()
 
 
 if __name__ == "__main__":

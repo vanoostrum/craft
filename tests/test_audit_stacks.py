@@ -58,7 +58,8 @@ def write(tmp_path: Path, name: str, content: object) -> Path:
 def stacks(tmp_path: Path, config: str, files: list[str]) -> list[str]:
     """Return the stacks that `stacks.py of` prints for a ticket."""
     craft_md = write(tmp_path, "craft.md", config)
-    return json.loads(output("of", craft_md, write(tmp_path, "files.json", files)))
+    printed = output("of", craft_md, write(tmp_path, "files.json", files))
+    return [str(stack) for stack in json.loads(printed)]
 
 
 def table(text: str) -> list[dict[str, str]]:
