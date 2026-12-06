@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-from tests.skill_text import one_shot, section, skill
+from tests.skill_text import one_shot, rules_bullet, section, skill
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,11 +41,6 @@ def merge_check() -> str:
 def merge_escalation() -> str:
     """Return the Escalation section of `craft:merge`."""
     return section(skill("merge"), "Escalation")
-
-
-def rules_item(label: str) -> str:
-    """Return the `- **<label>.**` rule of `craft:rules`."""
-    return skill("rules").split(f"- **{label}.**", 1)[1].split("\n- **", 1)[0]
 
 
 def rules_one_shot() -> str:
@@ -94,7 +89,7 @@ def test_rf1_bare_approve_asks_once_and_waits() -> None:
 
 def test_rules_gate_names_the_merge_approval() -> None:
     """The gate rule says a one-shot plan gate is approved by the sentence too."""
-    gate = rules_item("The gate")
+    gate = rules_bullet("The gate")
     assert RECORDED in gate
     assert "**Merge approval** in `craft:plan`" in gate
 
@@ -165,7 +160,7 @@ def test_merge_uses_the_github_merge_tool() -> None:
     assert "Otherwise" in step
     assert "gh api -X PUT" in step
     assert "Craft-Issue: <TEAM>-<num>" in step
-    github = rules_item("GitHub")
+    github = rules_bullet("GitHub")
     assert "`merge_pull_request`" in github
 
 
@@ -188,7 +183,7 @@ def test_refused_one_shot_merge_escalates() -> None:
 def test_rf4_escalation_is_not_a_failed_attempt() -> None:
     """RF4: the escalation leaves the retry count as it is."""
     assert "An escalation is not a failed attempt" in merge_escalation()
-    assert "A refused merge is not a failed attempt" in rules_item("Retries")
+    assert "A refused merge is not a failed attempt" in rules_bullet("Retries")
 
 
 # Criterion 7 and 13: only "merge" in the build thread moves it on.
@@ -258,7 +253,7 @@ def test_recorded_approval_resumes_waiting_merges() -> None:
 
 def test_chat_rule_carries_the_asks_in_the_notice() -> None:
     """The Chat rule puts both asks inside the Needs human notice."""
-    chat = rules_item("Chat")
+    chat = rules_bullet("Chat")
     assert "ask of an escalated merge" in chat
     assert "one ask for a missing merge approval" in chat
 

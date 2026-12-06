@@ -4,12 +4,16 @@
 import pytest
 
 from tests.skill_text import (
-    bullet,
+    build_fix,
     findings,
     follow_up_review,
     glossary_row,
+    plan_review_step,
+    ripple_check,
+    rules_bullet,
     section,
     skill,
+    spec_one_shot_step,
     step,
 )
 
@@ -22,21 +26,6 @@ STEP_BACK_FIRST = "step back first, as **Step back** in `findings.md` says."
 def step_back() -> str:
     """Return `## Step back` of `findings.md`."""
     return section(findings(), "Step back")
-
-
-def one_shot_step(name: str) -> str:
-    """Return the numbered item `name` of the One-shot loop of `craft:spec`."""
-    return step(section(skill("spec"), "One-shot"), name)
-
-
-def build_fix() -> str:
-    """Return `## Fix` of `craft:build`."""
-    return section(skill("build"), "Fix")
-
-
-def retries() -> str:
-    """Return the **Retries** bullet of `craft:rules`."""
-    return bullet(skill("rules"), "Retries.")
 
 
 # Criterion 1: the section, when it runs, and its four parts.
@@ -145,7 +134,7 @@ def test_fix_summary_starts_with_the_step_back_section() -> None:
         "the line `**Step back:** kept — <why>` or "
         "`**Step back:** changed — <what changed and why>`, then each blocking "
         "finding and each item of owner feedback so far, grouped by cause, with "
-        "the link of its review." in section(findings(), "Ripple check")
+        "the link of its review." in ripple_check()
     )
 
 
@@ -241,7 +230,7 @@ def test_one_shot_spec_writer_steps_back() -> None:
     """**One-shot** step 2.4: the spec writer steps back."""
     assert (
         "From the third failed review on, the spec writer steps back first, as **Step "
-        "back** in `findings.md` says." in one_shot_step("Review.")
+        "back** in `findings.md` says." in spec_one_shot_step("Review.")
     )
 
 
@@ -249,14 +238,13 @@ def test_one_shot_spec_writer_gets_the_earlier_reviews() -> None:
     """**One-shot** step 2.3: the inputs it needs to step back."""
     assert (
         "After the third failed review and later, give it the earlier reviews and fix "
-        "summaries too, so it can step back." in one_shot_step("Write.")
+        "summaries too, so it can step back." in spec_one_shot_step("Write.")
     )
 
 
 def test_plan_review_fix_steps_back() -> None:
     """`craft:plan` step 9."""
-    text = step(skill("plan"), "Review in a fresh agent.")
-    assert f"From the third failed review on, {STEP_BACK_FIRST}" in text
+    assert f"From the third failed review on, {STEP_BACK_FIRST}" in plan_review_step()
 
 
 def test_a_changed_owner_decision_is_a_grill_round_first() -> None:
@@ -296,12 +284,11 @@ def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
 
 def test_retries_points_to_the_step_back() -> None:
     """The limit and the escalation stay as they are."""
-    text = retries()
+    text = rules_bullet("Retries")
     assert (
         "From the third failed review of the same spec, plan, or PR on, the fix "
         "steps back first, as **Step back** in `findings.md` says." in text
     )
-    assert "A step gets at most 5 failed attempts." in text
 
 
 def test_glossary_defines_step_back() -> None:
@@ -317,8 +304,10 @@ def test_glossary_defines_step_back() -> None:
 def test_glossary_follow_up_names_the_step_back_findings() -> None:
     """The **Follow-up review** row names what a step back lists."""
     assert (
-        "every place that states a changed rule, and, after a step back, each "
-        "finding that the step back lists." in glossary_row("Follow-up review")
+        "It checks the earlier blocking findings, the changed text, the new "
+        "decisions of the fix, every place that states a changed rule, and, after "
+        "a step back, each finding that the step back lists."
+        in glossary_row("Follow-up review")
     )
 
 
@@ -342,7 +331,7 @@ def test_build_fix_restarts_the_counts_and_asks_a_full_review() -> None:
 def test_retries_restarts_the_shared_count() -> None:
     """`craft:rules` **Retries**."""
     assert f"After a {SPEC_APPROACH}` comment, the shared count starts again." in (
-        retries()
+        rules_bullet("Retries")
     )
 
 

@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import SKILLS, skill
+from tests.skill_text import SKILLS, rules_bullet, skill
 
 
 def test_rules_retries_allow_five_failed_attempts() -> None:
     """Retries in `craft:rules` sets the limit at 5, with 4 retries."""
-    retries = skill("rules").split("- **Retries.**", 1)[1].split("\n- **", 1)[0]
+    retries = rules_bullet("Retries")
     assert "at most 5 failed attempts" in retries
     assert "After the fifth failure" in retries
     assert "retry 1 of 4" in retries

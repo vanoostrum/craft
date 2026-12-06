@@ -5,6 +5,7 @@ import re
 
 from tests.skill_text import (
     ROOT,
+    build_fix,
     build_review,
     bullet,
     engineering_rules,
@@ -44,11 +45,6 @@ def lesson() -> str:
     rest = build_review().split("- **`lesson`.**", 1)[1]
     end = re.search(r"\n\n(?! )", rest)
     return rest[: end.start()] if end else rest
-
-
-def fix() -> str:
-    """Return the **Fix** section of `craft:build`."""
-    return section(skill("build"), "Fix")
 
 
 def merge_step(name: str) -> str:
@@ -138,7 +134,7 @@ def test_project_rules_format_allows_a_lesson_source_and_orders_sections() -> No
 
 def test_fix_adds_an_entry_for_lens_feedback() -> None:
     """Owner feedback on a `lens` finding adds an entry, also a second one."""
-    text = fix()
+    text = build_fix()
     assert (
         "For each item of owner feedback on a `lens` finding, also add an entry to "
         "**Watched lens feedback**" in text
@@ -150,7 +146,7 @@ def test_fix_adds_an_entry_for_lens_feedback() -> None:
 
 def test_fix_reads_again_and_creates_only_when_none() -> None:
     """Parallel build threads: read again, create only when a new search finds none."""
-    text = fix()
+    text = build_fix()
     assert "Right before you write, search the Craft project for the document" in text
     assert "add your bullet to that latest content" in text
     assert "Create the document only when that new search finds none" in text
@@ -158,7 +154,7 @@ def test_fix_reads_again_and_creates_only_when_none() -> None:
 
 def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
     """Every fix runs verify, CI, the fix summary, and the follow-up review."""
-    paragraphs = fix().split("\n\n")
+    paragraphs = build_fix().split("\n\n")
     general = next(p for p in paragraphs if "Run steps 4 to 8" in p)
     assert not general.startswith("**Watched entry.**")
     assert "load `craft:review` again" in general
@@ -168,7 +164,7 @@ def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
 
 def test_fix_merges_a_second_document_into_the_oldest() -> None:
     """Two documents: entries move into the oldest; the newer keeps only a link."""
-    text = fix()
+    text = build_fix()
     assert "move the entries of the newer one into the oldest" in text
     assert "leave the newer one empty, apart from a link to the oldest" in text
 
@@ -308,7 +304,7 @@ def test_gate_and_fix_say_the_same_about_noted() -> None:
     gate = skill("rules").split("Any other reply from the owner is feedback.", 1)[1]
     gate = gate.split("\n- **", 1)[0]
     assert "The `noted` line gives the new wording or the word `dropped`" in gate
-    text = fix()
+    text = build_fix()
     assert "as `noted`, with the new wording or the word `dropped`" in text
     assert "Number each item of owner feedback in the fix summary, from 1" in text
 

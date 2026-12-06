@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import section, skill
+from tests.skill_text import build_fix, rules_bullet, section, skill
 from tests.skill_text import step as skill_step
 from tests.test_one_step_per_session import run_hook as run_step_hook
 from tests.test_require_bstack import skill_call
@@ -29,16 +29,6 @@ DESIGN_RULE = (
     "Feedback that changes the design goes back to `craft:design` in ticket mode, "
     "then through the spec gate again."
 )
-
-
-def rule(name: str) -> str:
-    """Return the text of the `- **<name>.**` rule in `craft:rules`."""
-    return skill("rules").split(f"- **{name}.**", 1)[1].split("\n- **", 1)[0]
-
-
-def fix() -> str:
-    """Return the **Fix** section of `craft:build`."""
-    return section(skill("build"), "Fix")
 
 
 # The step hook.
@@ -143,7 +133,7 @@ def test_review_fail_loads_build_again_before_any_fix() -> None:
 
 def test_fix_loads_review_again_for_a_follow_up_review() -> None:
     """**Fix** loads `craft:review` again, and its next review is a follow-up."""
-    text = fix()
+    text = build_fix()
     assert RELOAD_REVIEW in text
     assert "follow-up review" in text
     assert "continue with `craft:review`" not in text
@@ -157,7 +147,7 @@ def test_next_loads_review_with_the_skill_tool() -> None:
 
 def test_fix_covers_merge_gate_feedback_with_a_new_build_call() -> None:
     """**Fix** runs in a new `craft:build` call, for a FAIL and for gate feedback."""
-    text = fix()
+    text = build_fix()
     assert "owner feedback at the merge gate, a polish fix included" in text
     assert RELOAD_BUILD in text
     assert "`build` segment" in text
@@ -166,7 +156,7 @@ def test_fix_covers_merge_gate_feedback_with_a_new_build_call() -> None:
 
 def test_fix_run_keeps_the_ticket_state() -> None:
     """A fix run skips steps 1 to 3, so it never moves a ticket to Building."""
-    text = fix()
+    text = build_fix()
     assert "skips steps 1 to 3" in text
     assert "no claim, no ready checks, and no move to **Building**" in text
     assert "never puts a second ticket in **Building**" in text
@@ -174,7 +164,7 @@ def test_fix_run_keeps_the_ticket_state() -> None:
 
 def test_gate_rule_sends_merge_gate_feedback_to_a_new_build_call() -> None:
     """**The gate**: merge-gate feedback reloads `craft:build`; other gates stay."""
-    text = rule("The gate")
+    text = rules_bullet("The gate")
     feedback = text.split("Any other reply from the owner is feedback", 1)[1]
     assert "At the plan gate and the spec gate, go back to the step before" in (
         feedback
@@ -185,7 +175,7 @@ def test_gate_rule_sends_merge_gate_feedback_to_a_new_build_call() -> None:
 
 def test_ui_feedback_polish_fix_reloads_build_and_design_rule_stays() -> None:
     """A polish fix reloads `craft:build`; a design change still goes to design."""
-    text = rule("UI feedback at the merge gate")
+    text = rules_bullet("UI feedback at the merge gate")
     polish = "A polish fix goes back to `craft:build`, loaded again with the Skill tool"
     assert polish in text
     assert DESIGN_RULE in text
