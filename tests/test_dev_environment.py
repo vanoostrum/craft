@@ -111,7 +111,7 @@ def test_the_plugin_version_is_semver() -> None:
 def test_craft_config_has_the_final_values() -> None:
     """Craft's own config names its checks and skills."""
     config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
-    assert "| Required CI checks | `checks`, `evals` |" in config
+    assert "| Required CI checks | `checks` |" in config
     assert "| Verify skill | `project-verify` |" in config
     assert "| App driver skill | `verify` |" in config
 

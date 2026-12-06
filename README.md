@@ -86,7 +86,7 @@ A step that finds no `Linear project` key asks the owner for it and adds it.
 
 - Fix craft here, not in a project.
 - Run the checks with the `project-verify` skill in `.claude/skills/`. It runs the same steps as the `checks` CI job.
-- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, as the `evals` CI job does, and says how to try a step by hand.
+- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, and says how to try a step by hand.
 
 `plugins/craft/VENDORED.md` lists the skills that come from other repositories.
 
