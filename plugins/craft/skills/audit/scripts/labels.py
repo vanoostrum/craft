@@ -13,7 +13,8 @@ heading line, `**Blocking**` or `### Blocking`, and the same for
 `Non-blocking` and `Earlier blocking findings`, and end at the next heading or
 bold line. A list that says "None." holds no finding. A finding is a numbered
 line with its label in backticks, such as ``3. `rule` — ...``. A `lesson` adds
-its kind, such as ``4. `lesson` (stack) — ...``. An outcome line of
+its kind, such as ``4. `lesson` (stack) — ...``. A `pre-existing` finding
+ends with its ticket, such as ``5. `pre-existing` — ... — CRAFT-12``. An outcome line of
 **Earlier blocking findings** adds its outcome after the label, such as
 ``2. `rule` `still open` — ...``.
 
@@ -50,6 +51,7 @@ LABELS = (
     "lesson (project)",
     "lesson (stack)",
     "lesson (shared)",
+    "pre-existing",
 )
 OUTCOMES = {
     "fixed": "Fixed",
@@ -63,7 +65,7 @@ BLOCKING = "Blocking"
 NON_BLOCKING = "Non-blocking"
 HEADING = re.compile(r"^(?:#{1,6} +(.+?)[.:]?|\*\*(.+?)[.:]?\*\*[.:]?)\s*$")
 FINDING = re.compile(
-    r"^\s*\d+\.\s+`(spec|rule|lens|lesson)`(?:\s+\((project|stack|shared)\))?"
+    r"^\s*\d+\.\s+`(spec|rule|lens|lesson|pre-existing)`(?:\s+\((project|stack|shared)\))?"
     r"(?:\s+`(fixed|dropped|kept|still open)`)?"
 )
 

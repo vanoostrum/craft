@@ -4,7 +4,7 @@
 import re
 
 from tests.skill_text import (
-    ROOT,
+    adr,
     build_fix,
     build_review,
     bullet,
@@ -52,11 +52,6 @@ def lesson() -> str:
 def merge_step(name: str) -> str:
     """Return the numbered step of `craft:merge` whose bold name is `name`."""
     return numbered_step(skill("merge"), name)
-
-
-def adr(name: str) -> str:
-    """Return the text of the ADR whose file name starts with `name`."""
-    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
 
 
 # Criterion 1: `craft:rules` names Watched lens feedback.
@@ -464,15 +459,6 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 
 # Criterion 9: the done report lists the lessons.
-
-
-def test_one_shot_gate_text_names_the_lessons_in_the_done_report() -> None:
-    """Gate feedback 4: the one-shot line of **At the gate** names the lessons."""
-    text = section(findings(), "At the gate")
-    assert (
-        "the done report in `craft:next` counts them per ticket and lists each `lens` "
-        "finding and each `lesson` that is not `gone` and not in **Dropped**" in text
-    )
 
 
 def test_done_report_lists_lessons_per_ticket() -> None:

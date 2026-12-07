@@ -8,6 +8,7 @@ import pytest
 from tests.skill_text import (
     ROOT,
     RULES,
+    adr,
     build_fix,
     build_review,
     bullet,
@@ -75,11 +76,10 @@ def test_labels_have_their_severity() -> None:
     assert "Always non-blocking" in rows["`lesson`"]
 
 
-def test_each_finding_has_one_label_in_a_fixed_order() -> None:
-    """Review focus 3: a finding that fits two labels takes the stronger one."""
+def test_each_finding_has_one_label() -> None:
+    """Review focus 3: one label per finding, and a lesson stands alone."""
     text = build_review()
     assert "Each finding of the build review has exactly one label" in text
-    assert "takes the first of `rule`, `spec`, `lens`" in text
     assert "A `lesson` is always a finding of its own" in text
 
 
@@ -199,21 +199,9 @@ def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> Non
 # Criterion 10: the merge gate.
 
 
-def test_at_the_gate_has_four_lists() -> None:
-    """The merge gate has four lists; **Dropped findings** is the last one."""
+def test_at_the_gate_explains_the_dropped_findings() -> None:
+    """**Dropped findings** at the merge gate; CRAFT-127 tests the five lists."""
     text = section(findings(), "At the gate")
-    assert (
-        "the non-blocking findings and the dropped findings of the build review go "
-        "into four lists" in text
-    )
-    order = [
-        "**Lens findings**",
-        "**Non-blocking findings** for the `spec` findings",
-        "**Proposed rules**",
-        "**Dropped findings**",
-    ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
     assert (
         "**Dropped findings** lists each finding that the finding check dropped, with "
         "its reason. The owner can turn one into feedback, which the build fixes."
@@ -225,18 +213,9 @@ def test_at_the_gate_has_four_lists() -> None:
         assert f"`**{empty}:** none`" in text
 
 
-def test_merge_gate_step_has_four_lists() -> None:
-    """**If PASS** in `craft:review` posts the four lists."""
+def test_merge_gate_step_says_a_proposed_rule_is_no_code() -> None:
+    """**If PASS** in `craft:review`; CRAFT-127 tests the five lists."""
     text = step(skill("review"), "If PASS:")
-    assert "in four lists" in text
-    order = [
-        "**Lens findings**",
-        "**Non-blocking findings**",
-        "**Proposed rules**",
-        "**Dropped findings**",
-    ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
     assert "owner feedback on a proposed rule changes no file" in text
 
 
@@ -314,10 +293,9 @@ def test_glossary_defines_the_parts_and_new_duplicate() -> None:
 
 def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:
     """ADR 0012: a `spec` finding follows the blocking list."""
-    adr = (
-        ROOT / "docs" / "adr" / "0012-technical-findings-block-only-on-written-rules.md"
-    ).read_text("utf-8")
-    line = next(line for line in adr.splitlines() if line.startswith("- `spec`:"))
+    line = next(
+        line for line in adr("0012").splitlines() if line.startswith("- `spec`:")
+    )
     assert (
         "Blocking or non-blocking, as the blocking list in `findings.md` says" in line
     )

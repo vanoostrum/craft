@@ -1,6 +1,6 @@
 # Review rubric
 
-Rubric version: 3
+Rubric version: 4
 Phase: review
 Applies to: tickets with a spec
 
@@ -46,8 +46,8 @@ Aggregate: Rounds until PASS mean, Failed round 1 mean, Five or more rounds mean
 
 Kind: Measure
 Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`: the build reviews and their follow-up reviews.
-Score: `scripts/labels.py`, with the command `labels`, prints six values, each the number of the PR's build review findings with that label: spec, rule, lens, lesson (project), lesson (stack), and lesson (shared). Each finding counts once: a blocking finding at its `fixed` or `dropped` line under **Earlier blocking findings**, or in **Blocking** of the latest review when that review is a FAIL; a non-blocking finding from **Non-blocking** of the latest review only, because a follow-up review copies it forward. A `gone` finding counts nowhere. Each value reads higher as worse: every finding is a problem that the build let through, and every lesson is a missing rule. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line.
-Aggregate: spec mean, rule mean, lens mean, lesson (project) mean, lesson (stack) mean, lesson (shared) mean
+Score: `scripts/labels.py`, with the command `labels`, prints seven values, each the number of the PR's build review findings with that label: spec, rule, lens, lesson (project), lesson (stack), lesson (shared), and pre-existing. Each finding counts once: a blocking finding at its `fixed` or `dropped` line under **Earlier blocking findings**, or in **Blocking** of the latest review when that review is a FAIL; a non-blocking finding from **Non-blocking** of the latest review only, because a follow-up review copies it forward. A `gone` finding counts nowhere. Each value but pre-existing reads higher as worse: every finding is a problem that the build let through, and every lesson is a missing rule. Pre-existing counts bugs that were in the code before the PR, and does not judge the build. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line. A ticket whose earliest review ran before Review rubric version 4 has no data for pre-existing: its value is `null`.
+Aggregate: spec mean, rule mean, lens mean, lesson (project) mean, lesson (stack) mean, lesson (shared) mean, pre-existing mean
 
 ### Blocking outcomes
 

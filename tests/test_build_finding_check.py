@@ -60,7 +60,7 @@ def test_check_the_findings_sits_between_review_and_post() -> None:
     positions = [steps.index(name) for name in order]
     assert positions == sorted(positions)
     numbers = [re.search(rf"\n(\d+)\. {re.escape(name)}", steps) for name in order]
-    assert [int(m.group(1)) for m in numbers if m] == [2, 3, 4, 5, 6]
+    assert [int(m.group(1)) for m in numbers if m] == [2, 3, 5, 6, 7]
 
 
 def test_check_the_findings_starts_one_checker_with_its_inputs() -> None:
@@ -71,7 +71,6 @@ def test_check_the_findings_starts_one_checker_with_its_inputs() -> None:
         "`## Finding check` in `findings.md` says." in text
     )
     for part in (
-        "the review's new `spec`, `rule`, and `lens` findings",
         "the PR head that the review read",
         "the ticket key and PR number",
         "the absolute paths of the rule files that the reviewer got",
@@ -103,8 +102,8 @@ def test_post_the_review_posts_the_checked_review() -> None:
     """Criterion 2: **Post the review** posts the review that the check wrote."""
     text = section(skill("review"), "Steps")
     assert (
-        "4. **Post the review** that **Check the findings** wrote as a PR comment."
-        in text
+        "5. **Post the review** that **Check the findings** and **File pre-existing "
+        "findings** wrote as a PR comment." in text
     )
 
 
@@ -136,10 +135,6 @@ def test_build_review_finding_check_keeps_the_number() -> None:
 def test_build_review_verdict_counts_only_held_findings() -> None:
     """Criterion 4: the verdict line counts only the findings that hold."""
     text = item(build_review(), "Finding check.")
-    assert (
-        "The review step runs **Finding check** on each `spec`, `rule`, and `lens` "
-        "finding of a build review before it posts it, as `craft:review` says." in text
-    )
     assert "The verdict line counts only the findings that hold." in text
 
 
@@ -207,10 +202,11 @@ def test_reviewer_task_writes_the_new_findings_line() -> None:
 
 
 def test_no_new_finding_starts_no_checker() -> None:
-    """Criterion 6: no new `spec`, `rule`, or `lens` finding starts no checker."""
+    """Criterion 6: no new finding to check starts no checker."""
     assert (
-        "When the review has no new `spec`, `rule`, or `lens` finding, start no "
-        "checker, and **Dropped** says `**Dropped:** none`." in check_step()
+        "When the review has no new `spec`, `rule`, `lens`, or `pre-existing` "
+        "finding, start no checker, and **Dropped** says `**Dropped:** none`."
+        in check_step()
     )
 
 
