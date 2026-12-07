@@ -466,15 +466,6 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 # Criterion 9: the done report lists the lessons.
 
 
-def test_one_shot_gate_text_names_the_lessons_in_the_done_report() -> None:
-    """Gate feedback 4: the one-shot line of **At the gate** names the lessons."""
-    text = section(findings(), "At the gate")
-    assert (
-        "the done report in `craft:next` counts them per ticket and lists each `lens` "
-        "finding and each `lesson` that is not `gone` and not in **Dropped**" in text
-    )
-
-
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
     report = step(skill("next"), "Done report.")

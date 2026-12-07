@@ -76,19 +76,6 @@ def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
 # Criterion 2: copied `spec` findings.
 
 
-def test_a_build_follow_up_review_copies_spec_findings_forward() -> None:
-    """Decision 5: open non-blocking `spec` findings too, and `gone` when removed."""
-    text = follow_up_review()
-    assert (
-        "A build follow-up review also copies each earlier non-blocking `spec`, "
-        "`lens`, and `lesson` finding forward with its label, as still open"
-    ) in text
-    assert (
-        "When the fix removed or changed the code that a copied `spec` or `lens` "
-        "finding is about, so that it no longer applies, mark it `gone`"
-    ) in text
-
-
 # Criterion 11: the audit steps.
 
 

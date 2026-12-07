@@ -199,21 +199,9 @@ def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> Non
 # Criterion 10: the merge gate.
 
 
-def test_at_the_gate_has_four_lists() -> None:
-    """The merge gate has four lists; **Dropped findings** is the last one."""
+def test_at_the_gate_explains_the_dropped_findings() -> None:
+    """**Dropped findings** at the merge gate; CRAFT-127 tests the five lists."""
     text = section(findings(), "At the gate")
-    assert (
-        "the non-blocking findings and the dropped findings of the build review go "
-        "into four lists" in text
-    )
-    order = [
-        "**Lens findings**",
-        "**Non-blocking findings** for the `spec` findings",
-        "**Proposed rules**",
-        "**Dropped findings**",
-    ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
     assert (
         "**Dropped findings** lists each finding that the finding check dropped, with "
         "its reason. The owner can turn one into feedback, which the build fixes."
@@ -225,18 +213,9 @@ def test_at_the_gate_has_four_lists() -> None:
         assert f"`**{empty}:** none`" in text
 
 
-def test_merge_gate_step_has_four_lists() -> None:
-    """**If PASS** in `craft:review` posts the four lists."""
+def test_merge_gate_step_says_a_proposed_rule_is_no_code() -> None:
+    """**If PASS** in `craft:review`; CRAFT-127 tests the five lists."""
     text = step(skill("review"), "If PASS:")
-    assert "in four lists" in text
-    order = [
-        "**Lens findings**",
-        "**Non-blocking findings**",
-        "**Proposed rules**",
-        "**Dropped findings**",
-    ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
     assert "owner feedback on a proposed rule changes no file" in text
 
 
