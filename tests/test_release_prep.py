@@ -258,6 +258,9 @@ import os, sys
 from pathlib import Path
 folder = Path(os.environ["FAKE_GH"])
 endpoint = sys.argv[2]
+if (folder / "error.txt").exists():
+    sys.stderr.write((folder / "error.txt").read_text())
+    sys.exit(1)
 if endpoint.endswith("/logs"):
     name = "logs.txt"
 else:
@@ -364,6 +367,16 @@ def test_reviewer_cases_gives_up_at_its_limit(
     assert "reviewer-cases did not complete in 1 seconds" in output(result)
     polls = int((Path(env["FAKE_GH"]) / "polls").read_text())
     assert polls > 1
+
+
+def test_reviewer_cases_stops_when_gh_api_fails(tmp_path: Path) -> None:
+    """A failed `gh api` call, such as an unknown commit, stops with its error."""
+    env = fake_github(tmp_path, None)
+    (Path(env["FAKE_GH"]) / "error.txt").write_text("No commit found for SHA\n")
+    result, _ = reviewer_cases(tmp_path, env, "--timeout", "1", "--interval", "0.2")
+    assert result.returncode == 1
+    assert "check-runs?per_page=100 failed: No commit found for SHA" in output(result)
+    assert "Traceback" not in output(result)
 
 
 def test_reviewer_cases_help_names_the_defaults(tmp_path: Path) -> None:

@@ -192,13 +192,17 @@ def wait_tag(version: str, timeout: float, interval: float) -> None:
 
 
 def gh_api(endpoint: str) -> str:
-    """Return the output of `gh api <endpoint>`."""
-    return subprocess.run(  # noqa: S603 - the endpoint is built from fixed parts.
+    """Return the output of `gh api <endpoint>`; a failed call stops the release."""
+    result = subprocess.run(  # noqa: S603 - the endpoint is built from fixed parts.
         ["gh", "api", endpoint],  # noqa: S607
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
-    ).stdout
+    )
+    if result.returncode != 0:
+        message = f"gh api {endpoint} failed: {result.stderr.strip()}"
+        raise ReleaseStopError(message)
+    return result.stdout
 
 
 def reviewer_check(sha: str) -> dict[str, Any] | None:
