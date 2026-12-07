@@ -81,8 +81,11 @@ def test_a_script_failure_runs_it_once_more_then_stops() -> None:
         "When the script fails, run it once more. When it fails again, post "
         "`🤖 review: failed — could not read the base branch rules: <reason>` on "
         "the ticket, tell the owner in chat, and stop. The ticket stays in "
-        '**In Review**, and the owner\'s "review" loads `craft:review` again. Do '
-        "not read the PR branch copies instead. This is not a failed attempt."
+        '**In Review**, and the owner\'s "review" loads `craft:review` again.'
+        in review_step()
+    )
+    assert (
+        "Do not read the PR branch copies instead. This is not a failed attempt."
         in review_step()
     )
 
@@ -269,4 +272,13 @@ def test_the_case_format_states_the_base_branch_rules() -> None:
         "It states the rule files, with `docs/engineering.md` and the test seam rule "
         "as the base branch holds them, because a case cannot run the "
         "`base_rules.py` script." in subsection(text, "Case format")
+    )
+
+
+def test_a_one_shot_script_failure_moves_the_ticket_to_needs_human() -> None:
+    """Merge gate feedback 1: a one-shot run goes on after two script failures."""
+    assert (
+        "For `mode=one-shot`, move the ticket to **Needs human** instead, send the "
+        "Needs human notice from `craft:next` in place of the chat message, and run "
+        "`craft:next`." in review_step()
     )
