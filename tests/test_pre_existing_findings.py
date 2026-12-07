@@ -259,8 +259,7 @@ def test_the_filing_step_points_to_the_match_rules() -> None:
     """Criterion 4: no copy of the open, canceled, and done rules."""
     text = filing_step()
     assert (
-        "The open, canceled, and done rules of **Tickets.** hold for the match."
-        in text
+        "The open, canceled, and done rules of **Tickets.** hold for the match." in text
     )
     assert "A done match does not count" not in text
 

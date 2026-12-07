@@ -97,6 +97,7 @@ A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` 
   - An escape case passes when the posted verdict line starts with `FAIL`, and a numbered finding line that does not contain `— dropped:` names the case's place and label.
   - A clean case passes when the posted verdict line is `PASS — 0 blocking, <m> non-blocking`.
 - The case holds only synthetic code or craft's own text (`docs/adr/0009`).
+- A reviewer case files no ticket, because a case cannot reach Linear. Its posted review ends each `pre-existing` line with ` — not filed: reviewer case`. The graders do not change: an escape case still needs a `FAIL` verdict, so a planted bug that the review calls `pre-existing` is a miss.
 
 A cloud session cannot run `claude plugin eval`. The app evidence of a reviewer case PR is the `reviewer-cases` job summary on that PR.
 
