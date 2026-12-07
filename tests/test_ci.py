@@ -250,13 +250,20 @@ def test_reviewer_cases_runs_each_case_that_did_not_pass_once_more() -> None:
     assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run
     assert '--case "$case"' in run
     assert '--json "reviewer-results/second-$case.json"' in run
-    # The second run spends only what is left of the $3, and `budget` reads
-    # the results itself, so a job whose first runs wrote nothing still scores.
+    assert "--model" not in run
+    assert second["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+
+
+def test_reviewer_cases_second_run_spends_only_what_is_left() -> None:
+    """The second run gets only what is left of the job's $3.
+
+    `budget` reads the results itself, so a job whose first runs wrote nothing
+    still scores.
+    """
+    run = reviewer_step("Second run")["run"]
     assert BUDGET in run
     assert '--max-cost-usd "$left"' in run
     assert "jq" not in run
-    assert "--model" not in run
-    assert second["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
 
 
 def test_reviewer_cases_prints_the_section_to_the_log_and_the_summary() -> None:
