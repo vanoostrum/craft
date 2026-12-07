@@ -221,11 +221,15 @@ def check(row: Row) -> str | None:
     return f"{failing} of {row.judged} tickets fail or partial"
 
 
+def can_trend(row: Row) -> bool:
+    """Whether a row can give a trend: an audit-wide measure or escape row."""
+    audit_wide = row.craft_version == ALL and not row.per_version
+    return audit_wide and not row.check and row.item not in UNJUDGED
+
+
 def trend(row: Row, previous: dict[tuple[str, str, str, str], Row]) -> str | None:
     """Return the why of a trend pattern, or None."""
-    if row.craft_version != ALL or row.check or row.per_version:
-        return None
-    if row.item in UNJUDGED:
+    if not can_trend(row):
         return None
     before = previous.get(row.key)
     if before is None or not judged(row) or not judged(before):
