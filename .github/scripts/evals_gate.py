@@ -28,13 +28,20 @@ def changed_files(base: str) -> list[str]:
     return [path for path in diff.stdout.split("\0") if path]
 
 
+def key_missing() -> bool:
+    """Return whether the secret is empty, and say how to add it when it is."""
+    if os.environ.get(KEY, "").strip():
+        return False
+    print(  # noqa: T201
+        f"The secret {KEY} is empty. Add it on the repository in Settings, "
+        "Secrets and variables, Actions."
+    )
+    return True
+
+
 def main() -> int:
     """Check the secret, then write whether the suite runs."""
-    if not os.environ.get(KEY, "").strip():
-        print(  # noqa: T201
-            f"The secret {KEY} is empty. Add it on the repository in Settings, "
-            "Secrets and variables, Actions."
-        )
+    if key_missing():
         return 1
     run = any(path.startswith(WATCHED) for path in changed_files(sys.argv[1]))
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:

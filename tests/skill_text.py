@@ -1,9 +1,12 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Helpers for the tests that read the text of craft's skills and rules."""
 
+import importlib.util
 import re
 import subprocess
+import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import yaml
@@ -13,10 +16,37 @@ SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
-TEMPLATE = RULES / "profiles" / "_template.md"
+GLOSSARY = ROOT / "GLOSSARY.md"
+PROFILES = RULES / "profiles"
+TEMPLATE = PROFILES / "_template.md"
+# The stack profiles; a file whose name starts with `_` is a template.
+PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
+SWIFT_IOS = PROFILES / "swift-ios.md"
+KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
+# The sections of a stack profile, in order, as `_template.md` has them.
+PROFILE_SECTIONS = [
+    "Structure",
+    "Naming",
+    "Libraries",
+    "Error handling",
+    "Metrics",
+    "Sources",
+]
+# The reviewer set and the `verify` skill, relative to a repo root (docs/adr/0015).
+REVIEWER_EVALS = Path("plugins") / "craft" / "reviewer-evals"
+VERIFY_SKILL = Path(".claude") / "skills" / "verify" / "SKILL.md"
+REVIEWER_CASES = ROOT / ".github" / "scripts" / "reviewer_cases.py"
 # The command of the `Metric report` step, in `project-verify` and in CI.
 METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+# A rule bullet of a rule file, and its bold name.
+RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
+# An email address, which no rule file holds: the repo is public.
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# The stack names that the profiles name, and no other rule text names.
+STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
+# A bullet of `## Sources` in a stack profile, and its short name.
+SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -28,6 +58,88 @@ def git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
+
+
+def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path, Path]:
+    """Return a bare `origin` with an empty `branch`, and a clone of it on `branch`."""
+    origin = tmp_path / f"{name}.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", branch, str(origin))
+    repo = tmp_path / name
+    git(tmp_path, "clone", "-q", str(origin), str(repo))
+    git(repo, "checkout", "-q", "-b", branch)
+    return origin, repo
+
+
+def write_file(root: Path, path: str | Path, text: str = "x\n") -> None:
+    """Write `text` to `path` under `root`, with its folders."""
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def write_files(root: Path, files: dict[str, str] | dict[Path, str]) -> None:
+    """Write each file of `files` under `root`."""
+    for path, text in files.items():
+        write_file(root, path, text)
+
+
+def commit_all(repo: Path, message: str) -> str:
+    """Commit every change in `repo`, and return the new SHA."""
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "--allow-empty", "-m", message)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def commit_files(
+    repo: Path, files: dict[str, str] | dict[Path, str], message: str
+) -> str:
+    """Write `files` into `repo`, commit every change, and return the new SHA."""
+    write_files(repo, files)
+    return commit_all(repo, message)
+
+
+def load_script(path: Path) -> ModuleType:
+    """Load a standalone script as a module, with its folder on the import path.
+
+    A script imports its sibling scripts by name, as it does when it runs.
+    """
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(path.parent))
+    return module
+
+
+def adr(name: str) -> str:
+    """Return the text of the ADR whose file name starts with `name`."""
+    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
+
+
+def review_rubric() -> str:
+    """Return the text of the audit's Review rubric."""
+    return (SKILLS / "audit" / "rubrics" / "review.md").read_text(encoding="utf-8")
+
+
+def unjudged() -> tuple[str, ...]:
+    """Return `UNJUDGED` of the audit's `patterns.py`: the values with no trend."""
+    script = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
+    return tuple(str(name) for name in script.UNJUDGED)
+
+
+def in_order(text: str, parts: tuple[str, ...]) -> bool:
+    """Return whether each part is in `text`, in this order."""
+    positions = [text.find(part) for part in parts]
+    return -1 not in positions and positions == sorted(positions)
+
+
+def list_items(text: str) -> list[str]:
+    """Return the text of each top-level `- ` bullet line of `text`, in order."""
+    return [line[2:] for line in text.splitlines() if line.startswith("- ")]
 
 
 def skill(name: str) -> str:
@@ -45,9 +157,41 @@ def build_review() -> str:
     return section(findings(), "Build review")
 
 
+def layout() -> str:
+    """Return `### Layout` of `## Build review` in `findings.md`."""
+    return subsection(build_review(), "Layout")
+
+
+def follow_up_review() -> str:
+    """Return `## Follow-up review` of `findings.md`."""
+    return section(findings(), "Follow-up review")
+
+
+def finding_check() -> str:
+    """Return `## Finding check` of `findings.md`."""
+    return section(findings(), "Finding check")
+
+
 def section(text: str, heading: str) -> str:
     """Return the body of the `## <heading>` section of `text`."""
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def subsection(text: str, heading: str) -> str:
+    """Return the body of the `### <heading>` subsection of `text`."""
+    rest = text.split(f"### {heading}\n", 1)[1]
+    end = re.search(r"\n#{2,3} ", rest)
+    return rest[: end.start()] if end else rest
+
+
+def after(text: str, marker: str) -> str:
+    """Return the part of `text` after the first `marker`."""
+    return text.split(marker, 1)[1]
+
+
+def intro(text: str) -> str:
+    """Return the text of a skill or rule file before its first `## ` section."""
+    return text.split("\n## ", 1)[0]
 
 
 def step(text: str, name: str) -> str:
@@ -74,6 +218,16 @@ def table_row(text: str, key: str) -> str:
     return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
 
 
+def table(output: str) -> list[dict[str, str]]:
+    """Return the data rows of a printed Markdown table, keyed by column."""
+    lines = [line for line in output.splitlines() if line.startswith("|")]
+    names = [cell.strip() for cell in lines[0].strip("|").split("|")]
+    return [
+        dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
+        for line in lines[2:]
+    ]
+
+
 def engineering_rules() -> str:
     """Return the **Engineering rules** section of `craft:rules`."""
     return section(skill("rules"), "Engineering rules")
@@ -91,6 +245,31 @@ def one_shot() -> str:
     return section(skill("next"), "One-shot")
 
 
+def spec_one_shot_step(name: str) -> str:
+    """Return the numbered item `name` of the One-shot loop of `craft:spec`."""
+    return step(section(skill("spec"), "One-shot"), name)
+
+
+def plan_review_step() -> str:
+    """Return step 9 of `craft:plan`: the task and what follows it."""
+    return step(skill("plan"), "Review in a fresh agent.")
+
+
+def ripple_check() -> str:
+    """Return the **Ripple check** section of `findings.md`."""
+    return section(findings(), "Ripple check")
+
+
+def build_fix() -> str:
+    """Return the **Fix** section of `craft:build`."""
+    return section(skill("build"), "Fix")
+
+
+def rules_bullet(name: str) -> str:
+    """Return the text of the `- **<name>.**` bullet in `craft:rules`."""
+    return skill("rules").split(f"- **{name}.**", 1)[1].split("\n- **", 1)[0]
+
+
 def frontmatter(path: Path) -> dict[str, Any]:
     """Return the YAML frontmatter of a markdown file."""
     match = FRONTMATTER.match(path.read_text(encoding="utf-8"))
@@ -98,11 +277,26 @@ def frontmatter(path: Path) -> dict[str, Any]:
     return yaml.safe_load(match.group(1))
 
 
-def reviewer_task() -> str:
-    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
-    text = step(skill("review"), "Review in a fresh agent.")
+def quoted_task(text: str) -> str:
+    """Return the quoted task in `text`: its `>` lines, joined into one line."""
     lines = (line.strip() for line in text.splitlines())
     return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
+
+
+def before_task(text: str) -> str:
+    """Return `text` without its quoted task: the lines that do not start with `>`."""
+    lines = text.splitlines()
+    return "\n".join(line for line in lines if not line.strip().startswith(">"))
+
+
+def reviewer_task() -> str:
+    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
+    return quoted_task(step(skill("review"), "Review in a fresh agent."))
+
+
+def glossary_row(term: str) -> str:
+    """Return the row of `term` in `GLOSSARY.md`."""
+    return table_row(GLOSSARY.read_text(encoding="utf-8"), term)
 
 
 def grader_passes(case: str, grader: str, message: str) -> bool:
@@ -120,3 +314,47 @@ def grader_passes(case: str, grader: str, message: str) -> bool:
     flags |= re.DOTALL if "s" in meta.get("flags", "") else 0
     found = re.search(pattern, message, flags) is not None
     return not found if meta.get("match") == "not_contains" else found
+
+
+def bullet_names(text: str) -> list[str]:
+    """Return the bold names of the top-level bullets of `text`, in order."""
+    return [match.group(1) for match in RULE_NAME.finditer(text)]
+
+
+def shared_rule_names() -> list[str]:
+    """Return the bold names of the rules in `engineering.md`, in order."""
+    return bullet_names(section(SHARED.read_text(encoding="utf-8"), "Rules"))
+
+
+def has_profile_sections(text: str) -> bool:
+    """Return whether `text` holds each section of a stack profile, in order."""
+    positions = [text.find(f"\n## {name}\n") for name in PROFILE_SECTIONS]
+    return -1 not in positions and positions == sorted(positions)
+
+
+def text_of(path: Path) -> str:
+    """Return the text of a profile file."""
+    return path.read_text(encoding="utf-8")
+
+
+def profile_rule(path: Path, name: str) -> str:
+    """Return the text of one rule of a profile after its bold name."""
+    return bullet(text_of(path), name).strip()
+
+
+def source_entries(text: str) -> list[tuple[str, str]]:
+    """Return the short name and the URL of each `## Sources` bullet of a profile."""
+    lines = section(text, "Sources").splitlines()
+    matches = (SOURCE_ENTRY.fullmatch(line) for line in lines)
+    return [(m.group(1), m.group(2)) for m in matches if m]
+
+
+def source_names(text: str) -> list[str]:
+    """Return the short names that `## Sources` of a profile lists."""
+    return [name for name, _ in source_entries(text)]
+
+
+def metrics_notes(path: Path) -> str:
+    """Return the text of `## Metrics` below its table."""
+    lines = section(text_of(path), "Metrics").splitlines()
+    return "\n".join(line for line in lines if not line.startswith("|"))

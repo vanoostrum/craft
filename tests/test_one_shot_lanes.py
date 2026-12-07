@@ -3,7 +3,7 @@
 
 import pytest
 
-from tests.skill_text import ROOT, SKILLS, one_shot, section, skill
+from tests.skill_text import ROOT, SKILLS, one_shot, rules_bullet, section, skill
 
 
 def texts() -> dict[str, str]:
@@ -36,8 +36,7 @@ def test_old_launch_marker_only_where_it_is_read() -> None:
 
 def test_rules_chat_rule_names_the_needs_human_notice() -> None:
     """The Chat rule names the one-shot build lane and its Needs human exception."""
-    rules = skill("rules")
-    chat = rules.split("- **Chat.**", 1)[1].split("\n- **", 1)[0]
+    chat = rules_bullet("Chat")
     assert "one-shot build lane" in chat
     assert "Needs human notice" in chat
 

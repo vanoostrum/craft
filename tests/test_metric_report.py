@@ -7,12 +7,14 @@ from tests.skill_text import (
     EVALS,
     SHARED,
     TEMPLATE,
+    build_fix,
     build_review,
     engineering_rules,
     findings,
     frontmatter,
     grader_passes,
     item,
+    layout,
     reviewer_task,
     section,
     skill,
@@ -268,7 +270,7 @@ def test_ci_fix_runs_verify_before_the_push() -> None:
 
 def test_fix_updates_the_metrics_section() -> None:
     """**Fix** names the `## Metrics` update of step 7."""
-    assert "`## Metrics`" in section(skill("build"), "Fix")
+    assert "`## Metrics`" in build_fix()
 
 
 # Criterion 8 and Review focus 1, 2, 3, and 5: the findings.
@@ -307,11 +309,10 @@ def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
 
 
 def test_technical_layout_lists_the_metric_report_line() -> None:
-    """The Technical part names the report next to the rule files and duplicates."""
-    layout = build_review().split("### Layout", 1)[1]
-    lines = layout.splitlines()
-    technical = next(line for line in lines if "### Technical part" in line)
-    assert "the duplicate search, the `Metric report:` line" in technical
+    """The Technical part names the metric report that it judged."""
+    assert (
+        "the `Metric report:` line with the `Head:` of the report it judged" in layout()
+    )
 
 
 def test_blocking_list_names_a_crossing() -> None:

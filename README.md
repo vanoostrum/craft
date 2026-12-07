@@ -33,7 +33,7 @@ To upload transcripts to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the clo
 
 ## Set up a project
 
-Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md`, and its first ticket is a walking skeleton that adds the verify skill, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. At v1, the milestone checkpoint offers `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
+Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md` with the `Stacks` row, `docs/engineering.md`, and the test seam line in `CLAUDE.md`, and its first ticket is a walking skeleton that adds the verify skill with the metric report, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. At v1, the milestone checkpoint offers `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
 
 When it is done, a project gives craft these things:
 
@@ -51,6 +51,7 @@ When it is done, a project gives craft these things:
    | Required CI checks | `checks` |
    | Verify skill | `project-verify` |
    | App driver skill | `verify` |
+   | Stacks | none |
 
    ## Standing notes
 
@@ -59,7 +60,7 @@ When it is done, a project gives craft these things:
 
 2. **A verify skill** in `.claude/skills/`: install, lint, type check, and test, as the required CI checks do.
 3. **An app driver skill** in `.claude/skills/`: launch the app, drive each entry point, save evidence and screenshots, and clean up, with a feature map.
-4. **Engineering rules in `CLAUDE.md`**, including the test seam rule, and this line for the project's own skills in project threads:
+4. **Engineering rules**: the test seam rule in `CLAUDE.md`, and `docs/engineering.md`, which links it, and this line for the project's own skills in project threads:
 
    > If a skill is unknown, read `.claude/skills/<name>/SKILL.md` and follow it.
 
@@ -85,7 +86,7 @@ A step that finds no `Linear project` key asks the owner for it and adds it.
 
 - Fix craft here, not in a project.
 - Run the checks with the `project-verify` skill in `.claude/skills/`. It runs the same steps as the `checks` CI job.
-- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, as the `evals` CI job does, and says how to try a step by hand.
+- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, says how to add and run a reviewer case in `plugins/craft/reviewer-evals/`, and says how to try a step by hand.
 
 `plugins/craft/VENDORED.md` lists the skills that come from other repositories.
 
@@ -95,7 +96,7 @@ Craft PRs merge into `dev`. A merge to `dev` does not reach the projects. A rele
 
 1. `release_prep.py status` checks the start: no unmerged hotfix on `main`, and something to release. It lists the PRs since the last tag.
 2. `release_prep.py bump` sets `version` in `plugins/craft/.claude-plugin/plugin.json` on a branch from `dev`. The bump PR to `dev` merges with squash auto-merge when its required checks are green. `pyproject.toml` keeps its version.
-3. A PR from `dev` to `main` merges with auto-merge as a merge commit when its required checks are green, so that `main` and `dev` keep the same history. The account plugin syncs from `main` within seconds.
+3. A PR from `dev` to `main` merges with auto-merge as a merge commit when its required checks are green, so that `main` and `dev` keep the same history. The thread waits for the `reviewer-cases` job on that PR before it turns on auto-merge. A case that passed at the last scored release and misses now stops the release until the owner says "release anyway" (`docs/adr/0015`). The account plugin syncs from `main` within seconds.
 4. The `release` workflow (`.github/workflows/release.yml`) tags the merge commit on `main` as `v<version>`, from `plugin.json`. Nobody tags by hand. A later merge to `main` at the same version keeps the tag where it is.
 5. The thread writes the release note while CI runs, and `release_prep.py wait-tag` waits for the tag in the same turn. The owner checks the account version in a new thread.
 

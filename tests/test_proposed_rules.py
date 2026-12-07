@@ -4,14 +4,18 @@
 import re
 
 from tests.skill_text import (
-    ROOT,
+    adr,
+    build_fix,
     build_review,
     bullet,
     engineering_rules,
     findings,
+    follow_up_review,
+    glossary_row,
     item,
     numbered_step,
     reviewer_task,
+    ripple_check,
     section,
     skill,
     step,
@@ -45,25 +49,9 @@ def lesson() -> str:
     return rest[: end.start()] if end else rest
 
 
-def fix() -> str:
-    """Return the **Fix** section of `craft:build`."""
-    return section(skill("build"), "Fix")
-
-
 def merge_step(name: str) -> str:
     """Return the numbered step of `craft:merge` whose bold name is `name`."""
     return numbered_step(skill("merge"), name)
-
-
-def glossary_row(term: str) -> str:
-    """Return the glossary row of `term`."""
-    text = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
-    return next(line for line in text.splitlines() if line.startswith(f"| {term} |"))
-
-
-def adr(name: str) -> str:
-    """Return the text of the ADR whose file name starts with `name`."""
-    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
 
 
 # Criterion 1: `craft:rules` names Watched lens feedback.
@@ -143,7 +131,7 @@ def test_project_rules_format_allows_a_lesson_source_and_orders_sections() -> No
 
 def test_fix_adds_an_entry_for_lens_feedback() -> None:
     """Owner feedback on a `lens` finding adds an entry, also a second one."""
-    text = fix()
+    text = build_fix()
     assert (
         "For each item of owner feedback on a `lens` finding, also add an entry to "
         "**Watched lens feedback**" in text
@@ -155,7 +143,7 @@ def test_fix_adds_an_entry_for_lens_feedback() -> None:
 
 def test_fix_reads_again_and_creates_only_when_none() -> None:
     """Parallel build threads: read again, create only when a new search finds none."""
-    text = fix()
+    text = build_fix()
     assert "Right before you write, search the Craft project for the document" in text
     assert "add your bullet to that latest content" in text
     assert "Create the document only when that new search finds none" in text
@@ -163,7 +151,7 @@ def test_fix_reads_again_and_creates_only_when_none() -> None:
 
 def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
     """Every fix runs verify, CI, the fix summary, and the follow-up review."""
-    paragraphs = fix().split("\n\n")
+    paragraphs = build_fix().split("\n\n")
     general = next(p for p in paragraphs if "Run steps 4 to 8" in p)
     assert not general.startswith("**Watched entry.**")
     assert "load `craft:review` again" in general
@@ -173,7 +161,7 @@ def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
 
 def test_fix_merges_a_second_document_into_the_oldest() -> None:
     """Two documents: entries move into the oldest; the newer keeps only a link."""
-    text = fix()
+    text = build_fix()
     assert "move the entries of the newer one into the oldest" in text
     assert "leave the newer one empty, apart from a link to the oldest" in text
 
@@ -258,7 +246,6 @@ def test_at_the_gate_lists_proposed_rules() -> None:
     """**Proposed rules** replaces **Lessons**, with the line and the sentence."""
     text = section(findings(), "At the gate")
     assert "**Lessons**" not in text
-    assert "then **Proposed rules** for the `lesson` findings" in text
     assert (
         "the lesson's number, its kind, the bold name and its sentence, and what "
         "approval does" in text
@@ -275,7 +262,7 @@ def test_at_the_gate_lists_proposed_rules() -> None:
 
 
 def test_merge_gate_step_posts_proposed_rules() -> None:
-    """Step 5 of `craft:review` lists **Proposed rules** as **At the gate** says."""
+    """**If PASS** lists **Proposed rules** as **At the gate** says."""
     text = step(skill("review"), "If PASS:")
     assert "**Lessons**" not in text
     assert (
@@ -290,14 +277,14 @@ def test_merge_gate_step_posts_proposed_rules() -> None:
 
 def test_ripple_check_notes_the_new_wording_or_dropped() -> None:
     """The `noted` line gives the new wording or `dropped`; items are numbered."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "as `noted`, with the new wording or the word `dropped`" in text
     assert "Number each item of owner feedback from 1" in text
 
 
 def test_follow_up_review_copies_forward_or_marks_gone() -> None:
     """Review focus 2: the owner's wording is copied; a dropped lesson is `gone`."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "`noted` for an item on a `lesson`, with the new wording or the word" in text
     assert "copy it forward with the owner's wording" in text
     assert "mark it `gone` with the reason `dropped by the owner`" in text
@@ -314,7 +301,7 @@ def test_gate_and_fix_say_the_same_about_noted() -> None:
     gate = skill("rules").split("Any other reply from the owner is feedback.", 1)[1]
     gate = gate.split("\n- **", 1)[0]
     assert "The `noted` line gives the new wording or the word `dropped`" in gate
-    text = fix()
+    text = build_fix()
     assert "as `noted`, with the new wording or the word `dropped`" in text
     assert "Number each item of owner feedback in the fix summary, from 1" in text
 
@@ -339,7 +326,10 @@ def test_write_step_sits_between_the_gate_and_ci() -> None:
 def test_write_step_writes_each_rule_that_is_not_gone() -> None:
     """Each proposed rule goes into its section with `Source: lesson, <PR URL>`."""
     text = merge_step("Write the approved rules.")
-    assert "add each proposed rule of the latest review that is not `gone`" in text
+    assert (
+        "add each proposed rule of the latest review that is not `gone` and not in "
+        "**Dropped**" in text
+    )
     assert "in a `## Lessons` section" in text
     assert "`Source: lesson, <PR URL>`" in text
     assert "commit with the message `Add the approved rules`" in text
@@ -418,7 +408,10 @@ def test_file_step_removes_the_entries_of_each_lesson() -> None:
     assert "from the document that holds it" in text
     assert "Skip an entry that is already gone" in text
     assert "Keep the entries of a `gone` lesson" in text
-    assert "For each `lesson` of the latest review that is not `gone`" in text
+    assert (
+        "For each `lesson` of the latest review that is not `gone` and not in "
+        "**Dropped**:" in text
+    )
 
 
 def test_reviewer_picks_the_kind_and_reuses_the_bold_name() -> None:
@@ -468,20 +461,13 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 # Criterion 9: the done report lists the lessons.
 
 
-def test_one_shot_gate_text_names_the_lessons_in_the_done_report() -> None:
-    """Gate feedback 4: the one-shot line of **At the gate** names the lessons."""
-    text = section(findings(), "At the gate").split("In one-shot mode", 1)[1]
-    assert "lists each `lens` finding and each `lesson`" in text
-
-
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
     report = step(skill("next"), "Done report.")
-    line = next(line for line in report.splitlines() if "`lesson`" in line)
-    assert "each ticket's latest build review" in line
     assert (
-        "one line each with its kind, the bold name, and the link to its rule "
-        "change ticket" in line
+        "each `lesson` of each ticket's latest build review, one line each with its "
+        "kind, the bold name, and the link to its rule change ticket, without the "
+        "`gone` findings and the findings in **Dropped**" in report
     )
 
 

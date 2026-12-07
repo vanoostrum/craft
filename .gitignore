@@ -6,4 +6,5 @@ __pycache__/
 .coverage
 .DS_Store
 plugins/craft/evals/results/
+plugins/craft/reviewer-evals/results/
 node_modules/

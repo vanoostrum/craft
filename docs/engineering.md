@@ -22,17 +22,26 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Fix the lint, do not ignore it.** Fix the code that Ruff flags. A needed ignore covers one line and gives its reason. Source: `.claude/skills/project-verify/SKILL.md`.
 - **No extra tokens.** Workflows and scripts use the built-in `GITHUB_TOKEN` or the session's GitHub connection. No bot user, and no extra token. Source: `docs/adr/0005-release-from-the-owners-message.md`.
 - **Keep smoke cases in the repo and in budget.** A smoke case does not reach Linear or GitHub. The suite runs one run per case within `--max-cost-usd 1`. Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`.
+- **Keep reviewer cases in the repo.** A reviewer case does not reach Linear or GitHub, holds only synthetic code or craft's own text, and uses only free graders. Source: `docs/adr/0015-reviewer-cases-run-before-a-release.md`.
 - **Share test helpers in `tests/skill_text.py`.** A helper or path constant that two test files need lives in `tests/skill_text.py`, and no test file keeps its own copy. Source: `tests/skill_text.py`.
+- **One check per profile fact.** A check that holds for more than one profile, with only the expected data different, is one test parametrized over the profiles, in any test file, never a copy per profile, also not in a profile's own test file. Source: lesson, https://github.com/vanoostrum/craft/pull/77
+- **Profile parts through one helper.** Each part of a profile that a test reads, such as a rule, a metrics row, the notes below the metrics table, or the first sentence, is read through one helper in `tests/skill_text.py`, or in `tests/test_profiles.py` when only that file reads it, and no test parses it inline. Source: lesson, https://github.com/vanoostrum/craft/pull/77
+- **Skill parts through one helper.** A test reads a step, bullet, item, or section of a skill through a helper in `tests/skill_text.py`, such as `numbered_step`, `item`, `bullet`, or `section`, and never splits skill text inline. Source: lesson, https://github.com/vanoostrum/craft/pull/79
+- **One check per doc sentence.** A sentence of a skill or of `GLOSSARY.md` is asserted by one test, and a test in another file does not assert it again. Source: lesson, https://github.com/vanoostrum/craft/pull/80
+- **Share audit script helpers.** A helper that two scripts in `plugins/craft/skills/audit/scripts/` need, such as reading a JSON file or parsing a time, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/81
+- **Share release and CI script helpers.** A helper that two scripts in `.github/scripts/` or `.claude/skills/*/scripts/` need, such as reading the last release tag, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/85
+- **One source for a fact in a script and in skill text.** When skill text states a fact that a script also holds, such as a list of paths or the files that a module holds, the script is the one source, and a test fails when the skill text and the script differ in either direction. Source: lesson, https://github.com/vanoostrum/craft/pull/85
+- **One helper per text part.** `tests/skill_text.py` holds one helper for each kind of text part, such as a `###` subsection, and a new helper reuses or extends the one that is there. Source: lesson, https://github.com/vanoostrum/craft/pull/86
 
 ## In CLAUDE.md
 
 These rules are in `CLAUDE.md`. Each bullet links its line.
 
-- **Use uv.** [CLAUDE.md line 17](../CLAUDE.md?plain=1#L17)
-- **All checks pass.** [CLAUDE.md line 18](../CLAUDE.md?plain=1#L18)
-- **Run the checks with the skills.** [CLAUDE.md line 19](../CLAUDE.md?plain=1#L19)
-- **Tests first.** [CLAUDE.md line 20](../CLAUDE.md?plain=1#L20)
-- **Test seams.** [CLAUDE.md line 21](../CLAUDE.md?plain=1#L21)
-- **PRs target dev.** [CLAUDE.md line 22](../CLAUDE.md?plain=1#L22)
-- **Unknown skills.** [CLAUDE.md line 23](../CLAUDE.md?plain=1#L23)
-- **Every change through craft.** [CLAUDE.md line 31](../CLAUDE.md?plain=1#L31)
+- **Use uv.** [CLAUDE.md line 18](../CLAUDE.md?plain=1#L18)
+- **All checks pass.** [CLAUDE.md line 19](../CLAUDE.md?plain=1#L19)
+- **Run the checks with the skills.** [CLAUDE.md line 20](../CLAUDE.md?plain=1#L20)
+- **Tests first.** [CLAUDE.md line 21](../CLAUDE.md?plain=1#L21)
+- **Test seams.** [CLAUDE.md line 22](../CLAUDE.md?plain=1#L22)
+- **PRs target dev.** [CLAUDE.md line 23](../CLAUDE.md?plain=1#L23)
+- **Unknown skills.** [CLAUDE.md line 24](../CLAUDE.md?plain=1#L24)
+- **Every change through craft.** [CLAUDE.md line 32](../CLAUDE.md?plain=1#L32)

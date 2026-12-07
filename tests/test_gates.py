@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import rules_bullet
+
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "plugins" / "craft" / "skills"
 GATE_STEPS = ["plan", "spec", "review"]
@@ -12,8 +14,7 @@ GATE_STEPS = ["plan", "spec", "review"]
 
 def gate_rule() -> str:
     """Return the rule for the gate from `craft:rules`."""
-    text = (SKILLS / "rules" / "SKILL.md").read_text(encoding="utf-8")
-    return text.split("- **The gate.**", 1)[1].split("\n- **", 1)[0]
+    return rules_bullet("The gate")
 
 
 def test_gate_rule_accepts_a_thumbs_up() -> None:

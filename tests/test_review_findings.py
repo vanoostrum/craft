@@ -11,7 +11,11 @@ from tests.skill_text import (
     RULES,
     SKILLS,
     findings,
+    follow_up_review,
+    plan_review_step,
     reviewer_task,
+    ripple_check,
+    rules_bullet,
     section,
     skill,
     step,
@@ -93,7 +97,7 @@ def test_a_review_with_no_findings_passes() -> None:
 
 def test_findings_defines_the_follow_up_review() -> None:
     """A later review checks the earlier findings, the changes, and the ripple."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "each blocking finding of the previous review" in text
     assert "each item of owner feedback" in text
     assert "the changed text" in text
@@ -104,13 +108,13 @@ def test_findings_defines_the_follow_up_review() -> None:
 
 def test_follow_up_searches_the_changed_rule_itself() -> None:
     """Review focus 1: the reviewer does not trust the fix summary's list."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "Search for them yourself" in text
 
 
 def test_follow_up_never_loses_a_disputed_finding() -> None:
     """Review focus 2: a disputed finding is dropped with a reason, or stays."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "disputes" in text
     assert "drop it" in text
     assert "stays blocking" in text
@@ -119,7 +123,7 @@ def test_follow_up_never_loses_a_disputed_finding() -> None:
 
 def test_follow_up_after_a_re_spec() -> None:
     """Decision 16: after a re-spec, both reviews are follow-up reviews."""
-    text = section(findings(), "Follow-up review")
+    text = follow_up_review()
     assert "re-spec" in text
     assert "plan-scope findings on that ticket" in text
     assert "next plan-scope review" in text
@@ -130,7 +134,7 @@ def test_follow_up_after_a_re_spec() -> None:
 
 def test_findings_defines_the_ripple_check() -> None:
     """A fix searches every place that states the changed rule, and fixes them."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "every place that states it" in text
     for place in ("the spec", "the other specs", "the skills", "the tests", "docs"):
         assert place in text
@@ -139,7 +143,7 @@ def test_findings_defines_the_ripple_check() -> None:
 
 def test_ripple_check_posts_a_fix_summary() -> None:
     """The fix summary covers each blocking finding and each item of feedback."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "fix summary" in text
     assert "each blocking finding and each item of owner feedback" in text
     assert "disputed, with a reason" in text
@@ -149,7 +153,7 @@ def test_ripple_check_posts_a_fix_summary() -> None:
 
 def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
     """Only owner feedback turns a build review's non-blocking finding into a fix."""
-    text = section(findings(), "Ripple check")
+    text = ripple_check()
     assert "A build fix never fixes a non-blocking finding on its own" in text
     assert "turns it into feedback" in text
 
@@ -161,7 +165,7 @@ def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
     ("name", "text"),
     [
         ("review", lambda: step(skill("review"), "Review in a fresh agent.")),
-        ("plan", lambda: step(skill("plan"), "Review in a fresh agent.")),
+        ("plan", plan_review_step),
         ("spec-review.md", spec_review),
     ],
 )
@@ -190,7 +194,7 @@ def test_build_review_marks_its_checks() -> None:
     ("name", "text"),
     [
         ("review", lambda: step(skill("review"), "Review in a fresh agent.")),
-        ("plan", lambda: step(skill("plan"), "Review in a fresh agent.")),
+        ("plan", plan_review_step),
         ("spec", lambda: step(skill("spec"), "Spec review.")),
         ("one-shot review", lambda: step(one_shot_spec(), "Review.")),
         ("next", lambda: step(skill("next"), "Plan-scope review.")),
@@ -234,8 +238,8 @@ def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) 
         ("spec step 6", lambda: step(skill("spec"), "Spec review.")),
         ("one-shot review", lambda: step(one_shot_spec(), "Review.")),
         ("one-shot write", lambda: step(one_shot_spec(), "Write.")),
-        ("plan review", lambda: step(skill("plan"), "Review in a fresh agent.")),
-        ("rules gate", lambda: skill("rules").split("- **The gate.**", 1)[1]),
+        ("plan review", plan_review_step),
+        ("rules gate", lambda: rules_bullet("The gate")),
     ],
 )
 def test_fix_steps_run_the_ripple_check(name: str, text: Callable[[], str]) -> None:
@@ -254,7 +258,7 @@ def test_build_fixes_review_fails_and_merge_gate_feedback() -> None:
 
 def test_plan_fixes_review_fails_and_plan_gate_feedback() -> None:
     """`craft:plan` runs the ripple check after a review FAIL and gate feedback."""
-    text = step(skill("plan"), "Review in a fresh agent.")
+    text = plan_review_step()
     assert "owner feedback at the plan gate" in text
     assert "PR comment" in text
 

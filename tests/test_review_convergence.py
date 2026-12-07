@@ -10,9 +10,15 @@ from tests.skill_text import (
     RULES,
     build_review,
     findings,
+    follow_up_review,
+    glossary_row,
+    layout,
+    plan_review_step,
     reviewer_task,
+    ripple_check,
     section,
     skill,
+    spec_one_shot_step,
     step,
 )
 
@@ -20,34 +26,6 @@ from tests.skill_text import (
 def spec_review() -> str:
     """Return the text of `rules/spec-review.md`."""
     return (RULES / "spec-review.md").read_text(encoding="utf-8")
-
-
-def one_shot_step(name: str) -> str:
-    """Return the numbered item `name` of the One-shot loop of `craft:spec`."""
-    return step(section(skill("spec"), "One-shot"), name)
-
-
-def plan_review_step() -> str:
-    """Return step 9 of `craft:plan`: the task and what follows it."""
-    return step(skill("plan"), "Review in a fresh agent.")
-
-
-def ripple_check() -> str:
-    """Return the **Ripple check** section of `findings.md`."""
-    return section(findings(), "Ripple check")
-
-
-def follow_up_review() -> str:
-    """Return the **Follow-up review** section of `findings.md`."""
-    return section(findings(), "Follow-up review")
-
-
-def glossary_row(term: str) -> str:
-    """Return the meaning of `term` in `GLOSSARY.md`."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
-    return next(
-        line for line in glossary.splitlines() if line.startswith(f"| {term} |")
-    )
 
 
 # Criterion 1: the repo search and the sibling check in Full review.
@@ -195,7 +173,7 @@ def test_ripple_check_defines_the_gate_cycle_and_its_round() -> None:
     ("name", "text"),
     [
         ("spec step 6", lambda: step(skill("spec"), "Spec review.")),
-        ("one-shot step 3", lambda: one_shot_step("Write.")),
+        ("one-shot step 3", lambda: spec_one_shot_step("Write.")),
         ("plan step 9", plan_review_step),
     ],
 )
@@ -224,7 +202,7 @@ def test_the_round_is_not_a_failed_attempt() -> None:
 
 def test_one_shot_writer_fixes_fix_findings() -> None:
     """One-shot step 4 lets the spec writer fix each `fix` finding."""
-    text = one_shot_step("Review.")
+    text = spec_one_shot_step("Review.")
     assert "Let the spec writer fix each `fix` finding as step 6 says" in text
 
 
@@ -242,7 +220,7 @@ def test_spec_step_asks_ask_findings_before_the_gate() -> None:
 
 def test_one_shot_asks_before_ready_to_build() -> None:
     """Review focus 2: the one-shot grill asks before **Ready to build**."""
-    text = one_shot_step("Review.")
+    text = spec_one_shot_step("Review.")
     assert (
         "ask each `ask` finding as a grill round before the ticket moves to "
         "**Ready to build**" in text
@@ -272,16 +250,6 @@ def test_at_the_gate_lists_decide_and_fix_findings() -> None:
     assert '"approve" keeps the spec or plan as it is' in text
     assert "a reply with numbers takes those answers as feedback" in text
     assert "turn any of them into feedback" not in text
-
-
-def test_merge_gate_keeps_its_three_lists() -> None:
-    """The merge gate is unchanged."""
-    text = section(findings(), "At the gate")
-    assert (
-        "**Lens findings**, then **Non-blocking findings** for the `spec` "
-        "findings, then **Proposed rules**" in text
-    )
-    assert "The owner can turn any lens or non-blocking finding into feedback" in text
 
 
 @pytest.mark.parametrize(
@@ -369,7 +337,6 @@ def test_stop_rule_does_not_touch_lessons_or_copied_items() -> None:
         "This rule does not touch a `lesson` that you write from owner feedback, "
         "or a finding or **For the replan check** item that you copy forward" in text
     )
-    assert "also copies each earlier `lens` and `lesson` finding forward" in text
     assert "writes the new lessons of the owner feedback" in text
 
 
@@ -400,6 +367,7 @@ def test_build_review_checks_each_places_row() -> None:
     """A row whose meaning the PR does not carry is a blocking `spec` finding."""
     functional = build_review().split("- The **Technical part**", 1)[0]
     assert "the **Places** rows" in functional
+    assert "the gallery, scope, project rule changes, and bugs." in functional
     assert (
         "A **Places** row whose meaning the PR does not carry is a blocking "
         "`spec` finding" in functional
@@ -445,12 +413,12 @@ def test_glossary_has_the_changed_and_new_terms() -> None:
     for tag in ("`fix`", "`ask`", "`decide`"):
         assert tag in non_blocking, tag
     assert "The plan-scope spec review uses no tags" in non_blocking
-    assert "the new decisions of the fix" in glossary_row("Follow-up review")
     assert "the consequence check" in glossary_row("Ripple check")
     assert "new states and edge cases" in glossary_row("Consequence check")
     assert "one round for `fix` findings" in glossary_row("Gate cycle")
     assert "with the exact new sentence" in glossary_row("Places table")
     assert "the **Paths** rows, the **Places** rows" in glossary_row("Functional part")
+    assert "scope, project rule changes, and bugs." in glossary_row("Functional part")
 
 
 def test_adr_records_the_fix_rule() -> None:
@@ -475,9 +443,8 @@ def test_review_lists_the_places_rows_it_checked() -> None:
     full = section(findings(), "Full review")
     listed = full.split("- List what you checked", 1)[1].split("\n", 1)[0]
     assert "each Places row" in listed
-    layout = build_review().split("### Layout", 1)[1].split("\n### ", 1)[0]
-    functional = layout.split("`### Functional part`", 1)[1].split("\n2. ", 1)[0]
-    assert "each **Places** row" in functional
+    assert "each **Places** row" in layout()
+    assert "the scope, project rule changes, and bugs." in layout()
 
 
 def test_missing_places_row_is_a_fix_finding_in_ticket_scope_only() -> None:

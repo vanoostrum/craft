@@ -1,10 +1,10 @@
 # Review rubric
 
-Rubric version: 2
+Rubric version: 4
 Phase: review
 Applies to: tickets with a spec
 
-Did craft's review phase do its job? The review phase is `craft:review`: a fresh reviewer checks a PR against its spec, and posts its review as a PR comment that ends with a verdict line. The audit judges how the review worked (`docs/adr/0010`). It may read the code as evidence of what the review saw or missed, but it never proposes a fix to the code. The per-ticket checks judge the full review, the first review of the PR. Follow-up reviews count only in Findings rounds. Blind spots counts the escapes that an audit judge traces to the review phase.
+Did craft's review phase do its job? The review phase is `craft:review`: a fresh reviewer checks a PR against its spec, and posts its review as a PR comment that ends with a verdict line. The audit judges how the review worked (`docs/adr/0010`). It may read the code as evidence of what the review saw or missed, but it never proposes a fix to the code. The per-ticket checks judge the full review, the first review of the PR. Follow-up reviews count only in Findings rounds, Finding labels, and Blocking outcomes. Blind spots counts the escapes that an audit judge traces to the review phase.
 
 ## Items
 
@@ -39,7 +39,22 @@ Fail: The review checked only the criteria.
 
 Kind: Measure
 Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`.
-Score: `scripts/rounds.py` prints two values: Rounds until PASS, the review rounds up to the first PASS, and Blocking per round, the blocking findings per round. Each is a median per craft version. A PR with verdict lines but no PASS gets its count of verdict lines and "no PASS". A PR with no verdict line, such as a review from before craft 2.9.0, is "no data".
+Score: `scripts/rounds.py` prints four values: Rounds until PASS, the review rounds up to and with the first PASS; Blocking per round, the blocking findings per round; Failed round 1, 1 when the first verdict line is a FAIL, else 0; and Five or more rounds, 1 when 5 or more rounds come up to and with the first PASS, else 0. Rounds after the first PASS, from merge gate feedback, do not count. A PR with verdict lines but no PASS counts all its verdict lines, and gets "no PASS". A PR with no verdict line, such as a review from before craft 2.9.0, is "no data". Each value reads higher as worse: a round is one more review of the same PR. The mean of Failed round 1 and of Five or more rounds is the share of tickets.
+Aggregate: Rounds until PASS mean, Failed round 1 mean, Five or more rounds mean
+
+### Finding labels
+
+Kind: Measure
+Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`: the build reviews and their follow-up reviews.
+Score: `scripts/labels.py`, with the command `labels`, prints seven values, each the number of the PR's build review findings with that label: spec, rule, lens, lesson (project), lesson (stack), lesson (shared), and pre-existing. Each finding counts once: a blocking finding at its `fixed` or `dropped` line under **Earlier blocking findings**, or in **Blocking** of the latest review when that review is a FAIL; a non-blocking finding from **Non-blocking** of the latest review only, because a follow-up review copies it forward. A `gone` finding counts nowhere. Each value but pre-existing reads higher as worse: every finding is a problem that the build let through, and every lesson is a missing rule. Pre-existing counts bugs that were in the code before the PR, and does not judge the build. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line. A ticket whose earliest review ran before Review rubric version 4 has no data for pre-existing: its value is `null`.
+Aggregate: spec mean, rule mean, lens mean, lesson (project) mean, lesson (stack) mean, lesson (shared) mean, pre-existing mean
+
+### Blocking outcomes
+
+Kind: Measure
+Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`: the build follow-up reviews.
+Score: `scripts/labels.py`, with the command `outcomes`, prints four values, each the number of outcome lines with that word under **Earlier blocking findings**, over all follow-up reviews of the PR: Fixed, Dropped, Kept, and Still open. A finding that is `still open` twice counts twice. A PR that passed in its full review gets 0 for each. Each value reads higher as worse: every outcome line is a round of fixing. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line.
+Aggregate: Fixed mean, Dropped mean, Kept mean, Still open mean
 
 ### Process logic
 
