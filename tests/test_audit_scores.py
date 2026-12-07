@@ -187,7 +187,7 @@ def test_one_row_per_rubric_version_craft_version_and_item(tmp_path: Path) -> No
         ("2.10.0", "Process logic"),
         *(("all", item) for item in items),
     ]
-    assert {r["Rubric version"] for r in table(out)} == {"3"}
+    assert {r["Rubric version"] for r in table(out)} == {"4"}
 
 
 def test_a_check_row_shows_its_share_and_counts(tmp_path: Path) -> None:
@@ -326,7 +326,7 @@ def test_the_last_audit_value_comes_from_the_same_row(tmp_path: Path) -> None:
 def test_another_rubric_version_gives_dashes(tmp_path: Path) -> None:
     """Scores are compared only within one rubric version."""
     first = scores(tmp_path, [ticket(1, judged("2.9.0"))])
-    older = first.replace("| Review | 3 |", "| Review | 1 |")
+    older = first.replace("| Review | 4 |", "| Review | 1 |")
     second = scores(tmp_path, [ticket(2, judged("2.9.0"))], previous=older)
     assert {r["At last audit"] for r in table(second)} == {"—"}
 
@@ -550,7 +550,7 @@ def test_an_escape_row_is_a_rate_per_searched_ticket(tmp_path: Path) -> None:
     )
     blind = row(out, "2.9.2", BLIND_SPOTS)
     assert (blind["Rubric version"], blind["Judged"], blind["Value"]) == (
-        "3",
+        "4",
         "4",
         "0.25",
     )
@@ -563,8 +563,8 @@ def test_each_phase_with_no_escape_item_gets_a_no_rubric_row(
     """Q3: plan, spec, and build; the review phase has Blind spots."""
     out = scores(tmp_path, [], escapes=escapes([searched(1), searched(2)], []))
     assert escape_rows(out) == [
-        ("Review", "3", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
-        ("Review", "3", "all", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "4", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "4", "all", BLIND_SPOTS, "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "all", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: spec", "2", "0.00", "—"),

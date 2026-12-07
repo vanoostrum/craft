@@ -115,6 +115,28 @@ def load_script(path: Path) -> ModuleType:
     return module
 
 
+def adr(name: str) -> str:
+    """Return the text of the ADR whose file name starts with `name`."""
+    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
+
+
+def review_rubric() -> str:
+    """Return the text of the audit's Review rubric."""
+    return (SKILLS / "audit" / "rubrics" / "review.md").read_text(encoding="utf-8")
+
+
+def unjudged() -> tuple[str, ...]:
+    """Return `UNJUDGED` of the audit's `patterns.py`: the values with no trend."""
+    script = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
+    return tuple(str(name) for name in script.UNJUDGED)
+
+
+def in_order(text: str, parts: tuple[str, ...]) -> bool:
+    """Return whether each part is in `text`, in this order."""
+    positions = [text.find(part) for part in parts]
+    return -1 not in positions and positions == sorted(positions)
+
+
 def list_items(text: str) -> list[str]:
     """Return the text of each top-level `- ` bullet line of `text`, in order."""
     return [line[2:] for line in text.splitlines() if line.startswith("- ")]

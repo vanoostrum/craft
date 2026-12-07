@@ -31,6 +31,7 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Share audit script helpers.** A helper that two scripts in `plugins/craft/skills/audit/scripts/` need, such as reading a JSON file or parsing a time, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/81
 - **Share release and CI script helpers.** A helper that two scripts in `.github/scripts/` or `.claude/skills/*/scripts/` need, such as reading the last release tag, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/85
 - **One source for a fact in a script and in skill text.** When skill text states a fact that a script also holds, such as a list of paths or the files that a module holds, the script is the one source, and a test fails when the skill text and the script differ in either direction. Source: lesson, https://github.com/vanoostrum/craft/pull/85
+- **One helper per text part.** `tests/skill_text.py` holds one helper for each kind of text part, such as a `###` subsection, and a new helper reuses or extends the one that is there. Source: lesson, https://github.com/vanoostrum/craft/pull/86
 
 ## In CLAUDE.md
 

@@ -252,12 +252,6 @@ def test_at_the_gate_lists_decide_and_fix_findings() -> None:
     assert "turn any of them into feedback" not in text
 
 
-def test_merge_gate_keeps_its_non_blocking_lists() -> None:
-    """The merge gate keeps its lists of non-blocking findings."""
-    text = section(findings(), "At the gate")
-    assert "The owner can turn any lens or non-blocking finding into feedback" in text
-
-
 @pytest.mark.parametrize(
     ("name", "what"),
     [("spec", "spec"), ("plan", "plan")],

@@ -14,6 +14,7 @@ from tests.skill_text import (
     GLOSSARY,
     ROOT,
     VERIFY_SKILL,
+    adr,
     before_task,
     build_review,
     bullet,
@@ -26,13 +27,6 @@ from tests.skill_text import (
     skill,
     step,
     subsection,
-)
-
-ADR = (
-    ROOT
-    / "docs"
-    / "adr"
-    / "0016-the-build-review-reads-the-project-rules-from-the-base-branch.md"
 )
 
 
@@ -240,7 +234,7 @@ def test_the_glossary_project_rules_are_read_from_the_base() -> None:
 
 def test_adr_0016_records_the_choice() -> None:
     """Criterion 9: ADR 0016 holds the decision, its reason, and the rejected option."""
-    text = ADR.read_text(encoding="utf-8")
+    text = adr("0016")
     assert text.startswith(
         "# The build review reads the project rules from the base branch\n"
     )

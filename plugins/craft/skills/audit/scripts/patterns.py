@@ -27,7 +27,8 @@ it.
   last audit, when the previous report's same row was also higher than its own
   last audit. This row and the previous report's row each need Judged of at
   least 3, and all three values must be numbers. The Phase score and check rows
-  give no trend.
+  give no trend, and neither does a value that does not judge the craft
+  process: `Finding labels: pre-existing`.
 
 It prints nothing when there is no pattern.
 
@@ -53,7 +54,7 @@ now is `no data (no result since release)` and Moved is `no data`. Else
 Moved is `not released` before a release, else `better`, `worse`, or `same`
 (higher is worse for a measure or an escape rate, lower is worse for a check,
 and fail is worse than partial, partial worse than pass), or `no data` when a
-value is not a number or a result.
+value is not a number or a result, or does not judge the craft process.
 """
 
 import json
@@ -88,6 +89,11 @@ COLUMNS = (
     "Value now",
     "Moved",
 )
+
+
+# Measure values that count something other than the craft process, so a rise
+# is neither better nor worse: the Review rubric's pre-existing bugs.
+UNJUDGED = ("Finding labels: pre-existing",)
 
 
 @dataclass(frozen=True)
@@ -215,9 +221,15 @@ def check(row: Row) -> str | None:
     return f"{failing} of {row.judged} tickets fail or partial"
 
 
+def can_trend(row: Row) -> bool:
+    """Whether a row can give a trend: an audit-wide measure or escape row."""
+    audit_wide = row.craft_version == ALL and not row.per_version
+    return audit_wide and not row.check and row.item not in UNJUDGED
+
+
 def trend(row: Row, previous: dict[tuple[str, str, str, str], Row]) -> str | None:
     """Return the why of a trend pattern, or None."""
-    if row.craft_version != ALL or row.check or row.per_version:
+    if not can_trend(row):
         return None
     before = previous.get(row.key)
     if before is None or not judged(row) or not judged(before):
@@ -311,11 +323,14 @@ def moved(proposals: list[dict[str, object]], now: list[Row], ran: set[str]) -> 
             == (rubric, version, proposal["item"])
         )
         released = proposal["released"]
-        movement = (
-            "not released"
-            if released is None
-            else moved_value(proposal["value_at_proposal"], current, check=is_check)
-        )
+        if released is None:
+            movement = "not released"
+        elif proposal["item"] in UNJUDGED:
+            movement = NO_DATA
+        else:
+            movement = moved_value(
+                proposal["value_at_proposal"], current, check=is_check
+            )
         cells_ = (
             str(proposal["ticket"]),
             str(proposal["title"]),
