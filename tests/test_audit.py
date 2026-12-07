@@ -8,7 +8,7 @@ scripts have their own tests.
 
 import re
 
-from tests.skill_text import ROOT, SKILLS, section
+from tests.skill_text import ROOT, SKILLS, item, section
 
 AUDIT = SKILLS / "audit"
 
@@ -950,8 +950,7 @@ REVIEWER_CASE_NOTE = (
 
 def reviewer_case_bullet() -> str:
     """Return the **Reviewer case ticket** bullet of step 11 **Escapes**."""
-    text = step("Escapes")
-    return text.split("- **Reviewer case ticket.**", 1)[1].split("\n    - **", 1)[0]
+    return item(step("Escapes"), "Reviewer case ticket.")
 
 
 def test_the_reviewer_case_bullet_follows_the_escape_trace() -> None:

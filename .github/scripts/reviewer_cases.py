@@ -9,7 +9,8 @@ repo root. Every path below is relative to it.
   case when a watched path changed. On any other PR it compares `<base sha>`
   with the head, and runs only the case folders that the PR changes. It writes
   `run`, `reason`, and `cases` to `$GITHUB_OUTPUT`, and the line
-  `run=<true|false> — <reason>` to its output and the job summary. It fails
+  `run=<true|false> — <reason>` to its output and the job summary. The highest
+  tag comes from `release_prep.py`, so it reads the tags on `origin`. It fails
   when the secret `ANTHROPIC_API_KEY` is empty and a run is due.
 - `score --expected <a,b> <result.json> ...`: print the `## Reviewer cases`
   section from the files that `claude plugin eval --json` writes. A case passes
@@ -22,14 +23,15 @@ repo root. Every path below is relative to it.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 from eval_scores import case_runs
 from evals_gate import changed_files, key_missing
@@ -46,7 +48,11 @@ WATCHED = (
     "plugins/craft/skills/rules/models.md",
     f"{CASES}/",
 )
-TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
+# The release script owns the lookup of the last release tag.
+RELEASE_PREP = (
+    Path(__file__).resolve().parents[2]
+    / ".claude/skills/release/scripts/release_prep.py"
+)
 # A row of the case table in the `verify` skill: | `<case>` | <kind> | ...
 KIND_ROW = re.compile(r"^\| `([^`]+)` \| (escape|clean) \|", re.MULTILINE)
 PASSED = {"escape": "caught", "clean": "passed"}
@@ -69,25 +75,32 @@ def write_lines(variable: str, lines: Iterable[str]) -> None:
             file.writelines(f"{line}\n" for line in lines)
 
 
-def case_folders() -> list[str]:
-    """Return the names of the case folders of the set, sorted."""
-    if not CASES.is_dir():
+def case_folders(root: Path = Path()) -> list[str]:
+    """Return the names of the case folders of the set under `root`, sorted."""
+    folder = root / CASES
+    if not folder.is_dir():
         return []
-    return sorted(p.name for p in CASES.iterdir() if p.is_dir() and p.name != RESULTS)
+    return sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name != RESULTS)
+
+
+def release_prep() -> ModuleType:
+    """Load the release script `release_prep.py`."""
+    spec = importlib.util.spec_from_file_location("release_prep", RELEASE_PREP)
+    if spec is None or spec.loader is None:
+        message = f"cannot load {RELEASE_PREP}"
+        raise ImportError(message)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def last_tag() -> str | None:
-    """Return the highest `vX.Y.Z` tag of the repo, by version order."""
-    tags = subprocess.run(
-        ["git", "tag", "--list", "v*"],  # noqa: S607
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-    versions = [
-        (tuple(map(int, m.groups())), t) for t in tags if (m := TAG.fullmatch(t))
-    ]
-    return max(versions)[1] if versions else None
+    """Return the highest `vX.Y.Z` tag on `origin`, as the release script finds it."""
+    prep = release_prep()
+    try:
+        return f"v{prep.show(prep.last_tag())}"
+    except prep.ReleaseStopError:
+        return None
 
 
 def release_decision() -> tuple[bool, str, list[str]]:

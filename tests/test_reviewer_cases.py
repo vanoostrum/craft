@@ -15,13 +15,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import REVIEWER_CASES as SCRIPT
+from tests.skill_text import REVIEWER_EVALS as CASES
+from tests.skill_text import VERIFY_SKILL as VERIFY
 from tests.skill_text import git
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / ".github" / "scripts" / "reviewer_cases.py"
 KEY = "ANTHROPIC_API_KEY"
-CASES = Path("plugins/craft/reviewer-evals")
-VERIFY = Path(".claude/skills/verify/SKILL.md")
 # A watched path of Decision 1 that is not a case folder.
 REVIEW_SKILL = "plugins/craft/skills/review/SKILL.md"
 
@@ -57,16 +56,30 @@ def commit(repo: Path, message: str) -> str:
 # Criterion 3: `gate`.
 
 
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
-    """Return a git repo with one base commit, tagged `v2.9.0` and `v2.10.0`."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    git(root, "init", "-q", "-b", "dev")
+def new_repo(tmp_path: Path, name: str) -> Path:
+    """Return a clone of a bare `origin`, with one base commit on `dev`."""
+    origin = tmp_path / f"{name}.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "dev", str(origin))
+    root = tmp_path / name
+    git(tmp_path, "clone", "-q", str(origin), str(root))
+    git(root, "checkout", "-q", "-b", "dev")
     write(root, "README.md")
     commit(root, "base")
-    git(root, "tag", "v2.9.0")
-    git(root, "tag", "v2.10.0")
+    return root
+
+
+def tag(repo: Path, name: str) -> None:
+    """Tag the head as `name`, here and on `origin`, as a release does."""
+    git(repo, "tag", name)
+    git(repo, "push", "-q", "origin", name)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """Return a repo whose base commit is tagged `v2.9.0` and `v2.10.0`."""
+    root = new_repo(tmp_path, "repo")
+    tag(root, "v2.9.0")
+    tag(root, "v2.10.0")
     return root
 
 
@@ -128,7 +141,7 @@ def test_a_release_with_a_reviewer_change_runs_every_case(repo: Path) -> None:
     write(repo, CASES / "b-case" / "prompt.md")
     write(repo, CASES / "a-case" / "prompt.md")
     commit(repo, "cases")
-    git(repo, "tag", "v2.11.0")
+    tag(repo, "v2.11.0")
     write(repo, "plugins/craft/skills/rules/findings.md")
     commit(repo, "findings")
     result, output, summary = gate(repo, "unused", "main")
@@ -157,7 +170,7 @@ def test_each_watched_path_starts_a_release_run(repo: Path, watched: str) -> Non
     """Decision 1: a change to any watched path runs the set before a release."""
     write(repo, CASES / "a-case" / "prompt.md")
     commit(repo, "case")
-    git(repo, "tag", "v2.11.0")
+    tag(repo, "v2.11.0")
     write(repo, watched, "changed\n")
     commit(repo, "watched")
     result, output, _ = gate(repo, "unused", "main")
@@ -173,7 +186,7 @@ def test_other_plugin_paths_do_not_start_a_release_run(repo: Path, other: str) -
     """A path next to the watched ones, such as the spec review, starts no run."""
     write(repo, CASES / "a-case" / "prompt.md")
     commit(repo, "case")
-    git(repo, "tag", "v2.11.0")
+    tag(repo, "v2.11.0")
     write(repo, other)
     commit(repo, "other")
     _, output, _ = gate(repo, "unused", "main")
@@ -184,21 +197,19 @@ def test_the_highest_tag_is_found_by_version_order(repo: Path) -> None:
     """`v2.10.0` is after `v2.9.0`, also when a later commit has `v2.9.1`."""
     write(repo, REVIEW_SKILL)
     commit(repo, "review")
-    git(repo, "tag", "v2.9.1")
+    tag(repo, "v2.9.1")
     _, output, _ = gate(repo, "unused", "main")
     assert outputs(output)["reason"] == "the reviewer set has no cases"
     write(repo, "docs/b.md")
     commit(repo, "docs")
-    git(repo, "tag", "v2.10.1")
+    tag(repo, "v2.10.1")
     _, output, _ = gate(repo, "unused", "main")
     assert outputs(output)["reason"] == "no reviewer change since v2.10.1"
 
 
 def test_a_release_before_the_first_tag_runs_every_case(tmp_path: Path) -> None:
-    """With no `vX.Y.Z` tag yet, there is nothing to compare: every case runs."""
-    root = tmp_path / "untagged"
-    root.mkdir()
-    git(root, "init", "-q", "-b", "dev")
+    """With no `vX.Y.Z` tag on `origin`, there is nothing to compare: all cases run."""
+    root = new_repo(tmp_path, "untagged")
     write(root, CASES / "a-case" / "prompt.md")
     commit(root, "case")
     _, output, _ = gate(root, "unused", "main")

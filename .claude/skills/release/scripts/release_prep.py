@@ -2,12 +2,18 @@
 """Do the fixed local steps of a craft release.
 
 Usage: `python3 .claude/skills/release/scripts/release_prep.py <command>`, in a
-checkout of the craft repo. It uses only `git`. The GitHub calls stay with the
-agent that runs the release skill.
+checkout of the craft repo. It uses `git`, and `gh api` only to read the
+`reviewer-cases` job. The other GitHub calls stay with the agent that runs the
+release skill.
 
 - `status`: the start checks, the last tag, the `dev` version, and the PRs.
 - `bump <patch|minor|major|X.Y.Z> <branch>`: the bump commit, pushed.
 - `wait-tag <version>`: wait until `origin` has the tag `v<version>`.
+- `reviewer-cases <head sha> <out>`: wait for the job `reviewer-cases` of the
+  `dev` to `main` PR, read its log, and write its gate line `run=false` as the
+  release note line, or the `## Reviewer cases` section that `Score` printed.
+  It exits 1, with the run link, when the job did not complete in time or
+  failed before it printed the gate line or the section.
 
 The last tag is the highest `vX.Y.Z` tag on `origin`.
 """
@@ -19,11 +25,19 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 PLUGIN_JSON = Path("plugins/craft/.claude-plugin/plugin.json")
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 TAG_REF = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)")
 PR_SUFFIX = re.compile(r"^(?P<subject>.*) \(#(?P<number>\d+)\)$")
+REPO = "vanoostrum/craft"
+REVIEWER_JOB = "reviewer-cases"
+# The gate line of the job (`docs/adr/0015`), and the time stamp of a log line.
+GATE_LINE = re.compile(r"run=(true|false) — (.+)")
+STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\S+Z ")
+SECTION = "## Reviewer cases"
+LAST_SECTION_LINE = "Clean cases passed:"
 
 type Version = tuple[int, int, int]
 
@@ -177,6 +191,56 @@ def wait_tag(version: str, timeout: float, interval: float) -> None:
         time.sleep(interval)
 
 
+def gh_api(endpoint: str) -> str:
+    """Return the output of `gh api <endpoint>`."""
+    return subprocess.run(  # noqa: S603 - the endpoint is built from fixed parts.
+        ["gh", "api", endpoint],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+def reviewer_check(sha: str) -> dict[str, Any] | None:
+    """Return the check run `reviewer-cases` of commit `sha`, if it has one."""
+    runs = json.loads(gh_api(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100"))
+    return next((r for r in runs["check_runs"] if r["name"] == REVIEWER_JOB), None)
+
+
+def reviewer_result(log: str, link: str) -> str:
+    """Return the note text from the job log: the not-run line or the section."""
+    lines = [STAMP.sub("", line) for line in log.splitlines()]
+    gate = next((m for line in lines if (m := GATE_LINE.fullmatch(line))), None)
+    if gate is None:
+        message = f"{REVIEWER_JOB} failed before it printed the gate line: {link}"
+        raise ReleaseStopError(message)
+    if gate[1] == "false":
+        return f"Reviewer cases: not run — {gate[2]}\n"
+    if SECTION not in lines:
+        message = f"{REVIEWER_JOB} failed before it printed the section: {link}"
+        raise ReleaseStopError(message)
+    start = lines.index(SECTION)
+    end = next(
+        (i for i in range(start, len(lines)) if lines[i].startswith(LAST_SECTION_LINE)),
+        len(lines) - 1,
+    )
+    return "\n".join(lines[start : end + 1]) + "\n"
+
+
+def wait_reviewer_cases(sha: str, out: Path, timeout: float, interval: float) -> None:
+    """Wait for the job `reviewer-cases` of `sha`, then write its result to `out`."""
+    deadline = time.monotonic() + timeout
+    while (check := reviewer_check(sha)) is None or check["status"] != "completed":
+        if time.monotonic() >= deadline:
+            message = f"{REVIEWER_JOB} did not complete in {timeout:g} seconds."
+            raise ReleaseStopError(message)
+        time.sleep(interval)
+    log = gh_api(f"repos/{REPO}/actions/jobs/{check['id']}/logs")
+    result = reviewer_result(log, check["html_url"])
+    out.write_text(result, encoding="utf-8")
+    print(result, end="")  # noqa: T201
+
+
 def arguments() -> argparse.Namespace:
     """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
@@ -193,6 +257,17 @@ def arguments() -> argparse.Namespace:
     wait.add_argument(
         "--interval", type=float, default=5, help="wait (default: 5 seconds)"
     )
+    reviewer = commands.add_parser(
+        "reviewer-cases", help="wait for the reviewer-cases job and read its result"
+    )
+    reviewer.add_argument("sha", help="the head commit of the dev to main PR")
+    reviewer.add_argument("out", type=Path, help="the file for the result")
+    reviewer.add_argument(
+        "--timeout", type=float, default=2100, help="limit (default: 2100 seconds)"
+    )
+    reviewer.add_argument(
+        "--interval", type=float, default=30, help="wait (default: 30 seconds)"
+    )
     return parser.parse_args()
 
 
@@ -204,6 +279,8 @@ def main() -> int:
             status()
         elif args.command == "bump":
             bump(args.part, args.branch)
+        elif args.command == "reviewer-cases":
+            wait_reviewer_cases(args.sha, args.out, args.timeout, args.interval)
         else:
             wait_tag(args.version, args.timeout, args.interval)
     except ReleaseStopError as stop:

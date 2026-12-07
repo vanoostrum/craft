@@ -315,21 +315,21 @@ def test_release_waits_for_reviewer_cases_before_auto_merge() -> None:
 
 
 def test_release_waits_for_the_job_in_the_same_turn() -> None:
-    """The job is not a required check, so the thread polls it, and stops waiting."""
+    """The job is not a required check, so the thread waits for it with a script."""
     text = reviewer_cases()
     assert "It is not a required check" in text
-    assert "/commits/<head sha>/check-runs" in text
-    assert "about every 30 seconds" in text
-    assert "for at most 35 minutes" in text
-    assert "Do not end the turn." in text
-    assert "/actions/jobs/<job id>/logs" in text
+    assert "run `release_prep.py reviewer-cases <head sha> current.md`" in text
+    assert "about every 30 seconds, for at most 35 minutes" in text
+    assert "Run it in the background, because a foreground command stops" in text
+    assert "do not end the turn until it exits." in text
+    assert "When it exits 1, stop as **Stop and ask** says" in text
 
 
 def test_release_note_says_when_the_set_did_not_run() -> None:
     """A gate line `run=false` goes into the note, and the release goes on."""
     text = reviewer_cases()
-    assert "`run=false — <reason>`" in text
-    assert "`Reviewer cases: not run — <reason>`" in text
+    assert "When it writes `Reviewer cases: not run — <reason>`" in text
+    assert "put that line in the release note" in text
 
 
 def test_release_compares_with_the_last_scored_release_note() -> None:

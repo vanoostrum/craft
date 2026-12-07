@@ -9,7 +9,7 @@ The owner's "release" message is the owner's approval for this release: to merge
 
 Do all GitHub work as the owner, with the GitHub tools of the session. Note the time of the owner's message: the release note gives the release time from it. Tell the owner once that the release has started, with the action it approves: "Release started: I will merge the two release PRs, with auto-merge where GitHub allows it." Put each step on the checklist, and reply again only with the result or a stop.
 
-The script `.claude/skills/release/scripts/release_prep.py` does the fixed local steps with `git` only. Run it with `python3` from the repo root.
+The script `.claude/skills/release/scripts/release_prep.py` does the fixed steps with `git`, and reads the `reviewer-cases` job with `gh api`. Run it with `python3` from the repo root.
 
 ## Check the start
 
@@ -44,12 +44,12 @@ Turn on auto-merge with the GitHub tool of the session (`enable_pr_auto_merge`),
 
 The CI job `reviewer-cases` runs the reviewer set on the `dev` to `main` PR (`docs/adr/0015`). It is not a required check, so auto-merge does not wait for it. The thread waits for it instead.
 
-1. In the same turn, read `gh api repos/vanoostrum/craft/commits/<head sha>/check-runs` about every 30 seconds, until the check run `reviewer-cases` has completed, for at most 35 minutes. `<head sha>` is the head commit of the `dev` to `main` PR. Do not end the turn.
-2. Read the job log with `gh api repos/vanoostrum/craft/actions/jobs/<job id>/logs`, where `<job id>` is the `id` of the check run. Leave out the time stamp at the start of each log line.
-3. When the log has the gate line `run=false — <reason>`, the release note says `Reviewer cases: not run — <reason>`. Go on with step 3.
-4. Otherwise save the `## Reviewer cases` section that the step `Score` printed to `current.md` in a scratch directory. The last scored release note is the newest note in `/mnt/project-files/releases/` whose `## Reviewer cases` section has case lines, by version. From the repo root, with `dev` at the head of the PR, run `python3 .github/scripts/reviewer_cases.py compare current.md <last note>`, or without `<last note>` when there is none.
+1. In the same turn, run `release_prep.py reviewer-cases <head sha> current.md`, with `current.md` in a scratch directory. `<head sha>` is the head commit of the `dev` to `main` PR. The script reads the check run `reviewer-cases` about every 30 seconds, for at most 35 minutes, then reads the job log. Run it in the background, because a foreground command stops after 10 minutes, and do not end the turn until it exits.
+2. When it exits 1, stop as **Stop and ask** says, with its message and run link.
+3. When it writes `Reviewer cases: not run — <reason>`, put that line in the release note. Go on with **Merge into `main`**.
+4. Otherwise `current.md` holds the `## Reviewer cases` section that the step `Score` printed. The last scored release note is the newest note in `/mnt/project-files/releases/` whose `## Reviewer cases` section has case lines, by version. From the repo root, with `dev` at the head of the PR, run `python3 .github/scripts/reviewer_cases.py compare current.md <last note>`, or without `<last note>` when there is none.
 5. Write its output under `## Reviewer cases` in the release note.
-6. When `compare` exits 0, go on with step 3. When it exits 1, stop as **Stop and ask** says.
+6. When `compare` exits 0, go on with **Merge into `main`**. When it exits 1, stop as **Stop and ask** says.
 
 ## Stop and ask
 

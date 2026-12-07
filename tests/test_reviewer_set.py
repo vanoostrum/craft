@@ -11,11 +11,18 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, frontmatter, section, subsection
+from tests.skill_text import (
+    REVIEWER_CASES,
+    REVIEWER_EVALS,
+    ROOT,
+    VERIFY_SKILL,
+    frontmatter,
+    list_items,
+    load_script,
+    section,
+    subsection,
+)
 
-REVIEWER_EVALS = ROOT / "plugins" / "craft" / "reviewer-evals"
-VERIFY = ROOT / ".claude" / "skills" / "verify" / "SKILL.md"
-RESULTS = "results"
 ALLOWED_TOOLS = ["Read", "Glob", "Grep", "Skill"]
 FREE_GRADERS = {"tool_used", "regex"}
 LOCAL_COMMAND = (
@@ -37,7 +44,9 @@ CASE_ROW = re.compile(r"^\| `([^`]+)` \| (escape|clean) \| .+ \| .+ \|$", re.MUL
 
 def reviewer_cases(text: str | None = None) -> str:
     """Return the **Reviewer cases** section of the `verify` skill."""
-    return section(text or VERIFY.read_text(encoding="utf-8"), "Reviewer cases")
+    return section(
+        text or (ROOT / VERIFY_SKILL).read_text(encoding="utf-8"), "Reviewer cases"
+    )
 
 
 def table_cases(text: str) -> list[str]:
@@ -45,9 +54,10 @@ def table_cases(text: str) -> list[str]:
     return [name for name, _ in CASE_ROW.findall(text)]
 
 
-def case_folders(root: Path) -> list[Path]:
-    """Return the case folders under `root`: every folder but `results/`."""
-    return sorted(p for p in root.iterdir() if p.is_dir() and p.name != RESULTS)
+def case_folders() -> list[Path]:
+    """Return the case folders of the set, as the job's script finds them."""
+    names = load_script(REVIEWER_CASES).case_folders(ROOT)
+    return [ROOT / REVIEWER_EVALS / name for name in names]
 
 
 def meta_problems(meta: dict[str, object]) -> list[str]:
@@ -105,10 +115,10 @@ ROW = "| `escape-x` | escape | `rule` **Reuse before you write.** | CRAFT-900 |\
 
 def test_the_reviewer_set_folder_has_a_readme_and_no_case() -> None:
     """The set starts empty; its README says what it is and links the section."""
-    readme = (REVIEWER_EVALS / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / REVIEWER_EVALS / "README.md").read_text(encoding="utf-8")
     assert "scores the build review, `craft:review`" in readme
     assert "../../../.claude/skills/verify/SKILL.md#reviewer-cases" in readme
-    assert case_folders(REVIEWER_EVALS) == []
+    assert case_folders() == []
 
 
 def test_local_results_are_ignored() -> None:
@@ -152,9 +162,8 @@ def test_the_section_names_the_app_evidence_of_a_case_pr() -> None:
 def test_the_section_lists_the_watched_paths() -> None:
     """Decision 1: the paths whose change starts a run before a release."""
     text = reviewer_cases()
-    assert [line[3:-1] for line in text.splitlines() if line.startswith("- `")][
-        : len(WATCHED)
-    ] == WATCHED
+    paths = [item.strip("`") for item in list_items(text) if item.startswith("`")]
+    assert paths[: len(WATCHED)] == WATCHED
 
 
 def test_the_section_gives_the_local_command() -> None:
@@ -176,13 +185,13 @@ def test_the_case_table_has_its_columns_and_no_rows() -> None:
 def test_every_case_of_the_set_keeps_the_format() -> None:
     """Each case folder keeps the format, and has one row in the case table."""
     table = reviewer_cases()
-    for folder in case_folders(REVIEWER_EVALS):
+    for folder in case_folders():
         assert case_problems(folder, table) == [], folder.name
 
 
 def test_every_table_row_has_a_case_folder() -> None:
     """A row without a folder names a case that the set does not run."""
-    folders = {p.name for p in case_folders(REVIEWER_EVALS)}
+    folders = {p.name for p in case_folders()}
     assert set(table_cases(reviewer_cases())) <= folders
 
 

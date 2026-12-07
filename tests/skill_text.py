@@ -1,9 +1,12 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Helpers for the tests that read the text of craft's skills and rules."""
 
+import importlib.util
 import re
 import subprocess
+import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import yaml
@@ -29,6 +32,10 @@ PROFILE_SECTIONS = [
     "Metrics",
     "Sources",
 ]
+# The reviewer set and the `verify` skill, relative to a repo root (docs/adr/0015).
+REVIEWER_EVALS = Path("plugins") / "craft" / "reviewer-evals"
+VERIFY_SKILL = Path(".claude") / "skills" / "verify" / "SKILL.md"
+REVIEWER_CASES = ROOT / ".github" / "scripts" / "reviewer_cases.py"
 # The command of the `Metric report` step, in `project-verify` and in CI.
 METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
@@ -51,6 +58,28 @@ def git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
+
+
+def load_script(path: Path) -> ModuleType:
+    """Load a standalone script as a module, with its folder on the import path.
+
+    A script imports its sibling scripts by name, as it does when it runs.
+    """
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(path.parent))
+    return module
+
+
+def list_items(text: str) -> list[str]:
+    """Return the text of each top-level `- ` bullet line of `text`, in order."""
+    return [line[2:] for line in text.splitlines() if line.startswith("- ")]
 
 
 def skill(name: str) -> str:
