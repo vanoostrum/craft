@@ -58,6 +58,7 @@ Not covered by a smoke case:
 - `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`. The suite runs with it off.
 - `reprocess_transcripts.py` (the re-process command, run by hand): pytest covers it in `tests/test_reprocess_transcripts.py`, with a fake `gcloud` and a local bucket.
 - `craft:audit` and its scripts `rubric.py`, `digest.py`, `rounds.py`, `scores.py`, and `patterns.py`: the audit needs Linear and the bucket. pytest covers the skill text, the rubric files, and the scripts in `tests/test_audit*.py`, and a real audit run proves a change to it.
+- `plugins/craft/skills/review/scripts/base_rules.py` (run by **Review in a fresh agent** in `craft:review`): a case cannot run Bash. pytest covers it in `tests/test_base_rules.py`, with a bare `origin` in a temporary folder. Run it by hand from the repo root with `python3 plugins/craft/skills/review/scripts/base_rules.py dev "$(mktemp -d)/base"`.
 - `.github/scripts/reviewer_cases.py` and the CI job `reviewer-cases`: pytest covers them in `tests/test_reviewer_cases.py` and `tests/test_ci.py`. The job runs a reviewer case, as **Reviewer cases** says.
 - Every step that reads or writes Linear or GitHub. The suite cannot reach them (`docs/adr/0001`).
 
@@ -90,7 +91,7 @@ Watched paths:
 A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` and `graders/*.md`, in the form of the smoke case `review-flags-metric-over-threshold`. A reviewer case ticket adds it.
 
 - The front matter of `prompt.md` has `runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, and a `timeout_seconds`.
-- The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub.
+- The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub. It states the rule files, with `docs/engineering.md` and the test seam rule as the base branch holds them, because a case cannot run the `base_rules.py` script.
 - The session writes the fresh reviewer's review itself, and checks each finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
 - The case loads `craft:review` and runs on the `model:` in its header, the **Review** step model. The job passes no `--model`.
 - The graders are free graders only: one `tool_used` grader for `craft:review`, and `regex` graders.

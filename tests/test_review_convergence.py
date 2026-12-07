@@ -367,6 +367,7 @@ def test_build_review_checks_each_places_row() -> None:
     """A row whose meaning the PR does not carry is a blocking `spec` finding."""
     functional = build_review().split("- The **Technical part**", 1)[0]
     assert "the **Places** rows" in functional
+    assert "the gallery, scope, project rule changes, and bugs." in functional
     assert (
         "A **Places** row whose meaning the PR does not carry is a blocking "
         "`spec` finding" in functional
@@ -417,6 +418,7 @@ def test_glossary_has_the_changed_and_new_terms() -> None:
     assert "one round for `fix` findings" in glossary_row("Gate cycle")
     assert "with the exact new sentence" in glossary_row("Places table")
     assert "the **Paths** rows, the **Places** rows" in glossary_row("Functional part")
+    assert "scope, project rule changes, and bugs." in glossary_row("Functional part")
 
 
 def test_adr_records_the_fix_rule() -> None:
@@ -442,6 +444,7 @@ def test_review_lists_the_places_rows_it_checked() -> None:
     listed = full.split("- List what you checked", 1)[1].split("\n", 1)[0]
     assert "each Places row" in listed
     assert "each **Places** row" in layout()
+    assert "the scope, project rule changes, and bugs." in layout()
 
 
 def test_missing_places_row_is_a_fix_finding_in_ticket_scope_only() -> None:

@@ -70,6 +70,34 @@ def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path,
     return origin, repo
 
 
+def write_file(root: Path, path: str | Path, text: str = "x\n") -> None:
+    """Write `text` to `path` under `root`, with its folders."""
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def write_files(root: Path, files: dict[str, str] | dict[Path, str]) -> None:
+    """Write each file of `files` under `root`."""
+    for path, text in files.items():
+        write_file(root, path, text)
+
+
+def commit_all(repo: Path, message: str) -> str:
+    """Commit every change in `repo`, and return the new SHA."""
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "--allow-empty", "-m", message)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def commit_files(
+    repo: Path, files: dict[str, str] | dict[Path, str], message: str
+) -> str:
+    """Write `files` into `repo`, commit every change, and return the new SHA."""
+    write_files(repo, files)
+    return commit_all(repo, message)
+
+
 def load_script(path: Path) -> ModuleType:
     """Load a standalone script as a module, with its folder on the import path.
 
@@ -255,6 +283,12 @@ def quoted_task(text: str) -> str:
     return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
 
 
+def before_task(text: str) -> str:
+    """Return `text` without its quoted task: the lines that do not start with `>`."""
+    lines = text.splitlines()
+    return "\n".join(line for line in lines if not line.strip().startswith(">"))
+
+
 def reviewer_task() -> str:
     """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
     return quoted_task(step(skill("review"), "Review in a fresh agent."))
@@ -282,10 +316,14 @@ def grader_passes(case: str, grader: str, message: str) -> bool:
     return not found if meta.get("match") == "not_contains" else found
 
 
+def bullet_names(text: str) -> list[str]:
+    """Return the bold names of the top-level bullets of `text`, in order."""
+    return [match.group(1) for match in RULE_NAME.finditer(text)]
+
+
 def shared_rule_names() -> list[str]:
     """Return the bold names of the rules in `engineering.md`, in order."""
-    rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
-    return [match.group(1) for match in RULE_NAME.finditer(rules)]
+    return bullet_names(section(SHARED.read_text(encoding="utf-8"), "Rules"))
 
 
 def has_profile_sections(text: str) -> bool:
