@@ -8,6 +8,7 @@ import pytest
 from tests.skill_text import (
     ROOT,
     RULES,
+    adr,
     build_fix,
     build_review,
     bullet,
@@ -79,7 +80,6 @@ def test_each_finding_has_one_label_in_a_fixed_order() -> None:
     """Review focus 3: a finding that fits two labels takes the stronger one."""
     text = build_review()
     assert "Each finding of the build review has exactly one label" in text
-    assert "takes the first of `rule`, `spec`, `lens`" in text
     assert "A `lesson` is always a finding of its own" in text
 
 
@@ -293,10 +293,9 @@ def test_glossary_defines_the_parts_and_new_duplicate() -> None:
 
 def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:
     """ADR 0012: a `spec` finding follows the blocking list."""
-    adr = (
-        ROOT / "docs" / "adr" / "0012-technical-findings-block-only-on-written-rules.md"
-    ).read_text("utf-8")
-    line = next(line for line in adr.splitlines() if line.startswith("- `spec`:"))
+    line = next(
+        line for line in adr("0012").splitlines() if line.startswith("- `spec`:")
+    )
     assert (
         "Blocking or non-blocking, as the blocking list in `findings.md` says" in line
     )

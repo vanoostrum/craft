@@ -4,7 +4,7 @@
 import re
 
 from tests.skill_text import (
-    ROOT,
+    adr,
     build_fix,
     build_review,
     bullet,
@@ -52,11 +52,6 @@ def lesson() -> str:
 def merge_step(name: str) -> str:
     """Return the numbered step of `craft:merge` whose bold name is `name`."""
     return numbered_step(skill("merge"), name)
-
-
-def adr(name: str) -> str:
-    """Return the text of the ADR whose file name starts with `name`."""
-    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
 
 
 # Criterion 1: `craft:rules` names Watched lens feedback.

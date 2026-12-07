@@ -723,7 +723,11 @@ def test_the_pattern_rule() -> None:
     assert "a minor problem counts only as part of a pattern" in text
     assert "is a pattern by itself" in text
     assert "each need Judged of at least 3" in text
-    assert "The Phase score and Check rows give no trend" in text
+    assert (
+        "The Phase score and Check rows give no trend, and neither does the "
+        "`Finding labels: pre-existing` row, which counts bugs from before the PR "
+        "and does not judge the craft process."
+    ) in text
     assert "with one that has no audit-wide rows, there is no trend pattern" in text
 
 
@@ -902,7 +906,8 @@ PROPOSAL_GLOSSARY_ROWS = (
         "| Pattern | A problem that an audit finds across tickets or audits: a check "
         "that fails or is partial on at least 3 audited tickets in one audit; a "
         "measure or escape rate whose audit-wide row is worse than at the last audit, "
-        "two audits in a row; or a Process logic check that fails or is partial at "
+        "two audits in a row, except the pre-existing count, which does not judge "
+        "the craft process; or a Process logic check that fails or is partial at "
         "one or more craft versions, which is one pattern per rubric and item. A "
         "minor problem counts only as part of a pattern. Only a pattern leads to a "
         "proposal. |"

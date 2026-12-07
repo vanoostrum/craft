@@ -239,6 +239,26 @@ def test_a_measure_worse_two_audits_in_a_row_is_a_trend(tmp_path: Path) -> None:
     ]
 
 
+PRE_EXISTING = "Finding labels: pre-existing"
+
+
+def test_a_rising_pre_existing_mean_is_no_trend(tmp_path: Path) -> None:
+    """CRAFT-127: pre-existing counts old bugs, and does not judge the build."""
+    now = scores(measure("4", "3", item=PRE_EXISTING))
+    before = scores(measure("3", "2", item=PRE_EXISTING))
+    assert find(tmp_path, now, before) == []
+
+
+def test_a_pre_existing_proposal_moved_no_data(tmp_path: Path) -> None:
+    """CRAFT-127: a rise of pre-existing is neither better nor worse."""
+    rows = moved(
+        tmp_path,
+        [proposal(7, "0.25", item=PRE_EXISTING)],
+        scores(measure("0.50", item=PRE_EXISTING)),
+    )
+    assert rows[0]["Moved"] == "no data"
+
+
 def test_an_escape_row_worse_two_audits_in_a_row_is_a_trend(tmp_path: Path) -> None:
     """The `No rubric` rows count, and Linear's escapes are undone."""
     row = ("No rubric", "—")

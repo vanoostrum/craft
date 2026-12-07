@@ -12,6 +12,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import review_rubric as review
+from tests.skill_text import rubric_item as item
+
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = ROOT / "plugins" / "craft" / "skills" / "audit"
 RUBRICS = AUDIT / "rubrics"
@@ -80,16 +83,6 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
-
-
-def review() -> str:
-    """Return the text of the Review rubric."""
-    return (RUBRICS / "review.md").read_text(encoding="utf-8")
-
-
-def item(text: str, name: str) -> str:
-    """Return the body of the `### <name>` item of a rubric."""
-    return text.split(f"\n### {name}\n", 1)[1].split("\n### ", 1)[0]
 
 
 # Criterion 4: the rubric file format.
@@ -246,7 +239,7 @@ def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
 
 
 def test_the_review_rubric_header() -> None:
-    """Version 3 since CRAFT-120, the review phase, tickets with a spec only."""
+    """Version 4 since CRAFT-127, the review phase, tickets with a spec only."""
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
@@ -550,21 +543,12 @@ def test_findings_rounds_has_four_values_and_three_means() -> None:
 
 
 def test_finding_labels_and_blocking_outcomes_are_means() -> None:
-    """Decision 11: every value of the two new measures is a mean."""
-    assert aggregate("Finding labels") == [
-        "spec",
-        "rule",
-        "lens",
-        "lesson (project)",
-        "lesson (stack)",
-        "lesson (shared)",
-        "pre-existing",
-    ]
+    """Decision 11; CRAFT-127 checks Finding labels against `labels.py`."""
     assert aggregate("Blocking outcomes") == ["Fixed", "Dropped", "Kept", "Still open"]
 
 
 def test_each_new_value_reads_higher_as_worse() -> None:
-    """Decision 18: the trend patterns apply to the new values as they are."""
+    """Decision 18; CRAFT-127 tests the Finding labels sentence on pre-existing."""
     for name in ("Findings rounds", "Blocking outcomes"):
         assert "Each value reads higher as worse" in item(review(), name), name
 

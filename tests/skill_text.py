@@ -87,6 +87,27 @@ def load_script(path: Path) -> ModuleType:
     return module
 
 
+def adr(name: str) -> str:
+    """Return the text of the ADR whose file name starts with `name`."""
+    return next((ROOT / "docs" / "adr").glob(f"{name}-*.md")).read_text("utf-8")
+
+
+def review_rubric() -> str:
+    """Return the text of the audit's Review rubric."""
+    return (SKILLS / "audit" / "rubrics" / "review.md").read_text(encoding="utf-8")
+
+
+def rubric_item(text: str, name: str) -> str:
+    """Return the body of the `### <name>` item of a rubric."""
+    return text.split(f"\n### {name}\n", 1)[1].split("\n### ", 1)[0]
+
+
+def in_order(text: str, parts: tuple[str, ...]) -> bool:
+    """Return whether each part is in `text`, in this order."""
+    positions = [text.find(part) for part in parts]
+    return -1 not in positions and positions == sorted(positions)
+
+
 def list_items(text: str) -> list[str]:
     """Return the text of each top-level `- ` bullet line of `text`, in order."""
     return [line[2:] for line in text.splitlines() if line.startswith("- ")]

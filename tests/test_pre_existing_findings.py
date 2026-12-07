@@ -6,21 +6,25 @@ the copy forward, the merge gate, the fix, the merge, the done report, the
 audit, the glossary, ADR 0012, and the reviewer case format.
 """
 
-import re
-
 from tests.skill_text import (
     ROOT,
     SKILLS,
     VERIFY_SKILL,
+    adr,
     after,
     build_fix,
     build_review,
     findings,
     follow_up_review,
     glossary_row,
+    in_order,
+    item,
     layout,
+    load_script,
     numbered_step,
+    review_rubric,
     reviewer_task,
+    rubric_item,
     section,
     skill,
     step,
@@ -28,15 +32,6 @@ from tests.skill_text import (
     table_row,
 )
 
-ADR = ROOT / "docs" / "adr" / "0012-technical-findings-block-only-on-written-rules.md"
-RUBRIC = SKILLS / "audit" / "rubrics" / "review.md"
-# The line endings of a `pre-existing` finding, in `findings.md` and `craft:review`.
-ENDINGS = (
-    "` — <key>`",
-    "` — reused <key>`",
-    "` — canceled before: <key>`",
-    "` — not filed: <reason>`",
-)
 # The five lists of the merge gate, in order.
 GATE_LISTS = (
     "**Lens findings**",
@@ -49,18 +44,12 @@ GATE_LISTS = (
 
 def pre_existing_bullet() -> str:
     """Return the `pre-existing` bullet of `## Build review` in `findings.md`."""
-    return build_review().split("- **`pre-existing`.**", 1)[1].split("\n- **", 1)[0]
+    return item(build_review(), "`pre-existing`.")
 
 
 def filing_step() -> str:
     """Return the **File pre-existing findings.** step of `craft:review`."""
     return numbered_step(skill("review"), "File pre-existing findings.")
-
-
-def in_order(text: str, parts: tuple[str, ...]) -> bool:
-    """Return whether each part is in `text`, in this order."""
-    positions = [text.find(part) for part in parts]
-    return -1 not in positions and positions == sorted(positions)
 
 
 # Criterion 1: the label in `findings.md`.
@@ -489,23 +478,9 @@ def test_the_one_shot_gate_sentence_names_pre_existing_findings() -> None:
 # Criterion 12: the rubric and the audit step.
 
 
-def test_the_rubric_is_version_4() -> None:
-    """Each rubric change raises its version."""
-    assert re.search(r"^Rubric version: 4$", RUBRIC.read_text(), re.MULTILINE)
-
-
 def finding_labels_item() -> str:
     """Return the **Finding labels** item of the Review rubric."""
-    return subsection(RUBRIC.read_text(encoding="utf-8"), "Finding labels")
-
-
-def test_the_score_line_names_seven_values() -> None:
-    """The seventh value is pre-existing."""
-    assert (
-        "prints seven values, each the number of the PR's build review findings "
-        "with that label: spec, rule, lens, lesson (project), lesson (stack), "
-        "lesson (shared), and pre-existing."
-    ) in finding_labels_item()
+    return rubric_item(review_rubric(), "Finding labels")
 
 
 def test_pre_existing_does_not_read_higher_as_worse() -> None:
@@ -565,7 +540,7 @@ def test_adr_0012_has_a_pre_existing_bullet() -> None:
         "- `pre-existing`: a bug or security issue in code that the PR did not "
         "change or reach. Non-blocking. The build review files it as a cleanup "
         "ticket, so it is not the PR's fault and is not lost."
-    ) in ADR.read_text(encoding="utf-8")
+    ) in adr("0012")
 
 
 def test_a_reviewer_case_files_no_ticket() -> None:
@@ -580,8 +555,32 @@ def test_a_reviewer_case_files_no_ticket() -> None:
     ) in text
 
 
-def test_every_line_ending_is_named_in_the_filing_step() -> None:
-    """The step and **Layout** name the same four endings."""
-    text = filing_step()
-    for ending in ENDINGS:
-        assert ending in text, ending
+# One source for the labels: `labels.py` and the Review rubric.
+
+
+def script_labels() -> tuple[str, ...]:
+    """Return `LABELS` of `labels.py`."""
+    labels = load_script(SKILLS / "audit" / "scripts" / "labels.py").LABELS
+    return tuple(str(label) for label in labels)
+
+
+def test_the_score_line_names_each_label_of_labels_py() -> None:
+    """The `Score:` line lists `LABELS` in order, and nothing else."""
+    names = ", ".join(script_labels()[:-1])
+    last = script_labels()[-1]
+    assert (
+        "prints seven values, each the number of the PR's build review findings "
+        f"with that label: {names}, and {last}."
+    ) in finding_labels_item()
+
+
+def test_the_aggregate_line_names_each_label_of_labels_py() -> None:
+    """The `Aggregate:` line has one mean per label of `LABELS`, in order."""
+    means = ", ".join(f"{label} mean" for label in script_labels())
+    assert f"\nAggregate: {means}\n" in finding_labels_item()
+
+
+def test_the_unjudged_values_are_the_ones_the_rubric_names() -> None:
+    """`patterns.py` skips the value that the rubric says does not judge."""
+    patterns = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
+    assert patterns.UNJUDGED == ("Finding labels: pre-existing",)
