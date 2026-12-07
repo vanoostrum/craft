@@ -29,6 +29,8 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Skill parts through one helper.** A test reads a step, bullet, item, or section of a skill through a helper in `tests/skill_text.py`, such as `numbered_step`, `item`, `bullet`, or `section`, and never splits skill text inline. Source: lesson, https://github.com/vanoostrum/craft/pull/79
 - **One check per doc sentence.** A sentence of a skill or of `GLOSSARY.md` is asserted by one test, and a test in another file does not assert it again. Source: lesson, https://github.com/vanoostrum/craft/pull/80
 - **Share audit script helpers.** A helper that two scripts in `plugins/craft/skills/audit/scripts/` need, such as reading a JSON file or parsing a time, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/81
+- **Share release and CI script helpers.** A helper that two scripts in `.github/scripts/` or `.claude/skills/*/scripts/` need, such as reading the last release tag, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/85
+- **One source for a fact in a script and in skill text.** When skill text states a fact that a script also holds, such as a list of paths or the files that a module holds, the script is the one source, and a test fails when the skill text and the script differ in either direction. Source: lesson, https://github.com/vanoostrum/craft/pull/85
 
 ## In CLAUDE.md
 
