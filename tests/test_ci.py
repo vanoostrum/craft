@@ -164,6 +164,8 @@ REVIEWER_COMMAND = (
 )
 # The version whose `claude plugin eval --help` lists `--eval-dir`.
 CLAUDE_CODE = "@anthropic-ai/claude-code@2.1.337"
+# Decision 2: a stuck run ends after this many minutes.
+JOB_MINUTES = 30
 
 
 def reviewer_step(name: str) -> dict[str, Any]:
@@ -176,7 +178,7 @@ def test_reviewer_cases_runs_on_pull_requests_for_at_most_30_minutes() -> None:
     reviewer = job("reviewer-cases")
     assert reviewer["name"] == "reviewer-cases"
     assert reviewer["if"] == "github.event_name == 'pull_request'"
-    assert reviewer["timeout-minutes"] == 30
+    assert reviewer["timeout-minutes"] == JOB_MINUTES
 
 
 def test_reviewer_cases_checks_out_the_history_and_the_tags() -> None:
@@ -204,7 +206,9 @@ def test_reviewer_cases_runs_its_steps_in_order_after_the_gate() -> None:
 
 def test_reviewer_cases_installs_the_pinned_cli() -> None:
     """The job pins the Claude Code version that has `--eval-dir`."""
-    assert f"npm install -g {CLAUDE_CODE}" in reviewer_step("Install Claude Code")["run"]
+    assert (
+        f"npm install -g {CLAUDE_CODE}" in reviewer_step("Install Claude Code")["run"]
+    )
 
 
 def test_reviewer_cases_runs_the_set_with_a_cap_of_3_dollars() -> None:

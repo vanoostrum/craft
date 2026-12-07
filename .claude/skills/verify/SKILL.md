@@ -70,6 +70,52 @@ A case is a folder in `plugins/craft/evals/` with `prompt.md` and `graders/*.md`
 - Set `runs: 1`, a low `max_turns`, and a `timeout_seconds`.
 - Prefer free graders: `tool_used`, `tool_order`, `regex`. Use at most one `llm` grader per case, because a wavering judge makes `evals` flaky at the threshold of 1.0.
 
+## Reviewer cases
+
+The reviewer set in `plugins/craft/reviewer-evals/` scores `craft:review` (`docs/adr/0015`). It is not part of the smoke suite. The CI job `reviewer-cases` runs the whole set on the `dev` to `main` PR of a release, when a PR since the last tag changed a watched path. On a PR to `dev`, it runs only the case folders that the PR changes. A case that does not pass runs once more in the same job.
+
+Watched paths:
+
+- `plugins/craft/skills/review/`
+- `plugins/craft/skills/rules/SKILL.md`
+- `plugins/craft/skills/rules/findings.md`
+- `plugins/craft/skills/rules/engineering.md`
+- `plugins/craft/skills/rules/profiles/`
+- `plugins/craft/skills/rules/models.md`
+- `plugins/craft/reviewer-evals/`
+
+### Case format
+
+A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` and `graders/*.md`, in the form of the smoke case `review-flags-metric-over-threshold`. A reviewer case ticket adds it.
+
+- The front matter of `prompt.md` has `runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, and a `timeout_seconds`.
+- The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub.
+- The session writes the fresh reviewer's review itself, and checks each finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
+- The case loads `craft:review` and runs on the `model:` in its header, the **Review** step model. The job passes no `--model`.
+- The graders are free graders only: one `tool_used` grader for `craft:review`, and `regex` graders.
+  - An escape case passes when the posted verdict line starts with `FAIL`, and a numbered finding line that does not contain `— dropped:` names the case's place and label.
+  - A clean case passes when the posted verdict line is `PASS — 0 blocking, <m> non-blocking`.
+- The case holds only synthetic code or craft's own text (`docs/adr/0009`).
+
+A cloud session cannot run `claude plugin eval`. The app evidence of a reviewer case PR is the `reviewer-cases` job summary on that PR.
+
+### Run a case locally
+
+From the repo root:
+
+```bash
+env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1
+```
+
+Add `--case <name>` to run one case. The results go to `plugins/craft/reviewer-evals/results/`, which is in `.gitignore`.
+
+### Cases
+
+When you add a reviewer case, add its row here. Kind is `escape` or `clean`. Should catch is the label and the rule or check that the review must name, or `nothing` for a clean case. Source is the reviewer case ticket.
+
+| Case | Kind | Should catch | Source |
+|---|---|---|---|
+
 ## Try a step by hand
 
 Start a terminal session on this branch's plugin, and run a step on a live ticket:
