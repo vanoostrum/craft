@@ -377,17 +377,32 @@ def test_reviewer_cases_stops_when_the_job_failed_before_it_scored(
     assert written == ""
 
 
-@pytest.mark.parametrize("status", ["in_progress", None])
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        ("in_progress", f"reviewer-cases did not complete in 1 seconds: {RUN_URL}"),
+        (
+            None,
+            (
+                "reviewer-cases did not start in 1 seconds: "
+                f"no pull request run on {HEAD}."
+            ),
+        ),
+    ],
+)
 def test_reviewer_cases_gives_up_at_its_limit(
-    tmp_path: Path, status: str | None
+    tmp_path: Path, status: str | None, message: str
 ) -> None:
-    """A job that runs on, or never starts, stops the release at the limit."""
+    """A job that runs on, or never starts, stops the release at the limit.
+
+    A job that started gives its run link; one that never started has none.
+    """
     env = fake_github(tmp_path, status)
     start = time.monotonic()
     result, _ = reviewer_cases(tmp_path, env, "--timeout", "1", "--interval", "0.2")
     assert result.returncode == 1
     assert time.monotonic() - start < 5  # noqa: PLR2004 - "within a few seconds".
-    assert "reviewer-cases did not complete in 1 seconds" in output(result)
+    assert message in output(result)
     polls = int((Path(env["FAKE_GH"]) / "polls").read_text())
     assert polls > 1
 

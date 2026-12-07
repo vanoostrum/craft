@@ -45,7 +45,7 @@ Turn on auto-merge with the GitHub tool of the session (`enable_pr_auto_merge`),
 The CI job `reviewer-cases` runs the reviewer set on the `dev` to `main` PR (`docs/adr/0015`). It is not a required check, so auto-merge does not wait for it. The thread waits for it instead.
 
 1. In the same turn, run `release_prep.py reviewer-cases <head sha> current.md`, with `current.md` in a scratch directory. `<head sha>` is the head commit of the `dev` to `main` PR. The script reads the pull request's check run `reviewer-cases`, not the skipped run of the push to `dev`, about every 30 seconds, for at most 35 minutes, then reads the job log. Run it in the background, because a foreground command stops after 10 minutes, and do not end the turn until it exits.
-2. When it exits 1, stop as **Stop and ask** says, with its message and run link.
+2. When it exits 1, stop as **Stop and ask** says, with its message. The message holds the run link when the job started.
 3. When it writes `Reviewer cases: not run — <reason>`, put that line in the release note. Go on with **Merge into `main`**.
 4. Otherwise `current.md` holds the `## Reviewer cases` section that the step `Score` printed. The last scored release note is the newest note in `/mnt/project-files/releases/` whose `## Reviewer cases` section has case lines, by version. From the repo root, with `dev` at the head of the PR, run `python3 .github/scripts/reviewer_cases.py compare current.md <last note>`, or without `<last note>` when there is none.
 5. Write its output under `## Reviewer cases` in the release note.
@@ -61,7 +61,7 @@ On every stop, turn off auto-merge on each open release PR (`disable_pr_auto_mer
 - `wait-tag` fails, as step 5 says, or the `release` workflow failed. Give the run link;
 - GitHub refuses a merge, for example because a rule wants a review;
 - `compare` finds a regression or an `error`: name each `Regression:` and `Error:` line;
-- `reviewer-cases` failed before it printed the gate line or the section, or did not complete in 30 minutes: name the job, and give its run link.
+- `reviewer-cases` failed before it printed the gate line or the section, or did not start or complete in 30 minutes: name the job, and give its run link when the script printed one.
 
 The owner's "release anyway" turns on auto-merge with a merge commit after a stop for `reviewer-cases`, and the release goes on from step 4. The release note adds `Released anyway: <cases or reason>`. Any other reply keeps the release stopped.
 

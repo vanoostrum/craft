@@ -348,7 +348,10 @@ def test_release_compares_with_the_last_scored_release_note() -> None:
 
 def test_release_stops_on_a_regression_an_error_or_a_failed_job() -> None:
     """A stop in **Stop and ask** names the cases or the job."""
-    assert "When it exits 1, stop as **Stop and ask** says" in reviewer_cases()
+    assert (
+        "When it exits 1, stop as **Stop and ask** says, with its message. The "
+        "message holds the run link when the job started."
+    ) in reviewer_cases()
     stops = section(release_skill(), "Stop and ask")
     assert (
         "`compare` finds a regression or an `error`: name each `Regression:` and "
@@ -356,7 +359,8 @@ def test_release_stops_on_a_regression_an_error_or_a_failed_job() -> None:
     ) in stops
     assert (
         "`reviewer-cases` failed before it printed the gate line or the section, "
-        "or did not complete in 30 minutes: name the job, and give its run link"
+        "or did not start or complete in 30 minutes: name the job, and give its "
+        "run link when the script printed one"
     ) in stops
 
 

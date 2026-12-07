@@ -12,8 +12,10 @@ release skill.
 - `reviewer-cases <head sha> <out>`: wait for the job `reviewer-cases` of the
   `dev` to `main` PR, read its log, and write its gate line `run=false` as the
   release note line, or the `## Reviewer cases` section that `Score` printed.
-  It exits 1, with the run link, when the job did not complete in time or
-  failed before it printed the gate line or the section.
+  It exits 1 when the job failed before it printed the gate line or the
+  section, or did not complete in time, with the run link. When no pull
+  request run started in time, there is no run link: the message names the
+  commit instead.
 
 The last tag is the highest `vX.Y.Z` tag on `origin`.
 """
@@ -240,13 +242,24 @@ def reviewer_result(log: str, link: str) -> str:
     return "\n".join(lines[start : end + 1]) + "\n"
 
 
+def timeout_message(check: dict[str, Any] | None, sha: str, timeout: float) -> str:
+    """Return why the wait ended: the run link, or the commit without a run."""
+    if check is None:
+        return (
+            f"{REVIEWER_JOB} did not start in {timeout:g} seconds: "
+            f"no pull request run on {sha}."
+        )
+    return (
+        f"{REVIEWER_JOB} did not complete in {timeout:g} seconds: {check['html_url']}"
+    )
+
+
 def wait_reviewer_cases(sha: str, out: Path, timeout: float, interval: float) -> None:
     """Wait for the job `reviewer-cases` of `sha`, then write its result to `out`."""
     deadline = time.monotonic() + timeout
     while (check := reviewer_check(sha)) is None or check["status"] != "completed":
         if time.monotonic() >= deadline:
-            message = f"{REVIEWER_JOB} did not complete in {timeout:g} seconds."
-            raise ReleaseStopError(message)
+            raise ReleaseStopError(timeout_message(check, sha, timeout))
         time.sleep(interval)
     log = gh_api(f"repos/{REPO}/actions/jobs/{check['id']}/logs")
     result = reviewer_result(log, check["html_url"])

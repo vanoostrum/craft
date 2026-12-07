@@ -17,6 +17,9 @@ repo root. Every path below is relative to it.
   when any of its runs passes. It is `error` when every run ended in an error,
   or when no file holds it. A case's kind comes from the table in
   **Reviewer cases** of the `verify` skill.
+- `budget <results folder>`: print the dollars that the job may still spend:
+  its cap of $3 minus the `costUsd` of every result file in the folder. It
+  exits 1 when nothing is left, so no further run starts.
 - `compare <current.md> [<previous.md>]`: compare a `score` section with the
   `## Reviewer cases` section of the last scored release note. It exits 1 on a
   regression or an `error`.
@@ -64,6 +67,8 @@ COUNT_LINE = re.compile(
     r"^(Escape cases caught|Clean cases passed): (\d+ of \d+)", re.MULTILINE
 )
 DASH = "—"
+# Decision 2: one job spends at most this, over all its runs.
+CAP = 3
 
 
 def write_lines(variable: str, lines: Iterable[str]) -> None:
@@ -200,6 +205,21 @@ def score(expected: list[str], files: list[str]) -> int:
     return 0
 
 
+def budget(folder: Path) -> int:
+    """Print what is left of the job's cap; exit 1 when nothing is left."""
+    files = sorted(folder.glob("*.json")) if folder.is_dir() else []
+    spent = sum(
+        json.loads(path.read_text(encoding="utf-8")).get("costUsd") or 0
+        for path in files
+    )
+    left = CAP - spent
+    if left <= 0:
+        print(f"No budget left: the runs spent ${spent:.2f} of ${CAP}.")  # noqa: T201
+        return 1
+    print(f"{left:.2f}")  # noqa: T201
+    return 0
+
+
 def reviewer_section(text: str) -> str:
     """Return the `## Reviewer cases` section of `text`, or all of it."""
     if "## Reviewer cases\n" not in text:
@@ -271,6 +291,7 @@ def main() -> int:
     scoring = commands.add_parser("score")
     scoring.add_argument("--expected", required=True)
     scoring.add_argument("results", nargs="+")
+    commands.add_parser("budget").add_argument("folder", type=Path)
     comparing = commands.add_parser("compare")
     comparing.add_argument("current")
     comparing.add_argument("previous", nargs="?")
@@ -280,6 +301,8 @@ def main() -> int:
     if args.command == "score":
         expected = [name for name in args.expected.split(",") if name]
         return score(expected, args.results)
+    if args.command == "budget":
+        return budget(args.folder)
     return compare(args.current, args.previous)
 
 

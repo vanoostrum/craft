@@ -139,16 +139,19 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CASES: ${{ steps.gate.outputs.cases }}
+        # Each run gets what is left of the job's $3 (`budget`), so the cap
+        # holds over all runs, also when a PR to `dev` runs cases one by one.
         run: |
           mkdir -p reviewer-results
           eval_set() {
-            env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd 3 "$@" || true
+            left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || { echo "$left"; return 1; }
+            env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd "$left" "$@" || true
           }
           if [ "$GITHUB_BASE_REF" = main ]; then
             eval_set --json reviewer-results/first.json
           else
             for case in ${CASES//,/ }; do
-              eval_set --case "$case" --json "reviewer-results/first-$case.json"
+              eval_set --case "$case" --json "reviewer-results/first-$case.json" || break
             done
           fi
       - name: Second run
@@ -160,12 +163,7 @@ jobs:
         run: |
           again=$(python3 .github/scripts/reviewer_cases.py score --expected "$CASES" reviewer-results/*.json | sed -nE 's/^- (.+): (missed|blocked|error)$/\1/p')
           for case in $again; do
-            spent=$(jq -s 'map(.costUsd // 0) | add // 0' reviewer-results/*.json)
-            left=$(awk -v spent="$spent" 'BEGIN { printf "%.2f", 3 - spent }')
-            if awk -v left="$left" 'BEGIN { exit !(left <= 0) }'; then
-              echo "No budget left for a second run of $case."
-              break
-            fi
+            left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || { echo "$left"; break; }
             env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd "$left" --case "$case" --json "reviewer-results/second-$case.json" || true
           done
       - name: Score

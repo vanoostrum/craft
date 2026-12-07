@@ -29,15 +29,6 @@ LOCAL_COMMAND = (
     "env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir "
     "reviewer-evals --trust-plugin --no-publish --ablation none --runs 1"
 )
-WATCHED = [
-    "plugins/craft/skills/review/",
-    "plugins/craft/skills/rules/SKILL.md",
-    "plugins/craft/skills/rules/findings.md",
-    "plugins/craft/skills/rules/engineering.md",
-    "plugins/craft/skills/rules/profiles/",
-    "plugins/craft/skills/rules/models.md",
-    "plugins/craft/reviewer-evals/",
-]
 TABLE_HEADER = "| Case | Kind | Should catch | Source |"
 CASE_ROW = re.compile(r"^\| `([^`]+)` \| (escape|clean) \| .+ \| .+ \|$", re.MULTILINE)
 
@@ -159,11 +150,15 @@ def test_the_section_names_the_app_evidence_of_a_case_pr() -> None:
     ) in reviewer_cases()
 
 
-def test_the_section_lists_the_watched_paths() -> None:
-    """Decision 1: the paths whose change starts a run before a release."""
+def test_the_section_lists_the_watched_paths_of_the_gate() -> None:
+    """Decision 1: the section lists the paths that the gate watches, in order.
+
+    The gate's `WATCHED` is the one list; the gate tests check each path.
+    """
+    watched = list(load_script(REVIEWER_CASES).WATCHED)
     text = reviewer_cases()
     paths = [item.strip("`") for item in list_items(text) if item.startswith("`")]
-    assert paths[: len(WATCHED)] == WATCHED
+    assert paths[: len(watched)] == watched
 
 
 def test_the_section_gives_the_local_command() -> None:

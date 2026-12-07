@@ -162,6 +162,12 @@ REVIEWER_COMMAND = (
     "claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin "
     "--no-publish --ablation none --runs 1"
 )
+# Decision 2: each run gets what is left of the job's $3, so the job spends at
+# most $3 over all its runs, on a PR to `main` and on a PR to `dev`.
+BUDGET = (
+    "left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || "
+    '{ echo "$left";'
+)
 # The version whose `claude plugin eval --help` lists `--eval-dir`.
 CLAUDE_CODE = "@anthropic-ai/claude-code@2.1.337"
 # Decision 2: a stuck run ends after this many minutes.
@@ -212,10 +218,16 @@ def test_reviewer_cases_installs_the_pinned_cli() -> None:
 
 
 def test_reviewer_cases_runs_the_set_with_a_cap_of_3_dollars() -> None:
-    """The set runs from its own folder, with the upload hook off and JSON results."""
+    """The set runs from its own folder, with the upload hook off and JSON results.
+
+    Each first run gets what is left of the job's $3, also when a PR to `dev`
+    runs several cases one by one.
+    """
     run = reviewer_step("Reviewer set")
     assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run["run"]
-    assert "--max-cost-usd 3" in run["run"]
+    assert BUDGET in run["run"]
+    assert '--max-cost-usd "$left"' in run["run"]
+    assert "--max-cost-usd 3" not in run["run"]
     assert "--json reviewer-results/" in run["run"]
     assert "--model" not in run["run"]
     assert run["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
@@ -238,8 +250,11 @@ def test_reviewer_cases_runs_each_case_that_did_not_pass_once_more() -> None:
     assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run
     assert '--case "$case"' in run
     assert '--json "reviewer-results/second-$case.json"' in run
-    # The second run spends only what is left of the $3.
-    assert "costUsd" in run
+    # The second run spends only what is left of the $3, and `budget` reads
+    # the results itself, so a job whose first runs wrote nothing still scores.
+    assert BUDGET in run
+    assert '--max-cost-usd "$left"' in run
+    assert "jq" not in run
     assert "--model" not in run
     assert second["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
 

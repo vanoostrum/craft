@@ -420,6 +420,48 @@ def test_score_needs_a_table_row_for_each_case(root: Path, tmp_path: Path) -> No
     assert "stray" in result.stderr
 
 
+# Criterion 4: `budget`, the job's $3 cap over every run (Decision 2).
+
+
+def budget(
+    tmp_path: Path, costs: list[float | None]
+) -> subprocess.CompletedProcess[str]:
+    """Write one result file per cost into `results/`, and run `budget` on it."""
+    folder = tmp_path / "results"
+    folder.mkdir()
+    for number, cost in enumerate(costs):
+        result: dict[str, object] = {"cases": []}
+        if cost is not None:
+            result["costUsd"] = cost
+        (folder / f"r{number}.json").write_text(json.dumps(result), encoding="utf-8")
+    return run(tmp_path, "budget", str(folder))
+
+
+def test_budget_gives_the_whole_cap_before_the_first_run(tmp_path: Path) -> None:
+    """No result file yet: the first run gets $3."""
+    result = budget(tmp_path, [])
+    assert (result.returncode, result.stdout) == (0, "3.00\n")
+
+
+def test_budget_gives_what_every_earlier_run_left(tmp_path: Path) -> None:
+    """Each run, first or second, gets $3 minus what all earlier runs spent."""
+    result = budget(tmp_path, [1.2, 0.5, None])
+    assert (result.returncode, result.stdout) == (0, "1.30\n")
+
+
+def test_budget_stops_when_the_cap_is_spent(tmp_path: Path) -> None:
+    """At $3 spent no run starts, and the reason goes to the log."""
+    result = budget(tmp_path, [2.0, 1.0])
+    assert result.returncode == 1
+    assert result.stdout == "No budget left: the runs spent $3.00 of $3.\n"
+
+
+def test_budget_without_a_results_folder_gives_the_whole_cap(tmp_path: Path) -> None:
+    """A job whose first run wrote nothing still gets its whole cap."""
+    result = run(tmp_path, "budget", str(tmp_path / "missing"))
+    assert (result.returncode, result.stdout) == (0, "3.00\n")
+
+
 # Criterion 6: `compare`.
 
 PREVIOUS = """\
