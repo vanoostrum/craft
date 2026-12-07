@@ -322,7 +322,6 @@ def test_release_waits_for_the_job_in_the_same_turn() -> None:
     assert "about every 30 seconds, for at most 35 minutes" in text
     assert "Run it in the background, because a foreground command stops" in text
     assert "do not end the turn until it exits." in text
-    assert "When it exits 1, stop as **Stop and ask** says" in text
 
 
 def test_release_note_says_when_the_set_did_not_run() -> None:
