@@ -207,34 +207,59 @@ def reviewer_section(text: str) -> str:
     return text.split("## Reviewer cases\n", 1)[1].split("\n## ", 1)[0]
 
 
-def compare(current_file: str, previous_file: str | None) -> int:
-    """Print the release note section, and exit 1 on a regression or an error."""
-    current = reviewer_section(Path(current_file).read_text(encoding="utf-8"))
-    previous = ""
-    if previous_file is not None:
-        previous = reviewer_section(Path(previous_file).read_text(encoding="utf-8"))
-    now = dict(CASE_LINE.findall(current))
-    before = dict(CASE_LINE.findall(previous))
+def read_section(file: str | None) -> str:
+    """Return the `## Reviewer cases` section of a file, or nothing without one."""
+    if file is None:
+        return ""
+    return reviewer_section(Path(file).read_text(encoding="utf-8"))
+
+
+def case_lines(now: dict[str, str], before: dict[str, str]) -> list[str]:
+    """Return a line per current case, with ` (new)` on a new case that fails."""
     passing = set(PASSED.values())
-    lines = [
+    return [
         f"- {name}: {word}"
         + (" (new)" if name not in before and word not in passing else "")
         for name, word in now.items()
     ]
+
+
+def stop_lines(now: dict[str, str], before: dict[str, str]) -> list[str]:
+    """Return the `Regression:` and `Error:` lines that stop a release."""
+    passing = set(PASSED.values())
+    failing = set(FAILED.values())
     regressions = [
-        n for n, w in now.items() if before.get(n) in passing and w in FAILED.values()
+        f"Regression: {name}"
+        for name, word in now.items()
+        if before.get(name) in passing and word in failing
     ]
-    errors = [name for name, word in now.items() if word == ERROR]
-    folders = set(case_folders())
-    removed = [name for name in before if name not in folders]
-    stops = [f"Regression: {n}" for n in regressions] + [f"Error: {n}" for n in errors]
-    blocks = [lines, stops, [f"Removed: {', '.join(removed)}"] if removed else []]
+    return regressions + [f"Error: {n}" for n, w in now.items() if w == ERROR]
+
+
+def count_lines(current: str, previous: str, before: dict[str, str]) -> list[str]:
+    """Return the current count lines, each with the count of the last release."""
     last = dict(COUNT_LINE.findall(previous)) if before else {}
-    counts = [
+    return [
         f"{label}: {value} (last: {last.get(label, DASH)})"
         for label, value in COUNT_LINE.findall(current)
     ]
-    print("\n\n".join("\n".join(b) for b in [*blocks, counts] if b))  # noqa: T201
+
+
+def compare(current_file: str, previous_file: str | None) -> int:
+    """Print the release note section, and exit 1 on a regression or an error."""
+    current = read_section(current_file)
+    previous = read_section(previous_file)
+    now = dict(CASE_LINE.findall(current))
+    before = dict(CASE_LINE.findall(previous))
+    stops = stop_lines(now, before)
+    removed = [name for name in before if name not in set(case_folders())]
+    blocks = [
+        case_lines(now, before),
+        stops,
+        [f"Removed: {', '.join(removed)}"] if removed else [],
+        count_lines(current, previous, before),
+    ]
+    print("\n\n".join("\n".join(block) for block in blocks if block))  # noqa: T201
     return 1 if stops else 0
 
 

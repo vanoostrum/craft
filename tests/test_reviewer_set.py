@@ -50,29 +50,33 @@ def case_folders(root: Path) -> list[Path]:
     return sorted(p for p in root.iterdir() if p.is_dir() and p.name != RESULTS)
 
 
-def case_problems(folder: Path, table: str) -> list[str]:
-    """Return what breaks the case format in one case folder, or nothing."""
-    problems: list[str] = []
-    meta = frontmatter(folder / "prompt.md")
-    if meta.get("runs") != 1:
-        problems.append("runs is not 1")
+def meta_problems(meta: dict[str, object]) -> list[str]:
+    """Return what breaks the front matter of a case's `prompt.md`."""
+    problems = [] if meta.get("runs") == 1 else ["runs is not 1"]
     if meta.get("allowed_tools") != ALLOWED_TOOLS:
         problems.append("allowed_tools is not [Read, Glob, Grep, Skill]")
-    problems += [
+    return problems + [
         f"no {key}" for key in ("max_turns", "timeout_seconds") if key not in meta
     ]
-    graders = [frontmatter(path) for path in sorted(folder.glob("graders/*.md"))]
-    if any(g.get("type") not in FREE_GRADERS for g in graders):
-        problems.append("a grader is not tool_used or regex")
-    reviews = [
-        g
-        for g in graders
-        if g.get("type") == "tool_used" and g.get("input_match") == "craft:review"
-    ]
-    if len(reviews) != 1 or [g for g in graders if g.get("type") == "tool_used"] != (
-        reviews
-    ):
+
+
+def grader_problems(graders: list[dict[str, object]]) -> list[str]:
+    """Return what breaks the graders of a case: free graders, one for the skill."""
+    types = [g.get("type") for g in graders]
+    problems = (
+        [] if set(types) <= FREE_GRADERS else ["a grader is not tool_used or regex"]
+    )
+    tools = [g for g in graders if g.get("type") == "tool_used"]
+    if [g.get("input_match") for g in tools] != ["craft:review"]:
         problems.append("not exactly one tool_used grader, for craft:review")
+    return problems
+
+
+def case_problems(folder: Path, table: str) -> list[str]:
+    """Return what breaks the case format in one case folder, or nothing."""
+    graders = [frontmatter(path) for path in sorted(folder.glob("graders/*.md"))]
+    problems = meta_problems(frontmatter(folder / "prompt.md"))
+    problems += grader_problems(graders)
     if table_cases(table).count(folder.name) != 1:
         problems.append("not exactly one row in the case table")
     return problems
