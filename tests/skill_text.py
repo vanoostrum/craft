@@ -97,9 +97,10 @@ def review_rubric() -> str:
     return (SKILLS / "audit" / "rubrics" / "review.md").read_text(encoding="utf-8")
 
 
-def rubric_item(text: str, name: str) -> str:
-    """Return the body of the `### <name>` item of a rubric."""
-    return text.split(f"\n### {name}\n", 1)[1].split("\n### ", 1)[0]
+def unjudged() -> tuple[str, ...]:
+    """Return `UNJUDGED` of the audit's `patterns.py`: the values with no trend."""
+    script = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
+    return tuple(str(name) for name in script.UNJUDGED)
 
 
 def in_order(text: str, parts: tuple[str, ...]) -> bool:

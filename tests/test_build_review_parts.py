@@ -76,8 +76,8 @@ def test_labels_have_their_severity() -> None:
     assert "Always non-blocking" in rows["`lesson`"]
 
 
-def test_each_finding_has_one_label_in_a_fixed_order() -> None:
-    """Review focus 3: a finding that fits two labels takes the stronger one."""
+def test_each_finding_has_one_label() -> None:
+    """Review focus 3: one label per finding, and a lesson stands alone."""
     text = build_review()
     assert "Each finding of the build review has exactly one label" in text
     assert "A `lesson` is always a finding of its own" in text

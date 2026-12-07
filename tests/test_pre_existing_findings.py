@@ -24,12 +24,12 @@ from tests.skill_text import (
     numbered_step,
     review_rubric,
     reviewer_task,
-    rubric_item,
     section,
     skill,
     step,
     subsection,
     table_row,
+    unjudged,
 )
 
 # The five lists of the merge gate, in order.
@@ -480,17 +480,19 @@ def test_the_one_shot_gate_sentence_names_pre_existing_findings() -> None:
 
 def finding_labels_item() -> str:
     """Return the **Finding labels** item of the Review rubric."""
-    return rubric_item(review_rubric(), "Finding labels")
+    return subsection(review_rubric(), "Finding labels")
 
 
-def test_pre_existing_does_not_read_higher_as_worse() -> None:
-    """It counts old bugs, not the build's own."""
-    assert (
-        "Each value but pre-existing reads higher as worse: every finding is a "
-        "problem that the build let through, and every lesson is a missing rule. "
-        "Pre-existing counts bugs that were in the code before the PR, and does "
-        "not judge the build."
-    ) in finding_labels_item()
+def test_the_unjudged_value_does_not_read_higher_as_worse() -> None:
+    """The rubric names each value of `patterns.py` `UNJUDGED` as not worse."""
+    for name in unjudged():
+        value = name.removeprefix("Finding labels: ")
+        assert (
+            f"Each value but {value} reads higher as worse: every finding is a "
+            "problem that the build let through, and every lesson is a missing "
+            "rule. Pre-existing counts bugs that were in the code before the PR, "
+            "and does not judge the build."
+        ) in finding_labels_item()
 
 
 def test_the_audit_gives_no_data_for_pre_existing_before_version_4() -> None:
@@ -578,9 +580,3 @@ def test_the_aggregate_line_names_each_label_of_labels_py() -> None:
     """The `Aggregate:` line has one mean per label of `LABELS`, in order."""
     means = ", ".join(f"{label} mean" for label in script_labels())
     assert f"\nAggregate: {means}\n" in finding_labels_item()
-
-
-def test_the_unjudged_values_are_the_ones_the_rubric_names() -> None:
-    """`patterns.py` skips the value that the rubric says does not judge."""
-    patterns = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
-    assert patterns.UNJUDGED == ("Finding labels: pre-existing",)
