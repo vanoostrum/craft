@@ -295,3 +295,76 @@ def test_adr_0004_replaces_the_tag_pin() -> None:
     assert "git-subdir" in adr
     assert "Craft is installed only as an account plugin" in adr
     assert "Superseded by `docs/adr/0004`" in ADR_0003.read_text(encoding="utf-8")
+
+
+# CRAFT-126 criteria 7 and 8: the release waits for `reviewer-cases`.
+
+
+def reviewer_cases() -> str:
+    """Return the **Reviewer cases** section of the release skill."""
+    return section(release_skill(), "Reviewer cases")
+
+
+def test_release_waits_for_reviewer_cases_before_auto_merge() -> None:
+    """Step 3 opens the PR, waits for the job, and only then turns on auto-merge."""
+    merge = step("Merge into `main`")
+    wait = merge.index("Wait for the `reviewer-cases` job on that PR")
+    assert merge.index("open the `dev` to `main` PR") < wait
+    assert wait < merge.index("turn on auto-merge with a merge commit")
+    assert "as **Reviewer cases** says" in merge
+
+
+def test_release_waits_for_the_job_in_the_same_turn() -> None:
+    """The job is not a required check, so the thread polls it, and stops waiting."""
+    text = reviewer_cases()
+    assert "It is not a required check" in text
+    assert "/commits/<head sha>/check-runs" in text
+    assert "about every 30 seconds" in text
+    assert "for at most 35 minutes" in text
+    assert "Do not end the turn." in text
+    assert "/actions/jobs/<job id>/logs" in text
+
+
+def test_release_note_says_when_the_set_did_not_run() -> None:
+    """A gate line `run=false` goes into the note, and the release goes on."""
+    text = reviewer_cases()
+    assert "`run=false — <reason>`" in text
+    assert "`Reviewer cases: not run — <reason>`" in text
+
+
+def test_release_compares_with_the_last_scored_release_note() -> None:
+    """Decision 14: the newest note whose `## Reviewer cases` has case lines."""
+    text = reviewer_cases()
+    assert (
+        "the newest note in `/mnt/project-files/releases/` whose "
+        "`## Reviewer cases` section has case lines"
+    ) in text
+    assert (
+        "python3 .github/scripts/reviewer_cases.py compare current.md <last note>"
+    ) in text
+    assert "or without `<last note>` when there is none" in text
+    assert "under `## Reviewer cases` in the release note" in text
+
+
+def test_release_stops_on_a_regression_an_error_or_a_failed_job() -> None:
+    """A stop in **Stop and ask** names the cases or the job."""
+    assert "When it exits 1, stop as **Stop and ask** says" in reviewer_cases()
+    stops = section(release_skill(), "Stop and ask")
+    assert (
+        "`compare` finds a regression or an `error`: name each `Regression:` and "
+        "`Error:` line"
+    ) in stops
+    assert (
+        "`reviewer-cases` failed before it printed the gate line or the section, "
+        "or did not complete in 30 minutes: name the job, and give its run link"
+    ) in stops
+
+
+def test_release_anyway_turns_on_auto_merge_and_is_recorded() -> None:
+    """Only the owner's "release anyway" goes on after a reviewer cases stop."""
+    stops = section(release_skill(), "Stop and ask")
+    assert (
+        'The owner\'s "release anyway" turns on auto-merge with a merge commit'
+    ) in stops
+    assert "`Released anyway: <cases or reason>`" in stops
+    assert "Any other reply keeps the release stopped." in stops

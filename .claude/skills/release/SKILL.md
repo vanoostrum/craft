@@ -31,14 +31,25 @@ Turn on auto-merge with the GitHub tool of the session (`enable_pr_auto_merge`),
 
 1. **Bump.** Run `release_prep.py bump <part or version> <branch>`. It commits `Bump craft to <version>` on the branch from `dev`, and pushes it. Do not run `project-verify`: CI runs the same checks before auto-merge merges. Open the bump PR to `dev`, named `Bump craft to <version>`, and turn on auto-merge with squash.
 2. **Wait for `dev`.** Subscribe to PR activity, and end the turn until the merge event of the bump PR or a failed check. Do not poll. On a failed check, stop as **Stop and ask** says.
-3. **Merge into `main`.** After the bump PR merged, open the `dev` to `main` PR, named `Release craft <version>`, or use the open one. Its body lists the PRs from `release_prep.py status`. Turn on auto-merge with a merge commit. Never squash or rebase it: `main` and `dev` keep the same history.
-4. **Release note.** While CI runs on the `dev` to `main` PR, write `/mnt/project-files/releases/craft-v<version>.md` in the form of the earlier notes there: one paragraph on what the release does, a section per change for the owner, and the release steps with the PR numbers and the tag.
+3. **Merge into `main`.** After the bump PR merged, open the `dev` to `main` PR, named `Release craft <version>`, or use the open one. Its body lists the PRs from `release_prep.py status`. Wait for the `reviewer-cases` job on that PR, as **Reviewer cases** says. When it lets the release go on, turn on auto-merge with a merge commit. Never squash or rebase it: `main` and `dev` keep the same history.
+4. **Release note.** While CI runs on the `dev` to `main` PR, write `/mnt/project-files/releases/craft-v<version>.md` in the form of the earlier notes there: one paragraph on what the release does, a section per change for the owner, the `## Reviewer cases` section from step 3, and the release steps with the PR numbers and the tag.
 5. **Tag.** In the same turn, run `release_prep.py wait-tag <version>`. Do not end the turn for a PR event. After auto-merge merges, the `release` workflow tags the merge commit `v<version>`. Do not push a tag yourself. When `wait-tag` succeeds, add the release time to the note: from the owner's message to the tag.
    When `wait-tag` fails, read the state and the checks of the `dev` to `main` PR, and stop with one reason:
    - A check failed: name that check.
    - The PR did not merge and no check failed: give the PR link, the state of each check, and say whether auto-merge is still on.
    - The PR merged: give the `release` workflow run link.
 6. **Reply.** Give the version, the tag, the two PRs, and the release time, and attach the release note. When the fallback was used, say so and why. Ask the owner to check the craft version in a new thread: this thread cannot see the new version.
+
+## Reviewer cases
+
+The CI job `reviewer-cases` runs the reviewer set on the `dev` to `main` PR (`docs/adr/0015`). It is not a required check, so auto-merge does not wait for it. The thread waits for it instead.
+
+1. In the same turn, read `gh api repos/vanoostrum/craft/commits/<head sha>/check-runs` about every 30 seconds, until the check run `reviewer-cases` has completed, for at most 35 minutes. `<head sha>` is the head commit of the `dev` to `main` PR. Do not end the turn.
+2. Read the job log with `gh api repos/vanoostrum/craft/actions/jobs/<job id>/logs`, where `<job id>` is the `id` of the check run. Leave out the time stamp at the start of each log line.
+3. When the log has the gate line `run=false — <reason>`, the release note says `Reviewer cases: not run — <reason>`. Go on with step 3.
+4. Otherwise save the `## Reviewer cases` section that the step `Score` printed to `current.md` in a scratch directory. The last scored release note is the newest note in `/mnt/project-files/releases/` whose `## Reviewer cases` section has case lines, by version. From the repo root, with `dev` at the head of the PR, run `python3 .github/scripts/reviewer_cases.py compare current.md <last note>`, or without `<last note>` when there is none.
+5. Write its output under `## Reviewer cases` in the release note.
+6. When `compare` exits 0, go on with step 3. When it exits 1, stop as **Stop and ask** says.
 
 ## Stop and ask
 
@@ -48,6 +59,10 @@ On every stop, turn off auto-merge on each open release PR (`disable_pr_auto_mer
 - a required check fails, and one fix on the same PR does not make it green;
 - a PR has a merge conflict;
 - `wait-tag` fails, as step 5 says, or the `release` workflow failed. Give the run link;
-- GitHub refuses a merge, for example because a rule wants a review.
+- GitHub refuses a merge, for example because a rule wants a review;
+- `compare` finds a regression or an `error`: name each `Regression:` and `Error:` line;
+- `reviewer-cases` failed before it printed the gate line or the section, or did not complete in 30 minutes: name the job, and give its run link.
+
+The owner's "release anyway" turns on auto-merge with a merge commit after a stop for `reviewer-cases`, and the release goes on from step 4. The release note adds `Released anyway: <cases or reason>`. Any other reply keeps the release stopped.
 
 Do not retry a refused merge with other flags, and do not push to `main`.
