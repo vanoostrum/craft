@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, git
+from tests.skill_text import ROOT, commit_files, git, write_files
 
 SCRIPT = ROOT / ".claude" / "skills" / "project-verify" / "scripts" / "metric_report.py"
 PYTEST_SETTINGS = """\
@@ -178,26 +178,11 @@ def lines(text: str) -> int:
     return len(text.splitlines())
 
 
-def write(repo: Path, files: dict[str, str]) -> None:
-    """Write each file of `files` into `repo`."""
-    for name, text in files.items():
-        path = repo / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-
-
-def commit(repo: Path, files: dict[str, str], message: str) -> None:
-    """Write `files` into `repo` and commit every change."""
-    write(repo, files)
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", message)
-
-
 def base_repo(repo: Path, files: dict[str, str]) -> Path:
     """Return a repo with `files` committed on `dev`, checked out on `feature`."""
     repo.mkdir(parents=True)
     git(repo, "init", "-q", "-b", "dev")
-    commit(repo, files, "Base")
+    commit_files(repo, files, "Base")
     git(repo, "checkout", "-q", "-b", "feature")
     return repo
 
@@ -260,7 +245,7 @@ def pr_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     git(repo, "mv", "big.py", "moved.py")
     git(repo, "rm", "-q", "other.py")
-    commit(
+    commit_files(
         repo,
         {
             "pyproject.toml": PYTEST_SETTINGS + COVERAGE_SETTINGS,
@@ -411,7 +396,7 @@ def test_the_base_run_has_the_checkouts_node_modules(tmp_path: Path) -> None:
         },
     )
     (repo / "node_modules").mkdir()
-    commit(repo, {"app.py": APP_CHANGED}, "Change")
+    commit_files(repo, {"app.py": APP_CHANGED}, "Change")
     report = run(repo, "--base", "dev")
     assert "Not measured: crap" not in report
     assert row("crap", "app.py:grow", "1.0", "2.1") in report
@@ -429,7 +414,7 @@ def test_a_failing_base_test_leaves_crap_unmeasured(tmp_path: Path) -> None:
             "tests/test_app.py": failing,
         },
     )
-    commit(repo, {"app.py": APP_CHANGED, "tests/test_app.py": TESTS}, "Fix")
+    commit_files(repo, {"app.py": APP_CHANGED, "tests/test_app.py": TESTS}, "Fix")
     report = run(repo, "--base", "dev")
     assert "Not measured: crap — pytest failed at base" in report
     assert "| crap |" not in report
@@ -479,7 +464,7 @@ def test_missing_jscpd_leaves_duplication_unmeasured(tmp_path: Path) -> None:
     copy.mkdir(parents=True)
     shutil.copy(SCRIPT, copy)
     repo = small_repo(tmp_path / "repo")
-    commit(repo, {"app.py": APP_CHANGED}, "Change")
+    commit_files(repo, {"app.py": APP_CHANGED}, "Change")
     report = run(repo, "--base", "dev", script=copy / SCRIPT.name)
     assert "Not measured: duplication — jscpd not installed" in report
     assert "| duplication |" not in report
@@ -493,7 +478,7 @@ def test_missing_jscpd_leaves_duplication_unmeasured(tmp_path: Path) -> None:
 def test_uncommitted_changes_mark_the_head_dirty(tmp_path: Path) -> None:
     """The report measures uncommitted changes, and says so in `Head:`."""
     repo = small_repo(tmp_path / "repo")
-    write(repo, {"app.py": APP_CHANGED})
+    write_files(repo, {"app.py": APP_CHANGED})
     report = run(repo, "--base", "dev")
     assert report.splitlines()[0] == f"Head: {git(repo, 'rev-parse', 'HEAD')}-dirty"
     assert row("complexity", "app.py:grow", 1, 2) in report
@@ -505,7 +490,7 @@ def test_uncommitted_changes_mark_the_head_dirty(tmp_path: Path) -> None:
 def test_a_pr_without_python_changes_has_no_rows(tmp_path: Path) -> None:
     """Most craft PRs change only skill text: the table has no rows."""
     repo = small_repo(tmp_path / "repo")
-    commit(repo, {"README.md": "Skill text.\n"}, "Docs")
+    commit_files(repo, {"README.md": "Skill text.\n"}, "Docs")
     report = run(repo, "--base", "dev")
     assert report.splitlines()[0].startswith("Head: ")
     assert report.splitlines()[1].startswith("Tools: ")

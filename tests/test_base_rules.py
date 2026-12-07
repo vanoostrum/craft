@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.skill_text import SKILLS, git, origin_clone
+from tests.skill_text import SKILLS, commit_files, git, origin_clone, write_files
 
 SCRIPT = SKILLS / "review" / "scripts" / "base_rules.py"
 BASE = "dev"
@@ -24,21 +24,6 @@ CLAUDE = Path("CLAUDE.md")
 USAGE_ERROR = 2
 
 
-def write(repo: Path, files: dict[Path, str]) -> None:
-    """Write each file of `files` in `repo`."""
-    for path, text in files.items():
-        (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        (repo / path).write_text(text, encoding="utf-8")
-
-
-def commit(repo: Path, files: dict[Path, str], message: str) -> str:
-    """Commit `files` in `repo`, and return the commit SHA."""
-    write(repo, files)
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "--allow-empty", "-m", message)
-    return git(repo, "rev-parse", "HEAD")
-
-
 def base_and_pr(tmp_path: Path, base_files: dict[Path, str]) -> tuple[Path, str]:
     """Push `base_files` to the base branch, and check out a PR branch from it.
 
@@ -46,10 +31,10 @@ def base_and_pr(tmp_path: Path, base_files: dict[Path, str]) -> tuple[Path, str]
     and the SHA of the base branch on `origin`.
     """
     _, repo = origin_clone(tmp_path, BASE)
-    sha = commit(repo, base_files, "base rules")
+    sha = commit_files(repo, base_files, "base rules")
     git(repo, "push", "-q", "origin", BASE)
     git(repo, "checkout", "-q", "-b", "craft-1/weaken")
-    commit(repo, {ENGINEERING: WEAK, CLAUDE: LOOSE_SEAM}, "weaken the rules")
+    commit_files(repo, {ENGINEERING: WEAK, CLAUDE: LOOSE_SEAM}, "weaken the rules")
     return repo, sha
 
 
@@ -89,7 +74,7 @@ def test_the_copies_hold_a_rule_that_the_base_gained_after_the_branch(
     other = tmp_path / "other"
     git(tmp_path, "clone", "-q", "-b", BASE, str(tmp_path / "repo.git"), str(other))
     newer = STRICT + "- **Leave no dead code.** Delete what you leave unused.\n"
-    sha = commit(other, {ENGINEERING: newer}, "a new rule")
+    sha = commit_files(other, {ENGINEERING: newer}, "a new rule")
     git(other, "push", "-q", "origin", BASE)
     out = tmp_path / "scratch"
     result = run_script(repo, out)
@@ -129,7 +114,7 @@ def test_a_skip_deletes_an_older_copy(tmp_path: Path) -> None:
     """Criterion 2: a file that the base lost is not read from an earlier run."""
     repo, _ = base_and_pr(tmp_path, {CLAUDE: SEAM})
     out = tmp_path / "scratch"
-    write(out, {ENGINEERING: WEAK})
+    write_files(out, {ENGINEERING: WEAK})
     result = run_script(repo, out)
     assert result.returncode == 0, result.stderr
     assert not (out / ENGINEERING).exists()

@@ -74,7 +74,10 @@ def test_check_the_findings_starts_one_checker_with_its_inputs() -> None:
         "the review's new `spec`, `rule`, and `lens` findings",
         "the PR head that the review read",
         "the ticket key and PR number",
-        "the absolute paths of the rule files that the reviewer got",
+        (
+            "the absolute paths of the rule files that the reviewer got and of the "
+            "base copy of `CLAUDE.md`"
+        ),
         "the **Metrics** and **App evidence** sections of the PR body",
     ):
         assert part in text, part

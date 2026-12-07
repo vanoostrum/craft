@@ -18,7 +18,7 @@ import pytest
 from tests.skill_text import REVIEWER_CASES as SCRIPT
 from tests.skill_text import REVIEWER_EVALS as CASES
 from tests.skill_text import VERIFY_SKILL as VERIFY
-from tests.skill_text import git, origin_clone
+from tests.skill_text import commit_all, git, origin_clone, write_file
 
 KEY = "ANTHROPIC_API_KEY"
 # A watched path of Decision 1 that is not a case folder.
@@ -39,28 +39,14 @@ def run(
     )
 
 
-def write(root: Path, path: str | Path, text: str = "x\n") -> None:
-    """Write `text` to `path` under `root`, with its folders."""
-    target = root / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text, encoding="utf-8")
-
-
-def commit(repo: Path, message: str) -> str:
-    """Commit every change in `repo`, and return the new SHA."""
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "--allow-empty", "-m", message)
-    return git(repo, "rev-parse", "HEAD")
-
-
 # Criterion 3: `gate`.
 
 
 def new_repo(tmp_path: Path, name: str) -> Path:
     """Return a clone of a bare `origin`, with one base commit on `dev`."""
     _, root = origin_clone(tmp_path, "dev", name)
-    write(root, "README.md")
-    commit(root, "base")
+    write_file(root, "README.md")
+    commit_all(root, "base")
     return root
 
 
@@ -108,8 +94,8 @@ def outputs(text: str) -> dict[str, str]:
 
 def test_a_release_without_a_reviewer_change_does_not_run(repo: Path) -> None:
     """On `main`, no watched path changed since the highest tag: no run."""
-    write(repo, "docs/a.md")
-    commit(repo, "docs")
+    write_file(repo, "docs/a.md")
+    commit_all(repo, "docs")
     result, output, summary = gate(repo, "unused", "main")
     assert result.returncode == 0, result.stderr
     reason = "no reviewer change since v2.10.0"
@@ -120,10 +106,10 @@ def test_a_release_without_a_reviewer_change_does_not_run(repo: Path) -> None:
 
 def test_a_release_with_an_empty_set_does_not_run(repo: Path) -> None:
     """Review focus 1: a reviewer change, but the set has no cases: no run."""
-    write(repo, REVIEW_SKILL)
-    write(repo, CASES / "README.md")
-    write(repo, CASES / "results" / "x" / "aggregate-result.json")
-    commit(repo, "review")
+    write_file(repo, REVIEW_SKILL)
+    write_file(repo, CASES / "README.md")
+    write_file(repo, CASES / "results" / "x" / "aggregate-result.json")
+    commit_all(repo, "review")
     result, output, summary = gate(repo, "unused", "main")
     assert result.returncode == 0, result.stderr
     reason = "the reviewer set has no cases"
@@ -134,12 +120,12 @@ def test_a_release_with_an_empty_set_does_not_run(repo: Path) -> None:
 
 def test_a_release_with_a_reviewer_change_runs_every_case(repo: Path) -> None:
     """On `main`, a watched path changed and the set has cases: all cases run."""
-    write(repo, CASES / "b-case" / "prompt.md")
-    write(repo, CASES / "a-case" / "prompt.md")
-    commit(repo, "cases")
+    write_file(repo, CASES / "b-case" / "prompt.md")
+    write_file(repo, CASES / "a-case" / "prompt.md")
+    commit_all(repo, "cases")
     tag(repo, "v2.11.0")
-    write(repo, "plugins/craft/skills/rules/findings.md")
-    commit(repo, "findings")
+    write_file(repo, "plugins/craft/skills/rules/findings.md")
+    commit_all(repo, "findings")
     result, output, summary = gate(repo, "unused", "main")
     assert result.returncode == 0, result.stderr
     assert outputs(output) == {
@@ -164,11 +150,11 @@ def test_a_release_with_a_reviewer_change_runs_every_case(repo: Path) -> None:
 )
 def test_each_watched_path_starts_a_release_run(repo: Path, watched: str) -> None:
     """Decision 1: a change to any watched path runs the set before a release."""
-    write(repo, CASES / "a-case" / "prompt.md")
-    commit(repo, "case")
+    write_file(repo, CASES / "a-case" / "prompt.md")
+    commit_all(repo, "case")
     tag(repo, "v2.11.0")
-    write(repo, watched, "changed\n")
-    commit(repo, "watched")
+    write_file(repo, watched, "changed\n")
+    commit_all(repo, "watched")
     result, output, _ = gate(repo, "unused", "main")
     assert result.returncode == 0, result.stderr
     assert outputs(output)["run"] == "true"
@@ -180,24 +166,24 @@ def test_each_watched_path_starts_a_release_run(repo: Path, watched: str) -> Non
 )
 def test_other_plugin_paths_do_not_start_a_release_run(repo: Path, other: str) -> None:
     """A path next to the watched ones, such as the spec review, starts no run."""
-    write(repo, CASES / "a-case" / "prompt.md")
-    commit(repo, "case")
+    write_file(repo, CASES / "a-case" / "prompt.md")
+    commit_all(repo, "case")
     tag(repo, "v2.11.0")
-    write(repo, other)
-    commit(repo, "other")
+    write_file(repo, other)
+    commit_all(repo, "other")
     _, output, _ = gate(repo, "unused", "main")
     assert outputs(output)["run"] == "false"
 
 
 def test_the_highest_tag_is_found_by_version_order(repo: Path) -> None:
     """`v2.10.0` is after `v2.9.0`, also when a later commit has `v2.9.1`."""
-    write(repo, REVIEW_SKILL)
-    commit(repo, "review")
+    write_file(repo, REVIEW_SKILL)
+    commit_all(repo, "review")
     tag(repo, "v2.9.1")
     _, output, _ = gate(repo, "unused", "main")
     assert outputs(output)["reason"] == "the reviewer set has no cases"
-    write(repo, "docs/b.md")
-    commit(repo, "docs")
+    write_file(repo, "docs/b.md")
+    commit_all(repo, "docs")
     tag(repo, "v2.10.1")
     _, output, _ = gate(repo, "unused", "main")
     assert outputs(output)["reason"] == "no reviewer change since v2.10.1"
@@ -206,8 +192,8 @@ def test_the_highest_tag_is_found_by_version_order(repo: Path) -> None:
 def test_a_release_before_the_first_tag_runs_every_case(tmp_path: Path) -> None:
     """With no `vX.Y.Z` tag on `origin`, there is nothing to compare: all cases run."""
     root = new_repo(tmp_path, "untagged")
-    write(root, CASES / "a-case" / "prompt.md")
-    commit(root, "case")
+    write_file(root, CASES / "a-case" / "prompt.md")
+    commit_all(root, "case")
     _, output, _ = gate(root, "unused", "main")
     assert outputs(output) == {
         "run": "true",
@@ -218,12 +204,12 @@ def test_a_release_before_the_first_tag_runs_every_case(tmp_path: Path) -> None:
 
 def test_a_pr_to_dev_runs_only_the_changed_cases(repo: Path) -> None:
     """Decision 7: on a PR to `dev`, only the case folders that the PR changes run."""
-    write(repo, CASES / "old-case" / "prompt.md")
-    base = commit(repo, "old case")
-    write(repo, CASES / "new-case" / "prompt.md")
-    write(repo, CASES / "new-case" / "graders" / "loads-review.md")
-    write(repo, REVIEW_SKILL)
-    commit(repo, "new case")
+    write_file(repo, CASES / "old-case" / "prompt.md")
+    base = commit_all(repo, "old case")
+    write_file(repo, CASES / "new-case" / "prompt.md")
+    write_file(repo, CASES / "new-case" / "graders" / "loads-review.md")
+    write_file(repo, REVIEW_SKILL)
+    commit_all(repo, "new case")
     result, output, summary = gate(repo, base, "dev")
     assert result.returncode == 0, result.stderr
     assert outputs(output) == {
@@ -236,12 +222,12 @@ def test_a_pr_to_dev_runs_only_the_changed_cases(repo: Path) -> None:
 
 def test_a_pr_to_dev_without_a_case_change_does_not_run(repo: Path) -> None:
     """A PR to `dev` that changes the reviewer but no case folder starts no run."""
-    write(repo, CASES / "old-case" / "prompt.md")
-    base = commit(repo, "old case")
-    write(repo, REVIEW_SKILL)
-    write(repo, CASES / "README.md", "new\n")
-    write(repo, CASES / "results" / "r" / "aggregate-result.json")
-    commit(repo, "review")
+    write_file(repo, CASES / "old-case" / "prompt.md")
+    base = commit_all(repo, "old case")
+    write_file(repo, REVIEW_SKILL)
+    write_file(repo, CASES / "README.md", "new\n")
+    write_file(repo, CASES / "results" / "r" / "aggregate-result.json")
+    commit_all(repo, "review")
     result, output, _ = gate(repo, base, "dev")
     assert result.returncode == 0, result.stderr
     assert outputs(output) == {
@@ -253,11 +239,11 @@ def test_a_pr_to_dev_without_a_case_change_does_not_run(repo: Path) -> None:
 
 def test_a_pr_that_only_deletes_a_case_does_not_run(repo: Path) -> None:
     """A deleted case folder is not a case to run: `cases=` lists only live cases."""
-    write(repo, CASES / "old-case" / "prompt.md")
-    write(repo, CASES / "kept-case" / "prompt.md")
-    base = commit(repo, "cases")
+    write_file(repo, CASES / "old-case" / "prompt.md")
+    write_file(repo, CASES / "kept-case" / "prompt.md")
+    base = commit_all(repo, "cases")
     git(repo, "rm", "-q", "-r", str(CASES / "old-case"))
-    commit(repo, "delete")
+    commit_all(repo, "delete")
     _, output, _ = gate(repo, base, "dev")
     assert outputs(output)["run"] == "false"
     assert outputs(output)["cases"] == ""
@@ -265,10 +251,10 @@ def test_a_pr_that_only_deletes_a_case_does_not_run(repo: Path) -> None:
 
 def test_an_empty_secret_fails_when_a_run_is_due(repo: Path) -> None:
     """Without the secret, a due run fails the job and names the secret."""
-    write(repo, CASES / "old-case" / "prompt.md")
-    base = commit(repo, "case")
-    write(repo, CASES / "old-case" / "prompt.md", "changed\n")
-    commit(repo, "change")
+    write_file(repo, CASES / "old-case" / "prompt.md")
+    base = commit_all(repo, "case")
+    write_file(repo, CASES / "old-case" / "prompt.md", "changed\n")
+    commit_all(repo, "change")
     result, output, _ = gate(repo, base, "dev", key=" ")
     assert result.returncode != 0
     assert KEY in result.stdout + result.stderr
@@ -277,9 +263,9 @@ def test_an_empty_secret_fails_when_a_run_is_due(repo: Path) -> None:
 
 def test_an_empty_secret_is_fine_when_no_run_is_due(repo: Path) -> None:
     """A PR without a case change needs no secret, so it does not fail."""
-    write(repo, "docs/a.md")
+    write_file(repo, "docs/a.md")
     base = git(repo, "rev-parse", "HEAD~0")
-    commit(repo, "docs")
+    commit_all(repo, "docs")
     result, output, _ = gate(repo, base, "dev", key="")
     assert result.returncode == 0, result.stderr
     assert outputs(output)["run"] == "false"
@@ -324,7 +310,7 @@ def result_file(
 def root(tmp_path: Path) -> Path:
     """Return a repo root whose `verify` skill lists three reviewer cases."""
     folder = tmp_path / "root"
-    write(folder, VERIFY, KINDS)
+    write_file(folder, VERIFY, KINDS)
     return folder
 
 
@@ -494,10 +480,10 @@ def compare(
     root: Path, current: str, previous: str | None
 ) -> subprocess.CompletedProcess[str]:
     """Write the two sections, and run `compare` in `root`."""
-    write(root, "current.md", current)
+    write_file(root, "current.md", current)
     args = ["compare", "current.md"]
     if previous is not None:
-        write(root, "previous.md", previous)
+        write_file(root, "previous.md", previous)
         args.append("previous.md")
     return run(root, *args)
 
@@ -506,7 +492,7 @@ def compare(
 def cases_root(root: Path) -> Path:
     """Return a repo root with the case folders of the current set."""
     for name in ("clean-one", "escape-one", "escape-two", "escape-three"):
-        write(root, CASES / name / "prompt.md")
+        write_file(root, CASES / name / "prompt.md")
     return root
 
 

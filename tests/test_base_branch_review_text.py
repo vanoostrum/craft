@@ -2,16 +2,24 @@
 """CRAFT-128: the build review reads the project rules from the base branch.
 
 One test per sentence of the spec's **Places** table, in the skill text, the
-glossary, the ADR, and the `verify` skill.
+glossary, the ADR, and the `verify` skill. A sentence that an older test
+already checks gets its new clause in that test instead: the skips sentence in
+`test_engineering_rules.py`, the test seam sentences of the reviewer task in
+`test_build_review_parts.py`, the checker inputs in
+`test_build_finding_check.py`, and the **Functional part**, **Layout**, and
+glossary **Functional part** in `test_review_convergence.py`.
 """
 
 from tests.skill_text import (
+    GLOSSARY,
     ROOT,
     VERIFY_SKILL,
+    before_task,
     build_review,
+    bullet,
     findings,
     glossary_row,
-    layout,
+    list_items,
     reviewer_task,
     rules_bullet,
     section,
@@ -30,15 +38,7 @@ ADR = (
 
 def review_step() -> str:
     """Return the step **Review in a fresh agent.** of `craft:review`, task left out."""
-    text = step(skill("review"), "Review in a fresh agent.")
-    return "\n".join(
-        line for line in text.splitlines() if not line.strip().startswith(">")
-    )
-
-
-def check_step() -> str:
-    """Return the step **Check the findings.** of `craft:review`."""
-    return step(skill("review"), "Check the findings.")
+    return before_task(step(skill("review"), "Review in a fresh agent."))
 
 
 # Criterion 4: `craft:review` **Steps** and **Review in a fresh agent**.
@@ -87,34 +87,7 @@ def test_a_script_failure_runs_it_once_more_then_stops() -> None:
     )
 
 
-def test_the_skips_name_no_claude_md() -> None:
-    """Criterion 4: `no CLAUDE.md` joins the other skips in the step comment."""
-    assert (
-        "Leave out a missing file, and name each skip in the step comment, as "
-        "**Skips** in `craft:rules` says, and also `no CLAUDE.md` when the script "
-        "prints it: the `🤖 Gate: merge` comment" in review_step()
-    )
-
-
 # Criterion 5: the reviewer task.
-
-
-def test_the_task_checks_the_test_seam_rule_in_the_base_copy() -> None:
-    """Criterion 5: the test seam rule comes from the base copy of `CLAUDE.md`."""
-    task = reviewer_task()
-    assert (
-        "Check that the tests follow the test seam rule in the base copy of "
-        "`CLAUDE.md` that you got:" in task
-    )
-
-
-def test_the_task_cites_the_in_claude_md_bullet_when_it_got_the_file() -> None:
-    """Criterion 5: the citation follows the base copy that the reviewer got."""
-    assert (
-        "It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold "
-        "name when you got that file, and otherwise `CLAUDE.md` and the bold name of "
-        "its line, such as `CLAUDE.md` **Test seams**." in reviewer_task()
-    )
 
 
 def test_the_task_reports_a_project_rule_change() -> None:
@@ -123,17 +96,6 @@ def test_the_task_reports_a_project_rule_change() -> None:
         "The rule files you got are the base branch copies. If the PR changes the "
         "project rules, report each change that the spec does not ask for, as "
         "**Project rule change** in `findings.md` says." in reviewer_task()
-    )
-
-
-# Criterion 6: **Check the findings**.
-
-
-def test_the_checker_gets_the_base_copy_of_claude_md() -> None:
-    """Criterion 6: the checker reads the same base copies as the reviewer."""
-    assert (
-        "the absolute paths of the rule files that the reviewer got and of the base "
-        "copy of `CLAUDE.md`," in check_step()
     )
 
 
@@ -153,15 +115,13 @@ def test_the_blocking_list_names_a_project_rule_change() -> None:
 
 def project_rule_change() -> str:
     """Return the bullet **Project rule change.** of `## Build review`."""
-    return build_review().split("- **Project rule change.** ", 1)[1].split("\n", 1)[0]
+    return bullet(build_review(), "Project rule change.").strip()
 
 
 def test_project_rule_change_follows_new_duplicate() -> None:
     """Criterion 7: the new bullet sits right after **New duplicate**."""
-    text = build_review()
-    duplicate = text.index("- **New duplicate.**")
-    change = text.index("- **Project rule change.**")
-    assert "\n- " not in text[duplicate:change].rstrip("\n")
+    names = [line.split("**", 2)[1] for line in list_items(build_review())]
+    assert names[names.index("New duplicate.") + 1] == "Project rule change."
 
 
 def test_project_rule_change_says_the_review_reads_the_base_copies() -> None:
@@ -218,24 +178,6 @@ def test_project_rule_change_lets_moved_links_pass() -> None:
     )
 
 
-def test_the_functional_part_checks_project_rule_changes() -> None:
-    """Criterion 7: the **Functional part** bullet names project rule changes."""
-    assert (
-        "The **Functional part** checks the PR against its spec: the criteria, "
-        "**Review focus**, the **Paths** rows, the **Places** rows, app evidence, "
-        "the gallery, scope, project rule changes, and bugs." in build_review()
-    )
-
-
-def test_the_layout_names_project_rule_changes() -> None:
-    """Criterion 7: **Layout** item 1 names project rule changes."""
-    assert (
-        "1. `### Functional part`: the criteria table, each **Review focus** line, "
-        "each **Paths** row, each **Places** row, the app evidence, the gallery, the "
-        "scope, project rule changes, and bugs." in layout()
-    )
-
-
 def test_the_rule_bullet_cites_by_the_base_copy() -> None:
     """Criterion 7: the `rule` bullet cites by the base copy that the reviewer got."""
     assert (
@@ -274,7 +216,7 @@ def test_read_the_rules_keeps_spec_subagents_on_written_out_paths() -> None:
 
 def test_the_glossary_has_project_rule_change_after_project_rules() -> None:
     """Criterion 9: the new term follows **Project rules**."""
-    lines = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8").splitlines()
+    lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
     after = lines[lines.index(glossary_row("Project rules")) + 1]
     assert after == glossary_row("Project rule change")
     assert (
@@ -290,13 +232,6 @@ def test_the_glossary_project_rules_are_read_from_the_base() -> None:
     assert (
         "The build review reads them as the base branch holds them (`docs/adr/0016`)."
         in glossary_row("Project rules")
-    )
-
-
-def test_the_glossary_functional_part_names_project_rule_changes() -> None:
-    """Criterion 9: **Functional part** names project rule changes."""
-    assert "the gallery, scope, project rule changes, and bugs." in glossary_row(
-        "Functional part"
     )
 
 

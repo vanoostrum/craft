@@ -282,6 +282,8 @@ def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
     assert "seam is a non-blocking finding" not in task
     assert "the `## In CLAUDE.md` bullet of `docs/engineering.md`" in task
     assert "`CLAUDE.md` **Test seams**" in task
+    assert "the test seam rule in the base copy of `CLAUDE.md` that you got" in task
+    assert "by its bold name when you got that file" in task
 
 
 # Criterion 11: the done report.

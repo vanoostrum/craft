@@ -7,6 +7,7 @@ from tests.skill_text import (
     SHARED,
     SKILLS,
     TEMPLATE,
+    before_task,
     engineering_rules,
     has_profile_sections,
     item,
@@ -234,7 +235,7 @@ def test_one_shot_scout_and_writer_read_the_rules() -> None:
 def test_review_gives_the_reviewer_absolute_rule_paths() -> None:
     """The review step passes absolute paths, not `<rules>`, to the subagent."""
     fresh = item(skill("review"), "Review in a fresh agent.")
-    assert "the absolute path of each engineering rule file" in fresh.split("> ", 1)[0]
+    assert "the absolute path of each engineering rule file" in before_task(fresh)
     assert "<rules>" not in reviewer_task()
 
 
@@ -250,9 +251,10 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
 
 def test_review_names_each_skip_in_its_step_comment() -> None:
     """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = item(skill("review"), "Review in a fresh agent.").split("\n   > ", 1)[0]
+    paths = before_task(item(skill("review"), "Review in a fresh agent."))
     assert "name each skip in the step comment" in paths
     assert "**Skips** in `craft:rules`" in paths
+    assert "and also `no CLAUDE.md` when the script prints it" in paths
     for comment in (
         "`🤖 Gate: merge`",
         "`🤖 review: success`",
