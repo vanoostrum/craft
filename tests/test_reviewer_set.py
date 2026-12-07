@@ -16,6 +16,7 @@ from tests.skill_text import (
     REVIEWER_EVALS,
     ROOT,
     VERIFY_SKILL,
+    after,
     frontmatter,
     list_items,
     load_script,
@@ -151,14 +152,14 @@ def test_the_section_names_the_app_evidence_of_a_case_pr() -> None:
 
 
 def test_the_section_lists_the_watched_paths_of_the_gate() -> None:
-    """Decision 1: the section lists the paths that the gate watches, in order.
+    """Decision 1: the section lists exactly the paths that the gate watches.
 
-    The gate's `WATCHED` is the one list; the gate tests check each path.
+    The gate's `WATCHED` is the one list; the gate tests check each path. A
+    path added to or dropped from only one of the two lists fails this test.
     """
     watched = list(load_script(REVIEWER_CASES).WATCHED)
-    text = reviewer_cases()
-    paths = [item.strip("`") for item in list_items(text) if item.startswith("`")]
-    assert paths[: len(watched)] == watched
+    block = after(reviewer_cases(), "Watched paths:\n\n").split("\n\n", 1)[0]
+    assert [item.strip("`") for item in list_items(block)] == watched
 
 
 def test_the_section_gives_the_local_command() -> None:
