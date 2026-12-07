@@ -108,3 +108,67 @@ jobs:
           name: eval-results
           path: eval-results
           if-no-files-found: ignore
+
+  # The reviewer set (docs/adr/0015). On the dev to main PR of a release it runs
+  # every case when the reviewer changed since the last tag; on a PR to dev,
+  # only the cases that the PR changes. It is not a required check: the release
+  # thread reads the `## Reviewer cases` section from this job's log.
+  reviewer-cases:
+    name: reviewer-cases
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Gate
+        id: gate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 .github/scripts/reviewer_cases.py gate "${{ github.event.pull_request.base.sha }}"
+      - name: Install Claude Code
+        if: steps.gate.outputs.run == 'true'
+        run: npm install -g @anthropic-ai/claude-code@2.1.337
+      # A miss makes `claude plugin eval` exit non-zero. The steps go on, and
+      # `Score` marks a case with no result as `error`.
+      - name: Reviewer set
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CASES: ${{ steps.gate.outputs.cases }}
+        # Each run gets what is left of the job's $3 (`budget`), so the cap
+        # holds over all runs, also when a PR to `dev` runs cases one by one.
+        run: |
+          mkdir -p reviewer-results
+          eval_set() {
+            left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || { echo "$left"; return 1; }
+            env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd "$left" "$@" || true
+          }
+          if [ "$GITHUB_BASE_REF" = main ]; then
+            eval_set --json reviewer-results/first.json
+          else
+            for case in ${CASES//,/ }; do
+              eval_set --case "$case" --json "reviewer-results/first-$case.json" || break
+            done
+          fi
+      - name: Second run
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CASES: ${{ steps.gate.outputs.cases }}
+        run: |
+          again=$(python3 .github/scripts/reviewer_cases.py score --expected "$CASES" reviewer-results/*.json | sed -nE 's/^- (.+): (missed|blocked|error)$/\1/p')
+          for case in $again; do
+            left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || { echo "$left"; break; }
+            env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd "$left" --case "$case" --json "reviewer-results/second-$case.json" || true
+          done
+      - name: Score
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        env:
+          CASES: ${{ steps.gate.outputs.cases }}
+        run: python3 .github/scripts/reviewer_cases.py score --expected "$CASES" reviewer-results/*.json | tee -a "$GITHUB_STEP_SUMMARY"

@@ -153,3 +153,132 @@ def test_metrics_writes_the_report_to_the_job_summary() -> None:
     assert 'tee -a "$GITHUB_STEP_SUMMARY"' in report["run"]
     # bash with pipefail, so a crash of the script still fails the step.
     assert report["shell"] == "bash"
+
+
+# CRAFT-126 criterion 4: the `reviewer-cases` job.
+
+REVIEWER_STEPS = ("Gate", "Install Claude Code", "Reviewer set", "Second run", "Score")
+REVIEWER_COMMAND = (
+    "claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin "
+    "--no-publish --ablation none --runs 1"
+)
+# Decision 2: each run gets what is left of the job's $3, so the job spends at
+# most $3 over all its runs, on a PR to `main` and on a PR to `dev`.
+BUDGET = (
+    "left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || "
+    '{ echo "$left";'
+)
+# The version whose `claude plugin eval --help` lists `--eval-dir`.
+CLAUDE_CODE = "@anthropic-ai/claude-code@2.1.337"
+# Decision 2: a stuck run ends after this many minutes.
+JOB_MINUTES = 30
+
+
+def reviewer_step(name: str) -> dict[str, Any]:
+    """Return the step `name` of the `reviewer-cases` job."""
+    return step_named(job("reviewer-cases")["steps"], name)
+
+
+def test_reviewer_cases_runs_on_pull_requests_for_at_most_30_minutes() -> None:
+    """The job runs on each PR, and a stuck run ends after 30 minutes."""
+    reviewer = job("reviewer-cases")
+    assert reviewer["name"] == "reviewer-cases"
+    assert reviewer["if"] == "github.event_name == 'pull_request'"
+    assert reviewer["timeout-minutes"] == JOB_MINUTES
+
+
+def test_reviewer_cases_checks_out_the_history_and_the_tags() -> None:
+    """The gate compares with the last tag or the PR base, so it needs both."""
+    checkout = job("reviewer-cases")["steps"][0]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["fetch-tags"] is True
+
+
+def test_reviewer_cases_runs_its_steps_in_order_after_the_gate() -> None:
+    """The gate runs first, with the secret and the PR base; every later step waits."""
+    steps = job("reviewer-cases")["steps"]
+    names = [s.get("name") for s in steps]
+    assert [n for n in names if n in REVIEWER_STEPS] == list(REVIEWER_STEPS)
+    gate = reviewer_step("Gate")
+    assert (
+        'python3 .github/scripts/reviewer_cases.py gate "${{ '
+        'github.event.pull_request.base.sha }}"'
+    ) in gate["run"]
+    assert gate["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+    for name in REVIEWER_STEPS[1:]:
+        assert reviewer_step(name)["if"] == "steps.gate.outputs.run == 'true'"
+
+
+def test_reviewer_cases_installs_the_pinned_cli() -> None:
+    """The job pins the Claude Code version that has `--eval-dir`."""
+    assert (
+        f"npm install -g {CLAUDE_CODE}" in reviewer_step("Install Claude Code")["run"]
+    )
+
+
+def test_reviewer_cases_runs_the_set_with_a_cap_of_3_dollars() -> None:
+    """The set runs from its own folder, with the upload hook off and JSON results.
+
+    Each first run gets what is left of the job's $3, also when a PR to `dev`
+    runs several cases one by one.
+    """
+    run = reviewer_step("Reviewer set")
+    assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run["run"]
+    assert BUDGET in run["run"]
+    assert '--max-cost-usd "$left"' in run["run"]
+    assert "--max-cost-usd 3" not in run["run"]
+    assert "--json reviewer-results/" in run["run"]
+    assert "--model" not in run["run"]
+    assert run["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+    assert run["env"]["CASES"] == "${{ steps.gate.outputs.cases }}"
+
+
+def test_reviewer_cases_runs_only_the_changed_cases_on_a_pr_to_dev() -> None:
+    """On a PR to `main` the whole set runs; on another PR, each case of `cases=`."""
+    run = reviewer_step("Reviewer set")["run"]
+    assert '"$GITHUB_BASE_REF" = main' in run
+    assert '--case "$case"' in run
+
+
+def test_reviewer_cases_runs_each_case_that_did_not_pass_once_more() -> None:
+    """A case that missed, was blocked, or had an error gets one more run."""
+    second = reviewer_step("Second run")
+    run = second["run"]
+    assert "reviewer_cases.py score" in run
+    assert "missed|blocked|error" in run
+    assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run
+    assert '--case "$case"' in run
+    assert '--json "reviewer-results/second-$case.json"' in run
+    assert "--model" not in run
+    assert second["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+
+
+def test_reviewer_cases_second_run_spends_only_what_is_left() -> None:
+    """The second run gets only what is left of the job's $3.
+
+    `budget` reads the results itself, so a job whose first runs wrote nothing
+    still scores.
+    """
+    run = reviewer_step("Second run")["run"]
+    assert BUDGET in run
+    assert '--max-cost-usd "$left"' in run
+    assert "jq" not in run
+
+
+def test_reviewer_cases_prints_the_section_to_the_log_and_the_summary() -> None:
+    """`score` prints the section, which the release thread reads from the log."""
+    scored = reviewer_step("Score")
+    assert (
+        'python3 .github/scripts/reviewer_cases.py score --expected "$CASES" '
+        "reviewer-results/*.json"
+    ) in scored["run"]
+    assert 'tee -a "$GITHUB_STEP_SUMMARY"' in scored["run"]
+    assert scored["shell"] == "bash"
+    assert scored["env"]["CASES"] == "${{ steps.gate.outputs.cases }}"
+
+
+def test_reviewer_cases_is_not_a_required_check() -> None:
+    """`Required CI checks` in `.claude/craft.md` stays `checks` (docs/adr/0015)."""
+    config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
+    assert "| Required CI checks | `checks` |" in config

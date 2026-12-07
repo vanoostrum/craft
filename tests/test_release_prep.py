@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import git
+from tests.skill_text import git, origin_clone
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
@@ -54,11 +54,7 @@ def released(tmp_path: Path) -> tuple[Path, Path]:
     `main` is `dev` plus the release merge commit, tagged `v2.8.2` on
     `origin` only. `dev` holds the bump to 2.8.2.
     """
-    origin = tmp_path / "origin.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    repo = tmp_path / "repo"
-    git(tmp_path, "clone", "-q", str(origin), str(repo))
-    git(repo, "checkout", "-q", "-b", "main")
+    origin, repo = origin_clone(tmp_path, "main")
     (repo / "notes.txt").write_text("", "utf-8")
     commit(repo, "Start", version="2.8.1")
     git(repo, "tag", "v2.8.1")
@@ -81,7 +77,9 @@ def on_dev(repo: Path, subject: str, version: str | None = None) -> str:
     return sha
 
 
-def run_prep(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run_prep(
+    repo: Path, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as the release skill does."""
     return subprocess.run(  # noqa: S603 - runs the script under test.
         [sys.executable, str(SCRIPT), *args],
@@ -89,7 +87,7 @@ def run_prep(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, **IDENTITY},
+        env={**os.environ, **IDENTITY, **(env or {})},
     )
 
 
@@ -241,3 +239,187 @@ def test_wait_tag_help_names_the_defaults(tmp_path: Path) -> None:
     }
     assert "300 seconds" in options["--timeout"]
     assert "5 seconds" in options["--interval"]
+
+
+# CRAFT-126 review 1 finding 1: `reviewer-cases` waits for the job and reads its log.
+
+HEAD = "abc123"
+JOB_ID = 77
+RUN_URL = "https://github.com/vanoostrum/craft/actions/runs/1/job/77"
+# A fake `gh`: `gh api <endpoint>` prints the file for that endpoint, from the
+# folder in `$FAKE_GH`. It counts the check-run reads in `polls`.
+FAKE_GH = """\
+#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+folder = Path(os.environ["FAKE_GH"])
+endpoint = sys.argv[2]
+if (folder / "error.txt").exists():
+    sys.stderr.write((folder / "error.txt").read_text())
+    sys.exit(1)
+with (folder / "calls.txt").open("a") as calls:
+    calls.write(endpoint + "\\n")
+if endpoint.endswith("/logs"):
+    name = "logs.txt"
+else:
+    polls = folder / "polls"
+    polls.write_text(str(int(polls.read_text() or 0) + 1) if polls.exists() else "1")
+    name = "check-runs.json"
+sys.stdout.write((folder / name).read_text())
+"""
+SECTION = (
+    "## Reviewer cases\n\n- escape-one: caught\n\n"
+    "Escape cases caught: 1 of 1\nClean cases passed: 0 of 0\n"
+)
+
+
+def fake_github(tmp_path: Path, status: str | None, log: str = "") -> dict[str, str]:
+    """Set up a fake `gh` whose check run `reviewer-cases` has `status`.
+
+    The commit also has the skipped `reviewer-cases` run of the push to `dev`.
+    With no status, the head commit has no pull request run yet.
+    """
+    folder = tmp_path / "gh"
+    (folder / "bin").mkdir(parents=True)
+    gh = folder / "bin" / "gh"
+    gh.write_text(FAKE_GH, encoding="utf-8")
+    gh.chmod(0o755)
+    runs = [
+        {"name": "checks", "status": "completed", "id": 1, "html_url": "x"},
+        {
+            "name": "reviewer-cases",
+            "status": "completed",
+            "conclusion": "skipped",
+            "id": 2,
+            "html_url": "push run",
+        },
+    ]
+    if status is not None:
+        runs.append(
+            {
+                "name": "reviewer-cases",
+                "status": status,
+                "id": JOB_ID,
+                "html_url": RUN_URL,
+            }
+        )
+    (folder / "check-runs.json").write_text(json.dumps({"check_runs": runs}))
+    stamped = "".join(
+        f"2026-12-07T02:22:54.4273336Z {line}\n" for line in log.splitlines()
+    )
+    (folder / "logs.txt").write_text(stamped, encoding="utf-8")
+    return {"FAKE_GH": str(folder), "PATH": f"{folder / 'bin'}:{os.environ['PATH']}"}
+
+
+def reviewer_cases(
+    tmp_path: Path, env: dict[str, str], *options: str
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """Run `reviewer-cases`, and return the process and the file it wrote."""
+    out = tmp_path / "current.md"
+    result = run_prep(tmp_path, "reviewer-cases", HEAD, str(out), *options, env=env)
+    return result, out.read_text(encoding="utf-8") if out.exists() else ""
+
+
+def test_reviewer_cases_writes_the_not_run_line(tmp_path: Path) -> None:
+    """A gate line `run=false` gives the release note line, and exit 0."""
+    log = (
+        "Run python3 .github/scripts/reviewer_cases.py gate\n"
+        "run=false — the reviewer set has no cases\n"
+    )
+    result, written = reviewer_cases(tmp_path, fake_github(tmp_path, "completed", log))
+    assert result.returncode == 0, output(result)
+    line = "Reviewer cases: not run — the reviewer set has no cases\n"
+    assert written == line
+    assert line in result.stdout
+
+
+def test_reviewer_cases_reads_the_pull_request_run_not_the_skipped_push_run(
+    tmp_path: Path,
+) -> None:
+    """The push to `dev` leaves a skipped `reviewer-cases` run on the same commit."""
+    env = fake_github(
+        tmp_path, "completed", "run=false — the PR changes no case folder\n"
+    )
+    result, written = reviewer_cases(tmp_path, env)
+    assert result.returncode == 0, output(result)
+    assert written == "Reviewer cases: not run — the PR changes no case folder\n"
+    calls = (Path(env["FAKE_GH"]) / "calls.txt").read_text().splitlines()
+    assert f"repos/vanoostrum/craft/actions/jobs/{JOB_ID}/logs" in calls
+    assert "repos/vanoostrum/craft/actions/jobs/2/logs" not in calls
+
+
+def test_reviewer_cases_writes_the_section_without_time_stamps(tmp_path: Path) -> None:
+    """A scored run gives the `## Reviewer cases` section, as `Score` printed it."""
+    log = (
+        "run=true — a watched path changed since v2.10.0\nother output\n"
+        f"{SECTION}cost: 0.4 USD\n"
+    )
+    result, written = reviewer_cases(tmp_path, fake_github(tmp_path, "completed", log))
+    assert result.returncode == 0, output(result)
+    assert written == SECTION
+
+
+@pytest.mark.parametrize(
+    ("log", "missing"),
+    [
+        ("Install Claude Code\nError: boom\n", "the gate line"),
+        ("run=true — the PR changes the cases a\nKilled\n", "the section"),
+    ],
+)
+def test_reviewer_cases_stops_when_the_job_failed_before_it_scored(
+    tmp_path: Path, log: str, missing: str
+) -> None:
+    """No gate line, or a due run without the section: exit 1, with the run link."""
+    result, written = reviewer_cases(tmp_path, fake_github(tmp_path, "completed", log))
+    assert result.returncode == 1
+    assert f"reviewer-cases failed before it printed {missing}" in output(result)
+    assert RUN_URL in output(result)
+    assert written == ""
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        ("in_progress", f"reviewer-cases did not complete in 1 seconds: {RUN_URL}"),
+        (
+            None,
+            (
+                "reviewer-cases did not start in 1 seconds: "
+                f"no pull request run on {HEAD}."
+            ),
+        ),
+    ],
+)
+def test_reviewer_cases_gives_up_at_its_limit(
+    tmp_path: Path, status: str | None, message: str
+) -> None:
+    """A job that runs on, or never starts, stops the release at the limit.
+
+    A job that started gives its run link; one that never started has none.
+    """
+    env = fake_github(tmp_path, status)
+    start = time.monotonic()
+    result, _ = reviewer_cases(tmp_path, env, "--timeout", "1", "--interval", "0.2")
+    assert result.returncode == 1
+    assert time.monotonic() - start < 5  # noqa: PLR2004 - "within a few seconds".
+    assert message in output(result)
+    polls = int((Path(env["FAKE_GH"]) / "polls").read_text())
+    assert polls > 1
+
+
+def test_reviewer_cases_stops_when_gh_api_fails(tmp_path: Path) -> None:
+    """A failed `gh api` call, such as an unknown commit, stops with its error."""
+    env = fake_github(tmp_path, None)
+    (Path(env["FAKE_GH"]) / "error.txt").write_text("No commit found for SHA\n")
+    result, _ = reviewer_cases(tmp_path, env, "--timeout", "1", "--interval", "0.2")
+    assert result.returncode == 1
+    assert "check-runs?per_page=100 failed: No commit found for SHA" in output(result)
+    assert "Traceback" not in output(result)
+
+
+def test_reviewer_cases_help_names_the_defaults(tmp_path: Path) -> None:
+    """A check every 30 seconds, for up to 35 minutes."""
+    result = run_prep(tmp_path, "reviewer-cases", "--help")
+    assert result.returncode == 0, output(result)
+    assert "2100 seconds" in result.stdout
+    assert "30 seconds" in result.stdout

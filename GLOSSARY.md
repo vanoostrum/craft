@@ -7,6 +7,11 @@
 | Smoke suite | The `claude plugin eval` cases in `plugins/craft/evals/`. They load the plugin in a real Claude Code session and check that key steps behave. |
 | Smoke case | One case of the smoke suite. |
 | Feature map | The table in the skill verify that names, for each smoke case, the craft step or hook it covers. |
+| Reviewer set | The `claude plugin eval` cases in `plugins/craft/reviewer-evals/`. The CI job `reviewer-cases` runs them before a release that changes the reviewer (`docs/adr/0015`). They are not part of the smoke suite. |
+| Reviewer case | One case of the reviewer set: a synthetic ticket and PR in a prompt, scored on the posted review. It is an escape case or a clean case. |
+| Escape case | A reviewer case whose PR has a bug that the build review must block. It passes when the posted review fails and names the bug. |
+| Clean case | A reviewer case whose PR meets its spec and breaks no rule. It passes when the posted review passes with 0 blocking findings. |
+| Reviewer case ticket | A Backlog ticket with the label `reviewer case` that adds reviewer cases. An audit files one per fix PR or gate of a ticket with blind spots, titled `Add a reviewer case for <ticket> (<repo>#<n>)` or `(<gate> gate)`. |
 | Merge approval | The owner's own chat message at a one-shot plan gate that lets craft merge the plan PR and each ticket PR of that plan into its base branch of its repo once review passes and checks are green. Craft attaches it by message id to each one-shot build thread. |
 | Finding | One problem that a review reports. It is blocking or non-blocking. |
 | Blocking finding | A finding that makes the review FAIL, such as an unmet acceptance criterion or a contradiction between specs. `rules/findings.md` has the full list. |
@@ -48,7 +53,7 @@
 | Environment failure | A verify, app driver, or CI failure that the change did not cause, such as a flaky test, a missing tool, a network block, or a CI runner problem. |
 | Test file | A file that a PR changes whose path has a part `tests`, `test`, `e2e`, or `__tests__`, or a part that ends with `Tests`, or whose name matches `test_*`, `*_test.*`, `*.test.*`, or `*.spec.*`. The Build rubric's Tests check behavior item judges the diff of the test files. |
 | Pattern | A problem that an audit finds across tickets or audits: a check that fails or is partial on at least 3 audited tickets in one audit; a measure or escape rate whose audit-wide row is worse than at the last audit, two audits in a row; or a Process logic check that fails or is partial at one or more craft versions, which is one pattern per rubric and item. A minor problem counts only as part of a pattern. Only a pattern leads to a proposal. |
-| Blind spot | An escape that an audit judge traces to the review phase. The Review rubric counts blind spots in its Blind spots item. |
+| Blind spot | An escape that an audit judge traces to the review phase. The Review rubric counts blind spots in its Blind spots item, and the audit covers each one with a reviewer case ticket. |
 | Proposal | A change to a craft skill or step that an audit proposes from a pattern, with the measure it should move and that measure's value at the proposal. It is a ticket in **Backlog** with the label `audit`. It links the audit report, and its ticket and spec may describe the evidence behind it, with short examples. Its title names only the craft change. Its PR, branch, and repo files quote only craft's own skill text and summary numbers, and a `note=` on the ticket tells every step so (`docs/adr/0009`). Later audits report how its measure moved after its release. |
 | Audit report | The Linear document `Audit: <yyyy-mm-dd>` in the Craft project that an audit writes. Its `## Scores` table is what the next audit reads for the trend. |
 | Engineering rules | The written rules that a project's code must follow, in three layers: the shared rules, the stack profiles, and the project rules. The project rules win over the profile, and the profile wins over the shared rules (`docs/adr/0011`). `craft:spec`, `craft:build`, and `craft:review` read all three. |

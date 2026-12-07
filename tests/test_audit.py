@@ -8,7 +8,7 @@ scripts have their own tests.
 
 import re
 
-from tests.skill_text import ROOT, SKILLS, section
+from tests.skill_text import ROOT, SKILLS, item, section
 
 AUDIT = SKILLS / "audit"
 
@@ -55,8 +55,9 @@ def test_the_audit_keeps_its_data_in_linear() -> None:
     assert "no ticket, no gate, and no step comment" in text
     assert "makes no branch, commits nothing" in text
     assert (
-        "It writes only to Linear: the audit report, the proposal tickets, and the "
-        "label `audit` when the team does not have it yet (`docs/adr/0009`)."
+        "It writes only to Linear: the audit report, the proposal tickets, the "
+        "reviewer case tickets, and the labels `audit` and `reviewer case` when the "
+        "team does not have them yet (`docs/adr/0009`)."
     ) in text
     assert "never into a repository, a PR, a GitHub comment, or a project file" in text
 
@@ -676,7 +677,8 @@ GLOSSARY_ROWS = (
     ),
     (
         "| Blind spot | An escape that an audit judge traces to the review phase. The"
-        " Review rubric counts blind spots in its Blind spots item. |"
+        " Review rubric counts blind spots in its Blind spots item, and the audit "
+        "covers each one with a reviewer case ticket. |"
     ),
 )
 
@@ -836,7 +838,7 @@ def test_proposals_stay_in_linear_and_change_only_craft() -> None:
 def test_the_skill_names_proposals_outside_the_flow_and_when_done() -> None:
     """Criterion 7: the description, Outside the ticket flow, and Done when."""
     assert "proposal tickets in Backlog" in audit().split("---", 2)[1]
-    assert "the proposal tickets, and the label `audit`" in section(
+    assert "the proposal tickets, the reviewer case tickets, and the labels" in section(
         audit(), "Outside the ticket flow"
     )
     done = section(audit(), "Done when")
@@ -933,3 +935,90 @@ def test_the_glossary_has_the_proposal_terms() -> None:
         i for i, line in enumerate(lines) if line.startswith("| Phase score |")
     )
     assert lines[phase + 1] == PROPOSAL_GLOSSARY_ROWS[2]
+
+
+# CRAFT-126 criterion 9: a reviewer case ticket per review-phase escape.
+
+REVIEWER_CASE_NOTE = (
+    "note: The acceptance criteria name no findings. The examples stay in the "
+    "`## Evidence` section of this ticket, which links the audit report. The PR "
+    "(its title, its body, every comment, and every commit), the branch name, and "
+    "every repo file, tests and fixtures too, quote only craft's skill text and "
+    "summary numbers."
+)
+
+
+def reviewer_case_bullet() -> str:
+    """Return the **Reviewer case ticket** bullet of step 11 **Escapes**."""
+    return item(step("Escapes"), "Reviewer case ticket.")
+
+
+def test_the_reviewer_case_bullet_follows_the_escape_trace() -> None:
+    """The new bullet sits right after **Escape trace**, and no step number moves."""
+    text = step("Escapes")
+    trace = text.index("- **Escape trace.**")
+    bullet = text.index("- **Reviewer case ticket.**")
+    assert trace < bullet
+    assert "- **" not in text[trace + 2 : bullet]
+    assert "12. **Scores.**" in audit()
+    assert "16. **Message.**" in audit()
+
+
+def test_escapes_are_grouped_by_a_title_with_a_stable_key() -> None:
+    """Decision 5: one ticket per fix PR, or per gate of a ticket."""
+    text = reviewer_case_bullet()
+    assert "Group the escapes with phase `review` by title" in text
+    assert "`Add a reviewer case for <ticket> (<repo>#<n>)` for a fix PR" in text
+    assert "`Add a reviewer case for <ticket> (<gate> gate)` for gate feedback" in text
+    assert "One ticket covers all review-phase feedback of one gate of one ticket." in (
+        text
+    )
+    assert "The title holds no quote, because it becomes a public PR title" in text
+
+
+def test_a_reviewer_case_ticket_is_filed_once_per_title() -> None:
+    """Decision 16: an audit that runs twice files no second ticket."""
+    text = reviewer_case_bullet()
+    assert "list the tickets of the `CRAFT` team with that title, in any state" in text
+    assert (
+        "When none exists, create one reviewer case ticket in the `CRAFT` team and "
+        "the Craft Linear project, in **Backlog**, with the label `reviewer case`."
+    ) in text
+    assert "Create the label in the team when it does not exist." in text
+
+
+def test_a_reviewer_case_ticket_links_the_report_and_carries_the_note() -> None:
+    """Its description links the report, gives the traces, and has `## Steering`."""
+    text = reviewer_case_bullet()
+    assert "the line `Filed by [Audit: <today>](<report link>).`" in text
+    assert "`## Evidence`: each escape trace line that the ticket covers" in text
+    assert "`## Steering`: `design-variants=1`, `platforms=derived`, `mode=gated`" in (
+        text
+    )
+    assert REVIEWER_CASE_NOTE in text
+    assert "Before the first reviewer case ticket, create the Linear document" in text
+
+
+def test_a_reviewer_case_ticket_is_not_a_proposal() -> None:
+    """It has no `## Measure`, and **Moved** does not list it."""
+    text = reviewer_case_bullet()
+    assert "It is not a proposal: it has no `## Measure`" in text
+    assert "and **Moved** does not list it" in text
+
+
+def test_the_report_and_the_message_name_the_reviewer_case_tickets() -> None:
+    """The **Why** cell ends with the ticket key; the message lists new tickets."""
+    assert (
+        "The **Why** cell of each escape with phase `review` ends with its reviewer "
+        "case ticket key."
+    ) in step("Report")
+    assert "the new reviewer case tickets, each with its title and link" in step(
+        "Message"
+    )
+
+
+def test_done_when_covers_each_review_phase_escape() -> None:
+    """Every escape with phase `review` has its reviewer case ticket."""
+    assert (
+        "each escape with phase `review` is covered by a reviewer case ticket"
+    ) in section(audit(), "Done when")
