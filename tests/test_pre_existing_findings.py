@@ -148,10 +148,14 @@ def test_blocking_bugs_are_in_code_that_the_pr_changes_or_reaches() -> None:
     """The **Blocking** list: a bug the PR did not introduce does not block."""
     text = section(findings(), "Blocking and non-blocking findings")
     for part in (
-        "- a bug that a user or a later step hits on a normal path, in code that "
-        "the PR adds or changes, or that its change reaches;",
-        "- a security issue in code that the PR adds or changes, or that its change "
-        "reaches;",
+        (
+            "- a bug that a user or a later step hits on a normal path, in code that "
+            "the PR adds or changes, or that its change reaches;"
+        ),
+        (
+            "- a security issue in code that the PR adds or changes, or that its "
+            "change reaches;"
+        ),
     ):
         assert part in text, part
 
@@ -221,8 +225,10 @@ def test_check_the_findings_gives_the_checker_pre_existing_findings() -> None:
     text = step(skill("review"), "Check the findings.")
     for part in (
         "the review's new `spec`, `rule`, `lens`, and `pre-existing` findings",
-        "In a full review, every `spec`, `rule`, `lens`, and `pre-existing` finding "
-        "is new.",
+        (
+            "In a full review, every `spec`, `rule`, `lens`, and `pre-existing` "
+            "finding is new."
+        ),
     ):
         assert part in text, part
 
@@ -277,13 +283,19 @@ def test_the_ticket_fields() -> None:
     """Decision 9: title, description, and labels."""
     text = filing_step()
     for part in (
-        "**Title.** `Clean up <place>: <bug>`, where `<bug>` says the bug in a few "
-        "words, such as `Clean up src/cli.py:parse_args: crashes on an empty list`.",
-        "**Description.** The finding line, its label, every place with file and "
-        "line, the why, the PR head that the review read, and the PR link.",
+        (
+            "**Title.** `Clean up <place>: <bug>`, where `<bug>` says the bug in a few "
+            "words, such as `Clean up src/cli.py:parse_args: crashes on an empty list`."
+        ),
+        (
+            "**Description.** The finding line, its label, every place with file and "
+            "line, the why, the PR head that the review read, and the PR link."
+        ),
         "**Labels.** `cleanup` and `pre-existing`.",
-        "**Open match.** It gets the comment `🤖 build review: <PR link>`, and no "
-        "new ticket.",
+        (
+            "**Open match.** It gets the comment `🤖 build review: <PR link>`, and no "
+            "new ticket."
+        ),
     ):
         assert part in text, part
 
@@ -311,8 +323,10 @@ def test_a_failed_call_is_tried_once_more_and_a_refusal_never() -> None:
     for part in (
         "When a Linear call fails, try it once more.",
         "When Linear refuses a call, do not try it again.",
-        "After a refusal or a second failure, end the line with ` — not filed: "
-        "<reason>`, and go on: the review is posted.",
+        (
+            "After a refusal or a second failure, end the line with ` — not filed: "
+            "<reason>`, and go on: the review is posted."
+        ),
     ):
         assert part in text, part
 
