@@ -90,7 +90,7 @@ Watched paths:
 A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` and `graders/*.md`, in the form of the smoke case `review-flags-metric-over-threshold`. A reviewer case ticket adds it.
 
 - The front matter of `prompt.md` has `runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, and a `timeout_seconds`.
-- The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub.
+- The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub. It states the rule files, with `docs/engineering.md` and the test seam rule as the base branch holds them, because a case cannot run the `base_rules.py` script.
 - The session writes the fresh reviewer's review itself, and checks each finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
 - The case loads `craft:review` and runs on the `model:` in its header, the **Review** step model. The job passes no `--model`.
 - The graders are free graders only: one `tool_used` grader for `craft:review`, and `regex` graders.
