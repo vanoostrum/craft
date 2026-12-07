@@ -250,7 +250,7 @@ def test_the_review_rubric_header() -> None:
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
-        "Rubric version: 3",
+        "Rubric version: 4",
         "Phase: review",
         "Applies to: tickets with a spec",
     ):
@@ -558,13 +558,14 @@ def test_finding_labels_and_blocking_outcomes_are_means() -> None:
         "lesson (project)",
         "lesson (stack)",
         "lesson (shared)",
+        "pre-existing",
     ]
     assert aggregate("Blocking outcomes") == ["Fixed", "Dropped", "Kept", "Still open"]
 
 
 def test_each_new_value_reads_higher_as_worse() -> None:
     """Decision 18: the trend patterns apply to the new values as they are."""
-    for name in ("Findings rounds", "Finding labels", "Blocking outcomes"):
+    for name in ("Findings rounds", "Blocking outcomes"):
         assert "Each value reads higher as worse" in item(review(), name), name
 
 
