@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import git
+from tests.skill_text import git, origin_clone
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
@@ -34,12 +34,7 @@ def commit_version(repo: Path, version: str) -> str:
 
 def clone(tmp_path: Path) -> tuple[Path, Path]:
     """Return a bare `origin` with an empty `main`, and a clone of it."""
-    origin = tmp_path / "origin.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    repo = tmp_path / "repo"
-    git(tmp_path, "clone", "-q", str(origin), str(repo))
-    git(repo, "checkout", "-q", "-b", "main")
-    return origin, repo
+    return origin_clone(tmp_path, "main")
 
 
 def run_script(repo: Path) -> subprocess.CompletedProcess[str]:

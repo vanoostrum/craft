@@ -206,9 +206,18 @@ def gh_api(endpoint: str) -> str:
 
 
 def reviewer_check(sha: str) -> dict[str, Any] | None:
-    """Return the check run `reviewer-cases` of commit `sha`, if it has one."""
+    """Return the newest check run `reviewer-cases` of `sha` that is not skipped.
+
+    The push to `dev` runs CI on the same commit, and its `reviewer-cases` is
+    skipped, so only the pull request's run counts.
+    """
     runs = json.loads(gh_api(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100"))
-    return next((r for r in runs["check_runs"] if r["name"] == REVIEWER_JOB), None)
+    own = [
+        r
+        for r in runs["check_runs"]
+        if r["name"] == REVIEWER_JOB and r.get("conclusion") != "skipped"
+    ]
+    return max(own, key=lambda r: r["id"]) if own else None
 
 
 def reviewer_result(log: str, link: str) -> str:

@@ -23,7 +23,6 @@ repo root. Every path below is relative to it.
 """
 
 import argparse
-import importlib.util
 import json
 import os
 import re
@@ -31,10 +30,15 @@ import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 
 from eval_scores import case_runs
 from evals_gate import changed_files, key_missing
+
+# The release script owns the lookup of the last release tag.
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / ".claude/skills/release/scripts")
+)
+import release_prep
 
 CASES = Path("plugins/craft/reviewer-evals")
 RESULTS = "results"
@@ -47,11 +51,6 @@ WATCHED = (
     "plugins/craft/skills/rules/profiles/",
     "plugins/craft/skills/rules/models.md",
     f"{CASES}/",
-)
-# The release script owns the lookup of the last release tag.
-RELEASE_PREP = (
-    Path(__file__).resolve().parents[2]
-    / ".claude/skills/release/scripts/release_prep.py"
 )
 # A row of the case table in the `verify` skill: | `<case>` | <kind> | ...
 KIND_ROW = re.compile(r"^\| `([^`]+)` \| (escape|clean) \|", re.MULTILINE)
@@ -83,23 +82,11 @@ def case_folders(root: Path = Path()) -> list[str]:
     return sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name != RESULTS)
 
 
-def release_prep() -> ModuleType:
-    """Load the release script `release_prep.py`."""
-    spec = importlib.util.spec_from_file_location("release_prep", RELEASE_PREP)
-    if spec is None or spec.loader is None:
-        message = f"cannot load {RELEASE_PREP}"
-        raise ImportError(message)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def last_tag() -> str | None:
     """Return the highest `vX.Y.Z` tag on `origin`, as the release script finds it."""
-    prep = release_prep()
     try:
-        return f"v{prep.show(prep.last_tag())}"
-    except prep.ReleaseStopError:
+        return f"v{release_prep.show(release_prep.last_tag())}"
+    except release_prep.ReleaseStopError:
         return None
 
 

@@ -60,6 +60,16 @@ def git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path, Path]:
+    """Return a bare `origin` with an empty `branch`, and a clone of it on `branch`."""
+    origin = tmp_path / f"{name}.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", branch, str(origin))
+    repo = tmp_path / name
+    git(tmp_path, "clone", "-q", str(origin), str(repo))
+    git(repo, "checkout", "-q", "-b", branch)
+    return origin, repo
+
+
 def load_script(path: Path) -> ModuleType:
     """Load a standalone script as a module, with its folder on the import path.
 

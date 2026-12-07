@@ -18,7 +18,7 @@ import pytest
 from tests.skill_text import REVIEWER_CASES as SCRIPT
 from tests.skill_text import REVIEWER_EVALS as CASES
 from tests.skill_text import VERIFY_SKILL as VERIFY
-from tests.skill_text import git
+from tests.skill_text import git, origin_clone
 
 KEY = "ANTHROPIC_API_KEY"
 # A watched path of Decision 1 that is not a case folder.
@@ -58,11 +58,7 @@ def commit(repo: Path, message: str) -> str:
 
 def new_repo(tmp_path: Path, name: str) -> Path:
     """Return a clone of a bare `origin`, with one base commit on `dev`."""
-    origin = tmp_path / f"{name}.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", "dev", str(origin))
-    root = tmp_path / name
-    git(tmp_path, "clone", "-q", str(origin), str(root))
-    git(root, "checkout", "-q", "-b", "dev")
+    _, root = origin_clone(tmp_path, "dev", name)
     write(root, "README.md")
     commit(root, "base")
     return root

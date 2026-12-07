@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import git
+from tests.skill_text import git, origin_clone
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
@@ -54,11 +54,7 @@ def released(tmp_path: Path) -> tuple[Path, Path]:
     `main` is `dev` plus the release merge commit, tagged `v2.8.2` on
     `origin` only. `dev` holds the bump to 2.8.2.
     """
-    origin = tmp_path / "origin.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    repo = tmp_path / "repo"
-    git(tmp_path, "clone", "-q", str(origin), str(repo))
-    git(repo, "checkout", "-q", "-b", "main")
+    origin, repo = origin_clone(tmp_path, "main")
     (repo / "notes.txt").write_text("", "utf-8")
     commit(repo, "Start", version="2.8.1")
     git(repo, "tag", "v2.8.1")
@@ -261,6 +257,8 @@ endpoint = sys.argv[2]
 if (folder / "error.txt").exists():
     sys.stderr.write((folder / "error.txt").read_text())
     sys.exit(1)
+with (folder / "calls.txt").open("a") as calls:
+    calls.write(endpoint + "\\n")
 if endpoint.endswith("/logs"):
     name = "logs.txt"
 else:
@@ -278,14 +276,24 @@ SECTION = (
 def fake_github(tmp_path: Path, status: str | None, log: str = "") -> dict[str, str]:
     """Set up a fake `gh` whose check run `reviewer-cases` has `status`.
 
-    With no status, the head commit has no `reviewer-cases` check run yet.
+    The commit also has the skipped `reviewer-cases` run of the push to `dev`.
+    With no status, the head commit has no pull request run yet.
     """
     folder = tmp_path / "gh"
     (folder / "bin").mkdir(parents=True)
     gh = folder / "bin" / "gh"
     gh.write_text(FAKE_GH, encoding="utf-8")
     gh.chmod(0o755)
-    runs = [{"name": "checks", "status": "completed", "id": 1, "html_url": "x"}]
+    runs = [
+        {"name": "checks", "status": "completed", "id": 1, "html_url": "x"},
+        {
+            "name": "reviewer-cases",
+            "status": "completed",
+            "conclusion": "skipped",
+            "id": 2,
+            "html_url": "push run",
+        },
+    ]
     if status is not None:
         runs.append(
             {
@@ -323,6 +331,21 @@ def test_reviewer_cases_writes_the_not_run_line(tmp_path: Path) -> None:
     line = "Reviewer cases: not run — the reviewer set has no cases\n"
     assert written == line
     assert line in result.stdout
+
+
+def test_reviewer_cases_reads_the_pull_request_run_not_the_skipped_push_run(
+    tmp_path: Path,
+) -> None:
+    """The push to `dev` leaves a skipped `reviewer-cases` run on the same commit."""
+    env = fake_github(
+        tmp_path, "completed", "run=false — the PR changes no case folder\n"
+    )
+    result, written = reviewer_cases(tmp_path, env)
+    assert result.returncode == 0, output(result)
+    assert written == "Reviewer cases: not run — the PR changes no case folder\n"
+    calls = (Path(env["FAKE_GH"]) / "calls.txt").read_text().splitlines()
+    assert f"repos/vanoostrum/craft/actions/jobs/{JOB_ID}/logs" in calls
+    assert "repos/vanoostrum/craft/actions/jobs/2/logs" not in calls
 
 
 def test_reviewer_cases_writes_the_section_without_time_stamps(tmp_path: Path) -> None:
