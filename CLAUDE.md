@@ -9,9 +9,10 @@
 | `plugins/craft/` | The plugin: step skills, hooks, and scripts. This is the product. |
 | `.claude-plugin/marketplace.json` | The marketplace that projects install craft and pstack from. |
 | `plugins/craft/evals/` | The smoke suite: `claude plugin eval` cases that run the plugin in a real session. |
+| `plugins/craft/reviewer-evals/` | The reviewer set: `claude plugin eval` cases that score `craft:review`. The CI job `reviewer-cases` runs them before a release (`docs/adr/0015`). |
 | `tests/` | pytest tests on the skill text, the hooks, and the scripts. |
 | `docs/adr/` | Decisions about how craft is built and released. |
-| `.github/workflows/ci.yml` | CI: the `checks` job, and the `evals` job for the smoke suite, which is off (`docs/adr/0014`). |
+| `.github/workflows/ci.yml` | CI: the `checks` job, the `reviewer-cases` job for the reviewer set (`docs/adr/0015`), and the `evals` job for the smoke suite, which is off (`docs/adr/0014`). |
 | `.github/workflows/release.yml` | Tags `main` as `v<version>` from `plugin.json` on each push. A release runs from the owner's "release" message with the `release` skill. |
 
 - Python 3.12, managed with **uv**. Add dependencies with `uv add`, never `pip`.

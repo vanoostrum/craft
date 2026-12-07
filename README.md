@@ -86,7 +86,7 @@ A step that finds no `Linear project` key asks the owner for it and adds it.
 
 - Fix craft here, not in a project.
 - Run the checks with the `project-verify` skill in `.claude/skills/`. It runs the same steps as the `checks` CI job.
-- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, and says how to try a step by hand.
+- Prove a change in a real session with the `verify` skill. It runs the smoke suite in `plugins/craft/evals/`, says how to add and run a reviewer case in `plugins/craft/reviewer-evals/`, and says how to try a step by hand.
 
 `plugins/craft/VENDORED.md` lists the skills that come from other repositories.
 
@@ -96,7 +96,7 @@ Craft PRs merge into `dev`. A merge to `dev` does not reach the projects. A rele
 
 1. `release_prep.py status` checks the start: no unmerged hotfix on `main`, and something to release. It lists the PRs since the last tag.
 2. `release_prep.py bump` sets `version` in `plugins/craft/.claude-plugin/plugin.json` on a branch from `dev`. The bump PR to `dev` merges with squash auto-merge when its required checks are green. `pyproject.toml` keeps its version.
-3. A PR from `dev` to `main` merges with auto-merge as a merge commit when its required checks are green, so that `main` and `dev` keep the same history. The account plugin syncs from `main` within seconds.
+3. A PR from `dev` to `main` merges with auto-merge as a merge commit when its required checks are green, so that `main` and `dev` keep the same history. The thread waits for the `reviewer-cases` job on that PR before it turns on auto-merge. A case that passed at the last scored release and misses now stops the release until the owner says "release anyway" (`docs/adr/0015`). The account plugin syncs from `main` within seconds.
 4. The `release` workflow (`.github/workflows/release.yml`) tags the merge commit on `main` as `v<version>`, from `plugin.json`. Nobody tags by hand. A later merge to `main` at the same version keeps the tag where it is.
 5. The thread writes the release note while CI runs, and `release_prep.py wait-tag` waits for the tag in the same turn. The owner checks the account version in a new thread.
 
