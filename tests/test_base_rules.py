@@ -20,6 +20,8 @@ SEAM = "- **Test seams.** Test at the HTTP route.\n"
 LOOSE_SEAM = "- **Test seams.** Test anywhere.\n"
 ENGINEERING = Path("docs") / "engineering.md"
 CLAUDE = Path("CLAUDE.md")
+# The exit code of a call with the wrong arguments.
+USAGE_ERROR = 2
 
 
 def write(repo: Path, files: dict[Path, str]) -> None:
@@ -82,7 +84,7 @@ def test_the_copies_hold_the_base_text_not_the_pr_branch_text(tmp_path: Path) ->
 def test_the_copies_hold_a_rule_that_the_base_gained_after_the_branch(
     tmp_path: Path,
 ) -> None:
-    """Decision 6: the script reads the latest commit of the base, not the merge base."""
+    """Decision 6: the script reads the base tip, not the merge base."""
     repo, _ = base_and_pr(tmp_path, {ENGINEERING: STRICT, CLAUDE: SEAM})
     other = tmp_path / "other"
     git(tmp_path, "clone", "-q", "-b", BASE, str(tmp_path / "repo.git"), str(other))
@@ -164,5 +166,5 @@ def test_a_call_without_both_arguments_prints_the_usage(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert result.returncode == 2
+    assert result.returncode == USAGE_ERROR
     assert "Usage: base_rules.py BASE OUT" in result.stderr

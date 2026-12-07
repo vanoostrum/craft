@@ -250,7 +250,7 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
 
 def test_review_names_each_skip_in_its_step_comment() -> None:
     """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = item(skill("review"), "Review in a fresh agent.").split("> ", 1)[0]
+    paths = item(skill("review"), "Review in a fresh agent.").split("\n   > ", 1)[0]
     assert "name each skip in the step comment" in paths
     assert "**Skips** in `craft:rules`" in paths
     for comment in (

@@ -20,6 +20,8 @@ import sys
 from pathlib import Path
 
 FILES = (Path("docs") / "engineering.md", Path("CLAUDE.md"))
+# The arguments, in order.
+ARGS = ("BASE", "OUT")
 
 
 class GitError(Exception):
@@ -67,17 +69,17 @@ def write_copies(out: Path, texts: dict[Path, str | None]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     """Copy the rule files of the base branch and print where they are."""
-    if len(argv) != 2:
-        print("Usage: base_rules.py BASE OUT", file=sys.stderr)
+    if len(argv) != len(ARGS):
+        sys.stderr.write(f"Usage: base_rules.py {' '.join(ARGS)}\n")
         return 2
     base, out = argv
     try:
         sha, texts = base_files(base)
     except GitError as error:
-        print(error, file=sys.stderr)
+        sys.stderr.write(f"{error}\n")
         return 1
-    print(f"Base: {base} {sha}")
-    print("\n".join(write_copies(Path(out), texts)))
+    lines = [f"Base: {base} {sha}", *write_copies(Path(out), texts)]
+    sys.stdout.write("".join(f"{line}\n" for line in lines))
     return 0
 
 

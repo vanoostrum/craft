@@ -31,7 +31,9 @@ ADR = (
 def review_step() -> str:
     """Return the step **Review in a fresh agent.** of `craft:review`, task left out."""
     text = step(skill("review"), "Review in a fresh agent.")
-    return "\n".join(line for line in text.splitlines() if not line.strip().startswith(">"))
+    return "\n".join(
+        line for line in text.splitlines() if not line.strip().startswith(">")
+    )
 
 
 def check_step() -> str:
@@ -53,7 +55,7 @@ def test_steps_define_review_and_scratch() -> None:
 
 
 def test_the_rule_files_are_the_base_branch_copies() -> None:
-    """Criterion 4: the reviewer gets `docs/engineering.md` as the base branch holds it."""
+    """Criterion 4: the reviewer gets `docs/engineering.md` of the base branch."""
     assert (
         "The rule files are `<rules>/engineering.md`, each profile that `Stacks` "
         "names, and `docs/engineering.md` as the base branch holds it, as "
@@ -63,7 +65,7 @@ def test_the_rule_files_are_the_base_branch_copies() -> None:
 
 
 def test_the_step_runs_the_script_and_gives_its_paths() -> None:
-    """Criterion 4: the step runs `base_rules.py`, and never gives the PR branch copies."""
+    """Criterion 4: the step runs `base_rules.py`, never the PR branch copies."""
     assert (
         "First run `python3 <review>/scripts/base_rules.py <base branch> "
         "<scratch>/base`: it writes `docs/engineering.md` and `CLAUDE.md` of the "
@@ -248,7 +250,7 @@ def test_the_rule_bullet_cites_by_the_base_copy() -> None:
 
 
 def test_read_the_rules_names_the_base_branch_copy() -> None:
-    """Criterion 8: the reviewer gets `docs/engineering.md` as the base branch holds it."""
+    """Criterion 8: the reviewer gets `docs/engineering.md` of the base branch."""
     text = rules_bullet("Read the rules")
     assert (
         "`craft:review` gives the fresh reviewer the absolute path of each of these "
@@ -305,10 +307,14 @@ def test_adr_0016_records_the_choice() -> None:
         "# The build review reads the project rules from the base branch\n"
     )
     for phrase in (
-        "read `docs/engineering.md` and `CLAUDE.md` as the latest commit of the base "
-        "branch holds them, not as the PR branch holds them.",
-        "unless its spec asks for the change or the owner approved the rule at this "
-        "PR's merge gate.",
+        (
+            "read `docs/engineering.md` and `CLAUDE.md` as the latest commit of the "
+            "base branch holds them, not as the PR branch holds them."
+        ),
+        (
+            "unless its spec asks for the change or the owner approved the rule at "
+            "this PR's merge gate."
+        ),
         "A reviewer that read the PR branch copy would then pass the code.",
         "This narrows `docs/adr/0011`",
         "We chose the base branch over the merge base",
