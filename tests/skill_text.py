@@ -294,10 +294,14 @@ def grader_passes(case: str, grader: str, message: str) -> bool:
     return not found if meta.get("match") == "not_contains" else found
 
 
+def bullet_names(text: str) -> list[str]:
+    """Return the bold names of the top-level bullets of `text`, in order."""
+    return [match.group(1) for match in RULE_NAME.finditer(text)]
+
+
 def shared_rule_names() -> list[str]:
     """Return the bold names of the rules in `engineering.md`, in order."""
-    rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
-    return [match.group(1) for match in RULE_NAME.finditer(rules)]
+    return bullet_names(section(SHARED.read_text(encoding="utf-8"), "Rules"))
 
 
 def has_profile_sections(text: str) -> bool:

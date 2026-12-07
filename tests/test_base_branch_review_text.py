@@ -17,9 +17,9 @@ from tests.skill_text import (
     before_task,
     build_review,
     bullet,
+    bullet_names,
     findings,
     glossary_row,
-    list_items,
     reviewer_task,
     rules_bullet,
     section,
@@ -120,7 +120,7 @@ def project_rule_change() -> str:
 
 def test_project_rule_change_follows_new_duplicate() -> None:
     """Criterion 7: the new bullet sits right after **New duplicate**."""
-    names = [line.split("**", 2)[1] for line in list_items(build_review())]
+    names = bullet_names(build_review())
     assert names[names.index("New duplicate.") + 1] == "Project rule change."
 
 
