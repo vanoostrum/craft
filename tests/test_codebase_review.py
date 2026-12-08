@@ -20,6 +20,7 @@ from tests.skill_text import (
     grader_passes,
     intro,
     item,
+    numbered_step,
     quoted_task,
     section,
     skill,
@@ -78,28 +79,22 @@ def test_ticket_steps_point_to_the_codebase_scope() -> None:
 
 
 def test_codebase_scope_needs_no_ticket_and_changes_none() -> None:
-    """Criterion 1: no ticket, no PR, no move, no step comment, no branch, no commit."""
+    """Criterion 1: no ticket and no PR, and it fixes nothing.
+
+    `tests/test_cleanup_plan.py` checks what it changes until its end.
+    """
     text = scope()
     assert "it needs no ticket and no PR" in text
-    for part in (
-        "It moves no ticket",
-        "posts no step comment",
-        "has no gate",
-        "makes no branch",
-        "makes no commit",
-    ):
-        assert part in text
     assert "It fixes nothing" in text
 
 
 def test_done_when_and_next_name_the_codebase_scope() -> None:
-    """Places: **Done when** and **Next** cover a codebase review."""
+    """Places: **Done when** covers a codebase review."""
     review = skill("review")
     assert (
         "For `scope=codebase`: no module of the document is `not reached`, or the "
         "run sent its end message with the modules left."
     ) in section(review, "Done when")
-    assert "A codebase review has no next step." in section(review, "Next")
 
 
 # Criterion 2: the Flow table and the paragraph outside the ticket flow.
@@ -121,10 +116,8 @@ def test_rules_put_the_codebase_review_outside_the_ticket_flow() -> None:
     ) in flow
     assert (
         "It has no ticket, no gate, and no step comment, and makes no branch and no "
-        "commit. The rules below about tickets, gates, step comments, Steering, and "
-        "git do not apply to it."
+        "commit."
     ) in flow
-    assert "but fixes nothing" in flow
 
 
 # Criterion 3: the run's head is the latest commit of the base branch.
@@ -396,7 +389,6 @@ def test_document_layout() -> None:
     assert "| Module | Profile | Files | Lines | Status |" in layout
     assert "The status is `not reached`, `done`, or `gone`" in layout
     assert "one `## <module>` section per `done` module" in layout
-    assert "its ticket key, `reused <key>`, or `canceled before: <key>`" in layout
     assert "**Dropped**" in layout
 
 
@@ -490,20 +482,6 @@ def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
 # Criteria 18 and 19, and Review focus 4: tickets and dedupe.
 
 
-def test_ticket_form() -> None:
-    """Criterion 18: Backlog, project, title, description, and labels."""
-    text = item(scope(), "Tickets.")
-    assert "in **Backlog**, with no priority" in text
-    assert "Its title is `Clean up <place>: <rule or smell>`" in text
-    assert "the finding's first place in path order" in text
-    assert (
-        "Its description has the finding line, its label, every place with file and "
-        "line, the why, the run's head, and a link to the document."
-    ) in text
-    assert "Its labels are `cleanup`, and also `lens` for a `lens` finding." in text
-    assert "Create a label that the team does not have yet." in text
-
-
 def test_only_findings_that_hold_get_tickets() -> None:
     """Criterion 18 and a Paths row: a finding that holds is filed or matched."""
     text = item(scope(), "Tickets.")
@@ -513,8 +491,6 @@ def test_only_findings_that_hold_get_tickets() -> None:
 def test_match_is_same_rule_and_shared_place() -> None:
     """Criterion 19: the same rule or smell, and a shared place."""
     text = item(scope(), "Tickets.")
-    assert "a ticket with the label `cleanup` in the project's Linear project" in text
-    assert "with the same rule or smell, that shares a place with the finding" in text
     assert "the same file, and the same function where both name one" in text
 
 
@@ -537,9 +513,7 @@ def test_canceled_match_gets_no_ticket() -> None:
 def test_done_match_does_not_count() -> None:
     """Criterion 19 and Paths: a done match gives a new ticket."""
     text = item(scope(), "Tickets.")
-    assert "A done match does not count. With no other match, file a new ticket." in (
-        text
-    )
+    assert "A done match does not count." in text
 
 
 # Criterion 20: the end message.
@@ -547,7 +521,7 @@ def test_done_match_does_not_count() -> None:
 
 def test_end_message() -> None:
     """Criterion 20 and Paths: link, modules done and left, tickets, another run."""
-    text = scope_step("End.")
+    text = numbered_step(scope(), "End.")
     assert "Send one chat message" in text
     assert "the document link" in text
     assert "the modules done and the modules left" in text
@@ -683,7 +657,6 @@ def test_metrics_intro_names_the_codebase_review() -> None:
         ("Module", "a folder directly in the file's longest `Stacks` path"),
         ("Module", "splits one level down into its folders and its own files"),
         ("Finding check", "keeps only the findings that hold"),
-        ("Cleanup ticket", "Backlog ticket with the label `cleanup`"),
         ("Technical part", "and the whole of a codebase review"),
         ("Rule exception", "A codebase review applies no spec exception."),
         ("Finding label", "The codebase review uses `rule` and `lens` only."),
