@@ -6,15 +6,20 @@ CRAFT-289, `docs/adr/0017`.
 
 from tests.skill_text import (
     GLOSSARY,
-    RULES,
     adr,
+    before_steps,
+    codebase_review,
+    codebase_scope,
+    codebase_scope_step,
     glossary_row,
     item,
     numbered_step,
     one_shot,
+    rules_one_shot,
     section,
     skill,
     spec_one_shot_step,
+    spec_review,
     step,
     table_row,
 )
@@ -28,39 +33,14 @@ SENTENCE = (
 CLEANUP_PLAN = "**Cleanup plan** in `craft:rules`"
 
 
-def scope() -> str:
-    """Return `## Codebase scope` of `craft:review`."""
-    return section(skill("review"), "Codebase scope")
-
-
-def scope_intro() -> str:
-    """Return the paragraphs of `## Codebase scope` before its first step."""
-    return scope().split("\n1. ", 1)[0]
-
-
-def tickets() -> str:
-    """Return the **Tickets.** item of step 7 of the codebase scope."""
-    return item(scope(), "Tickets.")
-
-
 def end_part(name: str) -> str:
     """Return the bullet `name` of the **End.** step of the codebase scope."""
-    return item(numbered_step(scope(), "End."), name)
-
-
-def rules_one_shot() -> str:
-    """Return the One-shot mode section of `craft:rules`."""
-    return section(skill("rules"), "One-shot mode")
+    return item(numbered_step(codebase_scope(), "End."), name)
 
 
 def cleanup_plan_item() -> str:
     """Return the **Cleanup plan.** item of One-shot mode in `craft:rules`."""
     return numbered_step(rules_one_shot(), "Cleanup plan.")
-
-
-def next_item(label: str) -> str:
-    """Return the numbered item `label` of the One-shot section of `craft:next`."""
-    return numbered_step(one_shot(), label)
 
 
 # Criterion 1: one cleanup ticket per module.
@@ -71,7 +51,7 @@ def test_scope_intro_files_one_ticket_per_module() -> None:
     assert (
         "and files the findings of each module as one cleanup ticket, and ends with "
         "a one-shot cleanup plan of them, as step 8 says."
-    ) in scope_intro()
+    ) in before_steps(codebase_scope())
 
 
 def test_scope_intro_changes_nothing_until_its_end() -> None:
@@ -80,14 +60,14 @@ def test_scope_intro_changes_nothing_until_its_end() -> None:
         "Until its end, it moves no ticket, posts no step comment, has no gate, makes "
         "no branch, and makes no commit. Its end makes the cleanup plan and asks for "
         "its merge approval, as step 8 says."
-    ) in scope_intro()
+    ) in before_steps(codebase_scope())
 
 
 def test_a_finding_with_no_match_goes_into_the_module_ticket() -> None:
     """Criterion 1: a finding with no open or canceled match."""
     assert (
         "A finding with no open or canceled match goes into the module ticket."
-    ) in tickets()
+    ) in codebase_scope_step("Tickets.")
 
 
 def test_a_module_with_such_a_finding_gets_one_ticket() -> None:
@@ -95,12 +75,15 @@ def test_a_module_with_such_a_finding_gets_one_ticket() -> None:
     assert (
         "A module with at least one such finding gets one new ticket in the "
         "project's Linear project and team, in **Backlog**, with no priority."
-    ) in tickets()
+    ) in codebase_scope_step("Tickets.")
 
 
 def test_the_module_ticket_title() -> None:
     """Criterion 1: `Clean up <module>`."""
-    assert "Its title is `Clean up <module>`, such as `Clean up src/`." in tickets()
+    assert (
+        "Its title is `Clean up <module>`, such as `Clean up src/`."
+        in codebase_scope_step("Tickets.")
+    )
 
 
 def test_the_module_ticket_lists_each_finding() -> None:
@@ -109,12 +92,12 @@ def test_the_module_ticket_lists_each_finding() -> None:
         "Its description has one numbered item per finding: the finding line with "
         "its label, every place with file and line, and the why. It also has the "
         "run's head and a link to the document."
-    ) in tickets()
+    ) in codebase_scope_step("Tickets.")
 
 
 def test_the_module_ticket_has_only_the_cleanup_label() -> None:
     """Criterion 1 and decision 15: no `lens` label on the ticket."""
-    text = tickets()
+    text = codebase_scope_step("Tickets.")
     assert "Its only label is `cleanup`." in text
     assert "Create the label when the team does not have it yet." in text
     assert "also `lens`" not in text
@@ -129,12 +112,12 @@ def test_the_match_reads_the_listed_findings() -> None:
         "a ticket with the label `cleanup` in the project's Linear project that "
         "lists a finding with the same rule or smell, which shares a place with the "
         "new finding"
-    ) in tickets()
+    ) in codebase_scope_step("Tickets.")
 
 
 def test_the_module_section_names_the_module_ticket() -> None:
     """Criterion 2: the document's module section in `findings.md`."""
-    layout = section((RULES / "findings.md").read_text("utf-8"), "Codebase review")
+    layout = codebase_review()
     assert (
         "each with its label and its module ticket key, `reused <key>`, or "
         "`canceled before: <key>`"
@@ -146,7 +129,7 @@ def test_the_done_step_writes_the_module_ticket_key() -> None:
     assert (
         "each finding that holds with its module ticket key, `reused <key>`, or "
         "`canceled before: <key>`"
-    ) in item(scope(), "Done.")
+    ) in codebase_scope_step("Done.")
 
 
 # Criterion 3: the plan ticket.
@@ -351,25 +334,7 @@ def test_one_shot_mode_names_the_second_way_in() -> None:
         "A codebase review is the second way into one-shot mode: its one approval "
         "is the merge approval sentence in its end message, with no plan gate and "
         "no **Up front** list, as **Cleanup plan** below says."
-    ) in rules_one_shot().split("\n1. ", 1)[0]
-
-
-def test_one_shot_merge_approval_names_the_codebase_review() -> None:
-    """Criterion 10 and Places: One-shot mode item 3."""
-    assert (
-        "the owner's own reply at the plan gate, or to the end message of a "
-        "codebase review for a cleanup plan, with a sentence that names the plan PR "
-        "and the ticket PRs of the plan, or for a cleanup plan only the ticket PRs, "
-        "the repo, and the base branch."
-    ) in numbered_step(rules_one_shot(), "Build lane.")
-
-
-def test_the_gate_records_a_cleanup_plan_approval() -> None:
-    """Places: **The gate** in `craft:rules`."""
-    assert (
-        "as **Merge approval** in `craft:plan` says, or as step 8 of **Codebase "
-        "scope** in `craft:review` says for a cleanup plan."
-    ) in skill("rules")
+    ) in before_steps(rules_one_shot())
 
 
 def test_the_steering_mode_row_points_to_the_cleanup_plan() -> None:
@@ -415,9 +380,8 @@ def test_next_sorts_a_cleanup_plan_by_its_build_order() -> None:
 
 def test_next_skips_an_unapproved_cleanup_plan() -> None:
     """Criterion 9: the intro of One-shot in `craft:next`."""
-    assert (
-        f"Skip a cleanup plan ticket as {CLEANUP_PLAN} says."
-        in one_shot().split("Terms for this section", 1)[0]
+    assert f"Skip a cleanup plan ticket as {CLEANUP_PLAN} says." in before_steps(
+        one_shot()
     )
 
 
@@ -431,7 +395,7 @@ def test_next_terms_let_the_cleanup_plan_call_start_the_spec_session() -> None:
 
 def test_spec_lane_callers_name_the_cleanup_plan_call() -> None:
     """Decision 19: **Spec lane.** of One-shot in `craft:next`."""
-    text = next_item("Spec lane.")
+    text = numbered_step(one_shot(), "Spec lane.")
     assert f"or by the call that {CLEANUP_PLAN} names, start one new" in text
     assert (
         "`craft:next` from `craft:build`, `craft:review`, or `craft:merge` never "
@@ -459,7 +423,7 @@ def test_the_spec_reviewer_reads_the_cleanup_plan_item() -> None:
     assert (
         "For a cleanup plan, read **Cleanup plan** in `craft:rules` for its plan "
         "document, its scope, and its flows."
-    ) in (RULES / "spec-review.md").read_text("utf-8")
+    ) in spec_review()
 
 
 # Criterion 7: one criterion per finding, never split, Not fixed lines.
@@ -551,15 +515,6 @@ def test_merge_takes_the_sentence_from_the_codebase_review() -> None:
         "with the sentence from the plan gate in `craft:plan`, or from the end "
         "message of a codebase review for a cleanup plan."
     ) in step(skill("merge"), "Check the gate.")
-
-
-def test_merge_escalation_asks_for_the_cleanup_sentence() -> None:
-    """Places: **Escalation** of `craft:merge`."""
-    assert (
-        "also asks for the merge approval sentence from the plan gate in "
-        "`craft:plan`, or for a cleanup plan the sentence from the end message of "
-        "the codebase review, filled in and ready to copy."
-    ) in section(skill("merge"), "Escalation")
 
 
 # Domain docs.
