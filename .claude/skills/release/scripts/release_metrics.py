@@ -146,12 +146,26 @@ class TestCount:
     error: str | None
 
 
+def tag_env() -> dict[str, str]:
+    """Return the environment for the tag's own tools.
+
+    The tag's project has its own virtual environment, and its tests are no
+    part of a coverage run that runs this script.
+    """
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name != "VIRTUAL_ENV" and not name.startswith("COVERAGE_")
+    }
+
+
 def count_tests(tree: Path, timeout: float) -> TestCount:
     """Return the number of tests that pytest collects in `tree`."""
     try:
         process = subprocess.Popen(  # noqa: S603 - a fixed command in the worktree.
             TEST_COMMAND,
             cwd=tree,
+            env=tag_env(),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -177,22 +191,11 @@ def count_tests(tree: Path, timeout: float) -> TestCount:
     return TestCount(int(match[1]), None)
 
 
-def git(*args: str) -> str:
-    """Run git like `release_prep.git`, with its error as a `MetricsError`."""
-    try:
-        return release_prep.git(*args)
-    except subprocess.CalledProcessError as error:
-        detail = (error.stderr or "").strip().splitlines()
-        reason = detail[-1] if detail else f"exit {error.returncode}"
-        message = f"git {args[0]} failed: {reason}"
-        raise MetricsError(message) from error
-
-
 def measure_tree(tree: Path) -> dict[str, object]:
     """Return the sizes per category, per skill, and in total of `tree`."""
     categories = {name: empty() for name, _ in CATEGORIES}
     skills: dict[str, Size] = {}
-    for name in git("-C", str(tree), "ls-files", "-z").split("\0"):
+    for name in release_prep.git("-C", str(tree), "ls-files", "-z").split("\0"):
         if not name:
             continue
         path = Path(name)
@@ -228,15 +231,15 @@ def find_release(tag: str) -> Release:
 def measure(tag: str, timeout: float) -> dict[str, object]:
     """Return the release metrics of `tag`, from a worktree that it removes."""
     release = find_release(tag)
-    commit = git("rev-parse", f"{tag}^{{commit}}")
+    commit = release_prep.git("rev-parse", f"{tag}^{{commit}}")
     with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
         tree = Path(tmp) / "tree"
-        git("worktree", "add", "-q", "--detach", str(tree), commit)
+        release_prep.git("worktree", "add", "-q", "--detach", str(tree), commit)
         try:
             sizes = measure_tree(tree)
             count = count_tests(tree, timeout)
         finally:
-            git("worktree", "remove", "--force", str(tree))
+            release_prep.git("worktree", "remove", "--force", str(tree))
     return {
         "format": FORMAT,
         "version": release.version,
@@ -258,10 +261,9 @@ def stored_versions(gcloud: Callable[..., bytes], bucket: str) -> set[str]:
     try:
         listing = gcloud("storage", "ls", f"gs://{bucket}/{PREFIX}/**")
     except subprocess.CalledProcessError as error:
-        stderr = (error.stderr or b"").decode(errors="replace")
-        if NO_OBJECTS in stderr:
+        if NO_OBJECTS in last_line(error.stderr):
             return set()
-        message = f"cannot list gs://{bucket}/{PREFIX}: {last_line(stderr)}"
+        message = f"cannot list gs://{bucket}/{PREFIX}: {last_line(error.stderr)}"
         raise MetricsError(message) from error
     return {
         match[1]
@@ -270,10 +272,20 @@ def stored_versions(gcloud: Callable[..., bytes], bucket: str) -> set[str]:
     }
 
 
-def last_line(text: str) -> str:
+def last_line(output: str | bytes | None) -> str:
     """Return the last line of an error output, or a stand-in when it is empty."""
-    lines = text.strip().splitlines()
+    if isinstance(output, bytes):
+        output = output.decode(errors="replace")
+    lines = (output or "").strip().splitlines()
     return lines[-1] if lines else "no message"
+
+
+def failure(error: Exception) -> str:
+    """Return the reason of an error for the failed line."""
+    if isinstance(error, subprocess.CalledProcessError):
+        command = " ".join(Path(str(part)).name for part in error.cmd[:2])
+        return f"{command} failed: {last_line(error.stderr)}"
+    return str(error)
 
 
 def result_line(written: list[str]) -> str:
@@ -287,28 +299,14 @@ def result_line(written: list[str]) -> str:
     )
 
 
-def fetch() -> None:
-    """Fetch the tags from `origin`, which a release thread has not seen yet."""
-    try:
-        release_prep.fetch()
-    except subprocess.CalledProcessError as error:
-        message = f"git fetch failed: {last_line(error.stderr or '')}"
-        raise MetricsError(message) from error
-
-
 def publish_to(bucket: str, timeout: float) -> str:
     """Write the metrics of each tag that has none, and return the result line."""
-    fetch()
+    release_prep.fetch()
     known = sorted({r.version for r in releases(str(Path.cwd()))}, key=version_key)
     written: list[str] = []
     with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
         work = Path(tmp)
-        try:
-            config, keep_token = hook.sign_in(work)
-        except subprocess.CalledProcessError as error:
-            stderr = (error.stderr or b"").decode(errors="replace")
-            message = f"cannot sign in: {last_line(stderr)}"
-            raise MetricsError(message) from error
+        config, keep_token = hook.sign_in(work)
 
         def gcloud(*args: str) -> bytes:
             return hook.gcloud(config, *args, keep_token=keep_token)
@@ -326,8 +324,7 @@ def publish_to(bucket: str, timeout: float) -> str:
                     f"gs://{bucket}/{PREFIX}/v{version}/{METRICS}",
                 )
             except subprocess.CalledProcessError as error:
-                stderr = (error.stderr or b"").decode(errors="replace")
-                message = f"cannot write v{version}: {last_line(stderr)}"
+                message = f"cannot write v{version}: {last_line(error.stderr)}"
                 raise MetricsError(message) from error
             written.append(version)
             print(f"Wrote v{version}.")  # noqa: T201 - progress of a long run.
@@ -346,8 +343,8 @@ def publish(timeout: float) -> int:
         return 1
     try:
         line = publish_to(bucket, timeout)
-    except (MetricsError, OSError) as error:
-        print(f"{PREFIX_LINE} failed — {error}")  # noqa: T201
+    except (MetricsError, subprocess.CalledProcessError, OSError) as error:
+        print(f"{PREFIX_LINE} failed — {failure(error)}")  # noqa: T201
         return 1
     print(line)  # noqa: T201
     return 0
@@ -378,10 +375,10 @@ def main() -> int:
     if args.command == "publish":
         return publish(args.timeout)
     try:
-        fetch()
+        release_prep.fetch()
         data = measure(args.tag, args.timeout)
-    except (MetricsError, OSError) as error:
-        print(f"{PREFIX_LINE} failed — {error}")  # noqa: T201
+    except (MetricsError, subprocess.CalledProcessError, OSError) as error:
+        print(f"{PREFIX_LINE} failed — {failure(error)}")  # noqa: T201
         return 1
     print(json.dumps(data, indent=2))  # noqa: T201
     return 0

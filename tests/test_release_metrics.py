@@ -192,6 +192,19 @@ def test_a_binary_file_counts_with_no_lines_and_no_words(tmp_path: Path) -> None
     assert data["categories"]["other"] == {"files": 1, "lines": 0, "words": 0}
 
 
+def test_a_link_counts_with_no_lines_and_no_words(tmp_path: Path) -> None:
+    """A symbolic link counts as a file, and its target counts only once."""
+    _, repo = origin_clone(tmp_path, "main")
+    write_file(repo, "README.md", TEXT)
+    (repo / "guide.md").symlink_to("README.md")
+    commit_all(repo, "Start")
+    git(repo, "branch", "dev")
+    release(repo, {}, "v1.0.0")
+    data = measured(repo, "v1.0.0")
+
+    assert data["categories"]["docs"] == {"files": 2, "lines": 2, "words": 3}
+
+
 def test_skills_sum_to_the_skill_text(tmp_path: Path) -> None:
     """Each skill of each plugin, also the old `plugins/sous/`, is one entry."""
     files = {
@@ -267,6 +280,15 @@ def test_measure_of_an_unknown_tag_fails_and_leaves_no_worktree(
     assert last_line(result).startswith(FAILED)
     assert "Traceback" not in result.stdout + result.stderr
     assert worktrees(repo) == 1
+
+
+def test_measure_of_a_tag_that_is_no_release_fails(tmp_path: Path) -> None:
+    """Only a tag v<x>.<y>.<z> has release metrics."""
+    repo = craft_repo(tmp_path, {"v2.11.0": {"README.md": TEXT}})
+    result = run(repo, "measure", "main")
+
+    assert result.returncode == 1
+    assert last_line(result) == f"{FAILED}main is not a release tag v<x>.<y>.<z>"
 
 
 # Criteria 4 and 5: publish writes each tag that has no metrics.
