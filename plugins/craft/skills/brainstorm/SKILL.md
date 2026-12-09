@@ -1,13 +1,15 @@
 ---
 name: brainstorm
 description: Craft step before the plan. Brainstorm an idea with the owner until it is clear what to build and why, and write it into a brief for craft:plan. Use when the owner has an idea that is not yet a spec, or asks to brainstorm.
-model: opus
+model: fable
 argument-hint: "<idea, file, or link> [note=<text, file, or link>]..."
 ---
 
 # craft:brainstorm
 
 Load the `craft:rules` skill first, and follow it. Then load `craft:bstack` with the Skill tool, before any pstack skill.
+
+Start every subagent of this step on the `brainstorm subagent` model from `models.md`, and name that model when you start it.
 
 The owner often has not finished working out what they want. This step helps the owner think it through, and adds ideas of its own. It is divergent: it opens the idea up before `craft:plan` narrows it down. Its output is a brief: what to build, for whom, and why. The brief is the input of `craft:plan`.
 
@@ -49,7 +51,7 @@ An idea from the owner, as text, a file, or a link. Optional `note=` arguments f
    - **Open for the plan:** what the plan must still settle.
    - **Later:** only if step 8 found more increments.
    - **Steering:** the `note=` arguments, if any.
-10. **Builder check.** Start a subagent on the `brief reviewer` model from `models.md` from `craft:rules`. Give it only the link to the brief, and this task:
+10. **Builder check.** Start a subagent on the `brainstorm subagent` model from `models.md` from `craft:rules`. Give it only the link to the brief, and this task:
 
     > Load the `craft:bstack` skill first. You will plan this work into tickets, and you cannot talk to the person who wrote the brief. Read it. List only the questions you would still need answered to plan it well: places where you would have to guess, and a wrong guess would matter. For each, give the question and why the answer changes the plan. Rank them by importance. Skip what the brief leaves to the plan, and what you could decide yourself. If nothing important is left, say "nothing important left".
 
