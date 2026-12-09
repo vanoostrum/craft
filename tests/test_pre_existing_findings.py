@@ -244,9 +244,10 @@ def test_the_filing_step_files_only_findings_that_hold() -> None:
     """Criterion 4: only a new finding that holds, at the places that hold."""
     assert (
         "For each new `pre-existing` finding that holds after **Check the "
-        "findings**, with only the places that hold, file a cleanup ticket as "
-        "**Tickets.** in **Codebase scope** step 7 says, with the fields below in "
-        "place of its own."
+        "findings**, with only the places that hold, file one cleanup ticket per "
+        "finding, with the project, the state, the priority, and the match of "
+        "**Tickets.** in **Codebase scope** step 7, and with the fields below in "
+        "place of its own. It never uses the module ticket of **Tickets.**"
     ) in filing_step()
 
 
@@ -505,17 +506,6 @@ def test_the_audit_gives_no_data_for_pre_existing_before_version_4() -> None:
 
 
 # Criterion 13: the glossary, ADR 0012, and the reviewer case format.
-
-
-def test_the_glossary_cleanup_ticket_covers_a_build_review() -> None:
-    """Domain docs: **Cleanup ticket**."""
-    assert (
-        "A Backlog ticket with the label `cleanup` for one finding. A codebase "
-        "review files one for a `rule` or `lens` finding, and a build review for a "
-        "`pre-existing` finding. A `lens` one also has the label `lens`, and a "
-        "`pre-existing` one the label `pre-existing`. It goes through craft from "
-        "`craft:spec`, like any ticket."
-    ) in glossary_row("Cleanup ticket")
 
 
 def test_the_glossary_functional_part_names_pre_existing() -> None:

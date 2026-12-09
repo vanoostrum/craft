@@ -13,6 +13,9 @@ from tests.skill_text import (
     SHARED,
     after,
     build_review,
+    codebase_review,
+    codebase_scope,
+    codebase_scope_step,
     finding_check,
     findings,
     frontmatter,
@@ -20,6 +23,7 @@ from tests.skill_text import (
     grader_passes,
     intro,
     item,
+    numbered_step,
     quoted_task,
     section,
     skill,
@@ -31,24 +35,9 @@ from tests.skill_text import (
 CODEBASE_WORDS = ("codebase", "module", "cleanup", "whole repo", "Codebase review")
 
 
-def scope() -> str:
-    """Return `## Codebase scope` of `craft:review`."""
-    return section(skill("review"), "Codebase scope")
-
-
-def codebase_review() -> str:
-    """Return `## Codebase review` of `findings.md`."""
-    return section(findings(), "Codebase review")
-
-
-def scope_step(name: str) -> str:
-    """Return the numbered step of `## Codebase scope` whose bold name is `name`."""
-    return item(scope(), name)
-
-
 def reviewer_task() -> str:
     """Return the quoted task that the codebase review gives each module reviewer."""
-    return quoted_task(scope_step("Reviewer."))
+    return quoted_task(codebase_scope_step("Reviewer."))
 
 
 # Criterion 1: the codebase scope needs no ticket and changes none.
@@ -78,28 +67,22 @@ def test_ticket_steps_point_to_the_codebase_scope() -> None:
 
 
 def test_codebase_scope_needs_no_ticket_and_changes_none() -> None:
-    """Criterion 1: no ticket, no PR, no move, no step comment, no branch, no commit."""
-    text = scope()
+    """Criterion 1: no ticket and no PR, and it fixes nothing.
+
+    `tests/test_cleanup_plan.py` checks what it changes until its end.
+    """
+    text = codebase_scope()
     assert "it needs no ticket and no PR" in text
-    for part in (
-        "It moves no ticket",
-        "posts no step comment",
-        "has no gate",
-        "makes no branch",
-        "makes no commit",
-    ):
-        assert part in text
     assert "It fixes nothing" in text
 
 
 def test_done_when_and_next_name_the_codebase_scope() -> None:
-    """Places: **Done when** and **Next** cover a codebase review."""
+    """Places: **Done when** covers a codebase review."""
     review = skill("review")
     assert (
         "For `scope=codebase`: no module of the document is `not reached`, or the "
         "run sent its end message with the modules left."
     ) in section(review, "Done when")
-    assert "A codebase review has no next step." in section(review, "Next")
 
 
 # Criterion 2: the Flow table and the paragraph outside the ticket flow.
@@ -121,10 +104,8 @@ def test_rules_put_the_codebase_review_outside_the_ticket_flow() -> None:
     ) in flow
     assert (
         "It has no ticket, no gate, and no step comment, and makes no branch and no "
-        "commit. The rules below about tickets, gates, step comments, Steering, and "
-        "git do not apply to it."
+        "commit."
     ) in flow
-    assert "but fixes nothing" in flow
 
 
 # Criterion 3: the run's head is the latest commit of the base branch.
@@ -132,7 +113,7 @@ def test_rules_put_the_codebase_review_outside_the_ticket_flow() -> None:
 
 def test_run_checks_out_the_base_branch_and_records_the_head() -> None:
     """Criterion 3: fetch and check out the base branch; its commit is the head."""
-    text = scope_step("Head.")
+    text = codebase_scope_step("Head.")
     assert "Fetch the base branch from `.claude/craft.md`" in text
     assert "check out its latest commit" in text
     assert "That commit is the run's head. Record it in the document." in text
@@ -148,7 +129,7 @@ def test_runs_row_records_the_head() -> None:
 
 def test_codebase_scope_runs_the_module_script() -> None:
     """Criterion 4: the step prints the modules with `codebase_modules.py`."""
-    text = scope_step("Modules.")
+    text = codebase_scope_step("Modules.")
     assert "python3 <review>/scripts/codebase_modules.py --files" in text
     assert (RULES.parent / "review" / "scripts" / "codebase_modules.py").is_file()
 
@@ -158,14 +139,14 @@ def test_codebase_scope_runs_the_module_script() -> None:
 
 def test_one_reviewer_per_module_one_at_a_time() -> None:
     """Criterion 8: by default one reviewer reviews one module at a time."""
-    text = scope_step("Cluster.")
+    text = codebase_scope_step("Cluster.")
     assert "one fresh reviewer reviews one module at a time" in text
     assert "one reviewer for one module is not a cluster" in text
 
 
 def test_reviewer_gets_the_files_rule_files_and_report() -> None:
     """Criterion 8: module files, rule file paths, and the codebase form."""
-    text = scope_step("Reviewer.")
+    text = codebase_scope_step("Reviewer.")
     assert "on the `fresh reviewer` model from `models.md`" in text
     assert "the module's name and files" in text
     assert "the absolute path of `<rules>/engineering.md`" in text
@@ -176,7 +157,7 @@ def test_reviewer_gets_the_files_rule_files_and_report() -> None:
 
 def test_verify_subagent_saves_the_codebase_form() -> None:
     """Decision 10: the verify subagent returns the codebase form at the head."""
-    text = scope_step("Metric report.")
+    text = codebase_scope_step("Metric report.")
     assert "on the `verify` model" in text
     assert "returns the codebase form of the metric report" in text
     assert "Save it to `codebase-metrics.md` in the scratch directory." in text
@@ -189,7 +170,7 @@ def test_verify_subagent_saves_the_codebase_form() -> None:
 
 def test_cluster_is_asked_for_and_waits_for_the_owner() -> None:
     """Criterion 9: number, roles, why, token use; then stop."""
-    text = scope_step("Cluster.")
+    text = codebase_scope_step("Cluster.")
     assert "When the owner's start message asks for more than one reviewer" in text
     assert "as **Non-negotiables** in `craft:bstack` says" in text
     for part in ("the number of agents", "their roles", "why they help", "token use"):
@@ -199,7 +180,7 @@ def test_cluster_is_asked_for_and_waits_for_the_owner() -> None:
 
 def test_cluster_answer_sets_the_number_of_reviewers() -> None:
     """Criterion 9: approval runs up to that number; a decline runs one at a time."""
-    text = scope_step("Cluster.")
+    text = codebase_scope_step("Cluster.")
     assert "After approval, review up to that number of modules at once." in text
     assert "After a decline, review one module at a time." in text
 
@@ -360,7 +341,7 @@ def test_codebase_review_does_not_read_watched_lens_feedback() -> None:
     assert (
         "A codebase review does not read **Watched lens feedback**, and its `lens` "
         "findings add no entries to it."
-    ) in scope()
+    ) in codebase_scope()
     assert "Do not read the Linear document `Watched lens feedback`." in (
         reviewer_task()
     )
@@ -374,7 +355,7 @@ def test_codebase_review_does_not_read_watched_lens_feedback() -> None:
 
 def test_document_title_and_place() -> None:
     """Criterion 15 and a Paths row: the title, the date, and ` (2)`."""
-    text = item(scope(), "New.")
+    text = item(codebase_scope(), "New.")
     assert "create the document `Codebase review: <YYYY-MM-DD>`" in text
     assert "in the project's Linear project, with the run's start date in UTC" in text
     assert "When a document of that title exists, add ` (2)`, ` (3)`" in text
@@ -382,7 +363,7 @@ def test_document_title_and_place() -> None:
 
 def test_new_document_has_every_module_not_reached() -> None:
     """Paths: a new document lists each module as `not reached`."""
-    text = item(scope(), "New.")
+    text = item(codebase_scope(), "New.")
     assert "Write `Status: running`, the first row of **Runs**, and **Modules**" in (
         text
     )
@@ -396,7 +377,6 @@ def test_document_layout() -> None:
     assert "| Module | Profile | Files | Lines | Status |" in layout
     assert "The status is `not reached`, `done`, or `gone`" in layout
     assert "one `## <module>` section per `done` module" in layout
-    assert "its ticket key, `reused <key>`, or `canceled before: <key>`" in layout
     assert "**Dropped**" in layout
 
 
@@ -414,7 +394,7 @@ def test_runs_row_has_the_metric_line_and_rule_files() -> None:
 
 def test_module_is_done_right_after_its_tickets() -> None:
     """Criterion 16 and Paths: section and `done` right after the tickets."""
-    text = item(scope(), "Done.")
+    text = item(codebase_scope(), "Done.")
     assert "Right after the tickets, write the module's section" in text
     assert "Then set the module's status to `done`." in text
     assert "So a run that stops keeps what it did." in text
@@ -422,7 +402,7 @@ def test_module_is_done_right_after_its_tickets() -> None:
 
 def test_document_is_done_when_no_module_is_left() -> None:
     """Criterion 16 and Paths: no module `not reached` sets the status `done`."""
-    text = scope_step("End.")
+    text = codebase_scope_step("End.")
     assert "When no module is `not reached`, set the document's status to `done`." in (
         text
     )
@@ -433,27 +413,27 @@ def test_document_is_done_when_no_module_is_left() -> None:
 
 def test_later_run_continues_a_document_with_modules_left() -> None:
     """Criterion 17 and Review focus 3: continue, with a new Runs row."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert "When it has a module that is `not reached`, continue that document." in (
         text
     )
     assert "Add a row to **Runs**." in text
-    assert "and read the newest" in item(scope(), "Document.")
+    assert "and read the newest" in item(codebase_scope(), "Document.")
 
 
 def test_done_module_is_never_reviewed_again() -> None:
     """Criterion 17 and Review focus 3: a `done` module stays done."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert "Its module list stays: its first run fixed it." in text
     assert "A `done` module is never reviewed again" in text
     assert "For each module that is `not reached`, in path order" in (
-        scope_step("Review each module.")
+        codebase_scope_step("Review each module.")
     )
 
 
 def test_continue_compares_the_module_list_with_the_script() -> None:
     """Paths and Criterion 17: the script, not the prose, says what a module holds."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert "write its module names to `listed.txt` in the scratch directory" in text
     assert (
         "run `python3 <review>/scripts/codebase_modules.py --files --compare "
@@ -466,21 +446,21 @@ def test_continue_compares_the_module_list_with_the_script() -> None:
 
 def test_module_without_files_becomes_gone() -> None:
     """Paths: a `not reached` module with no file at the head becomes `gone`."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert "or as `gone` when it holds no file at the head" in text
     assert "Set each `not reached` module that it prints as `gone`" in text
 
 
 def test_new_file_gets_a_new_module() -> None:
     """Paths: a file that no module holds goes into a new `not reached` module."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert "each new module of the files that no listed module holds as `new`" in text
     assert "Add each `new` module with the status `not reached`." in text
 
 
 def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
     """Criterion 17: a `kept` module's reviewer gets the files at the head."""
-    text = item(scope(), "Continue.")
+    text = item(codebase_scope(), "Continue.")
     assert (
         "A `not reached` module that is `kept` is reviewed with the files that the "
         "script prints for it."
@@ -490,37 +470,21 @@ def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
 # Criteria 18 and 19, and Review focus 4: tickets and dedupe.
 
 
-def test_ticket_form() -> None:
-    """Criterion 18: Backlog, project, title, description, and labels."""
-    text = item(scope(), "Tickets.")
-    assert "in **Backlog**, with no priority" in text
-    assert "Its title is `Clean up <place>: <rule or smell>`" in text
-    assert "the finding's first place in path order" in text
-    assert (
-        "Its description has the finding line, its label, every place with file and "
-        "line, the why, the run's head, and a link to the document."
-    ) in text
-    assert "Its labels are `cleanup`, and also `lens` for a `lens` finding." in text
-    assert "Create a label that the team does not have yet." in text
-
-
 def test_only_findings_that_hold_get_tickets() -> None:
     """Criterion 18 and a Paths row: a finding that holds is filed or matched."""
-    text = item(scope(), "Tickets.")
+    text = item(codebase_scope(), "Tickets.")
     assert "For each finding that holds, with only the places that hold" in text
 
 
 def test_match_is_same_rule_and_shared_place() -> None:
     """Criterion 19: the same rule or smell, and a shared place."""
-    text = item(scope(), "Tickets.")
-    assert "a ticket with the label `cleanup` in the project's Linear project" in text
-    assert "with the same rule or smell, that shares a place with the finding" in text
+    text = item(codebase_scope(), "Tickets.")
     assert "the same file, and the same function where both name one" in text
 
 
 def test_open_match_gets_a_comment_and_no_ticket() -> None:
     """Criterion 19 and Review focus 4: an open match is reused."""
-    text = item(scope(), "Tickets.")
+    text = item(codebase_scope(), "Tickets.")
     assert (
         "An open match gets the comment `🤖 codebase review: <document link>`, and no "
         "new ticket."
@@ -529,17 +493,15 @@ def test_open_match_gets_a_comment_and_no_ticket() -> None:
 
 def test_canceled_match_gets_no_ticket() -> None:
     """Criterion 19 and Paths: a canceled match is listed, not refiled."""
-    text = item(scope(), "Tickets.")
+    text = item(codebase_scope(), "Tickets.")
     assert "A canceled match gets no new ticket." in text
     assert "`canceled before: <key>`" in text
 
 
 def test_done_match_does_not_count() -> None:
     """Criterion 19 and Paths: a done match gives a new ticket."""
-    text = item(scope(), "Tickets.")
-    assert "A done match does not count. With no other match, file a new ticket." in (
-        text
-    )
+    text = item(codebase_scope(), "Tickets.")
+    assert "A done match does not count." in text
 
 
 # Criterion 20: the end message.
@@ -547,7 +509,7 @@ def test_done_match_does_not_count() -> None:
 
 def test_end_message() -> None:
     """Criterion 20 and Paths: link, modules done and left, tickets, another run."""
-    text = scope_step("End.")
+    text = numbered_step(codebase_scope(), "End.")
     assert "Send one chat message" in text
     assert "the document link" in text
     assert "the modules done and the modules left" in text
@@ -560,9 +522,9 @@ def test_end_message() -> None:
 
 def test_finding_check_runs_before_the_tickets() -> None:
     """Criterion 22: one checker per module, with head, rule files, and report."""
-    review = scope()
+    review = codebase_scope()
     assert review.index("**Finding check.**") < review.index("**Tickets.**")
-    text = item(scope(), "Finding check.")
+    text = item(codebase_scope(), "Finding check.")
     assert "Start one fresh `finding checker`" in text
     assert "as `## Finding check` in `findings.md` says" in text
     assert "the module's findings, the run's head" in text
@@ -646,7 +608,7 @@ def test_several_checkers_vote_by_majority() -> None:
     assert "In a cluster that the owner asked for" in text
     assert "A finding then holds when more than half of them say `holds`" in text
     assert "keep the findings that more than half of them say hold" in item(
-        scope(), "Finding check."
+        codebase_scope(), "Finding check."
     )
 
 
@@ -683,7 +645,6 @@ def test_metrics_intro_names_the_codebase_review() -> None:
         ("Module", "a folder directly in the file's longest `Stacks` path"),
         ("Module", "splits one level down into its folders and its own files"),
         ("Finding check", "keeps only the findings that hold"),
-        ("Cleanup ticket", "Backlog ticket with the label `cleanup`"),
         ("Technical part", "and the whole of a codebase review"),
         ("Rule exception", "A codebase review applies no spec exception."),
         ("Finding label", "The codebase review uses `rule` and `lens` only."),
