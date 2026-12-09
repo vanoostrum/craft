@@ -7,7 +7,6 @@ import pytest
 
 from tests.skill_text import (
     ROOT,
-    RULES,
     build_review,
     findings,
     follow_up_review,
@@ -19,14 +18,9 @@ from tests.skill_text import (
     section,
     skill,
     spec_one_shot_step,
+    spec_review,
     step,
 )
-
-
-def spec_review() -> str:
-    """Return the text of `rules/spec-review.md`."""
-    return (RULES / "spec-review.md").read_text(encoding="utf-8")
-
 
 # Criterion 1: the repo search and the sibling check in Full review.
 

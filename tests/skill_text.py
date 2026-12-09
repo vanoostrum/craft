@@ -152,6 +152,11 @@ def findings() -> str:
     return (RULES / "findings.md").read_text(encoding="utf-8")
 
 
+def spec_review() -> str:
+    """Return the text of `rules/spec-review.md`."""
+    return (RULES / "spec-review.md").read_text(encoding="utf-8")
+
+
 def build_review() -> str:
     """Return the `## Build review` section of `findings.md`."""
     return section(findings(), "Build review")
@@ -243,6 +248,31 @@ def numbered_step(text: str, name: str) -> str:
 def one_shot() -> str:
     """Return the One-shot section of `craft:next`."""
     return section(skill("next"), "One-shot")
+
+
+def rules_one_shot() -> str:
+    """Return the One-shot mode section of `craft:rules`."""
+    return section(skill("rules"), "One-shot mode")
+
+
+def codebase_scope() -> str:
+    """Return `## Codebase scope` of `craft:review`."""
+    return section(skill("review"), "Codebase scope")
+
+
+def codebase_scope_step(name: str) -> str:
+    """Return the numbered step of `## Codebase scope` whose bold name is `name`."""
+    return item(codebase_scope(), name)
+
+
+def codebase_review() -> str:
+    """Return `## Codebase review` of `findings.md`."""
+    return section(findings(), "Codebase review")
+
+
+def before_steps(text: str) -> str:
+    """Return the part of `text` before its first top-level numbered step."""
+    return text.split("\n1. ", 1)[0]
 
 
 def spec_one_shot_step(name: str) -> str:

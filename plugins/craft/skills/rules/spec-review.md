@@ -13,7 +13,7 @@ The calling step gives the subagent only the ticket key or the plan ticket key, 
 
 ## Task
 
-> Load the `craft:bstack` skill first. Follow `findings.md` from `craft:rules`: a full review, or a follow-up review if you got a previous review. Read `GLOSSARY.md` and `docs/adr/` on the base branch, and the plan document, if the ticket came from a plan: the `Plan: <name>` document that the plan ticket links.
+> Load the `craft:bstack` skill first. Follow `findings.md` from `craft:rules`: a full review, or a follow-up review if you got a previous review. Read `GLOSSARY.md` and `docs/adr/` on the base branch, and the plan document, if the ticket came from a plan: the `Plan: <name>` document that the plan ticket links. For a cleanup plan, read **Cleanup plan** in `craft:rules` for its plan document, its scope, and its flows.
 >
 > - **Ticket scope:** the spec under review is the `## Spec` of the given ticket. The other specs are the `## Spec` of each other sub-issue of its plan ticket, of each other open ticket in its Linear project, and of the tickets that block it.
 > - **Plan scope:** the specs under review are the `## Spec` of each sub-issue of the plan ticket that does not have `mode=gated`. The other specs are all of them.

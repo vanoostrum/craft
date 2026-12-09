@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-from tests.skill_text import one_shot, rules_bullet, section, skill
+from tests.skill_text import one_shot, rules_bullet, rules_one_shot, section, skill
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,11 +41,6 @@ def merge_check() -> str:
 def merge_escalation() -> str:
     """Return the Escalation section of `craft:merge`."""
     return section(skill("merge"), "Escalation")
-
-
-def rules_one_shot() -> str:
-    """Return the One-shot mode section of `craft:rules`."""
-    return section(skill("rules"), "One-shot mode")
 
 
 def next_item(label: str) -> str:
@@ -91,7 +86,10 @@ def test_rules_gate_names_the_merge_approval() -> None:
     """The gate rule says a one-shot plan gate is approved by the sentence too."""
     gate = rules_bullet("The gate")
     assert RECORDED in gate
-    assert "**Merge approval** in `craft:plan`" in gate
+    assert (
+        "as **Merge approval** in `craft:plan` says, or as step 8 of **Codebase "
+        "scope** in `craft:review` says for a cleanup plan."
+    ) in gate
 
 
 def test_plan_after_approval_keeps_one_meaning() -> None:
@@ -229,7 +227,12 @@ def test_rules_one_shot_names_the_merge_approval_and_its_source() -> None:
     """One-shot mode names the merge approval, its source, and the attachment."""
     build_lane = rules_one_shot().split("3. **Build lane.**", 1)[1].split("\n4. ")[0]
     assert "**merge approval**" in build_lane
-    assert "reply at the plan gate" in build_lane
+    assert (
+        "the owner's own reply at the plan gate, or to the end message of a "
+        "codebase review for a cleanup plan, with a sentence that names the plan PR "
+        "and the ticket PRs of the plan, or for a cleanup plan only the ticket PRs, "
+        "the repo, and the base branch."
+    ) in build_lane
     assert "attached by id to each one-shot build thread" in build_lane
     assert "`docs/adr/0007`" in build_lane
 
@@ -238,7 +241,11 @@ def test_rules_one_shot_names_the_merge_approval_and_its_source() -> None:
 def test_missing_merge_approval_is_asked_once_in_the_notice() -> None:
     """The first (no merge approval) notice asks for the sentence once."""
     escalation = merge_escalation()
-    assert "also asks for the merge approval sentence" in escalation
+    assert (
+        "also asks for the merge approval sentence from the plan gate in "
+        "`craft:plan`, or for a cleanup plan the sentence from the end message of "
+        "the codebase review, filled in and ready to copy."
+    ) in escalation
     assert ASKED in escalation
     assert "no later notice asks again" in escalation
 

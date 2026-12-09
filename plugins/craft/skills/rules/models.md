@@ -8,7 +8,7 @@ Each `craft:*` step skill has the same model in its `model:` header, and Claude 
 
 | Step | Skill | Model |
 |---|---|---|
-| Brainstorm | `craft:brainstorm` | opus |
+| Brainstorm | `craft:brainstorm` | fable |
 | Setup | `craft:setup` | opus |
 | Plan | `craft:plan` | opus |
 | Spec | `craft:spec` | opus |
@@ -30,7 +30,8 @@ A craft step starts each of these subagents with the model in this table.
 | CI polling and log reading | `craft:build` | haiku |
 | fresh reviewer | `craft:review` | opus |
 | finding checker | `craft:review` | opus |
-| brief reviewer | `craft:brainstorm`, `craft:setup` | opus |
+| brief reviewer | `craft:setup` | opus |
+| brainstorm subagent | `craft:brainstorm` | fable |
 | plan reviewer | `craft:plan` | opus |
 | spec reviewer | `craft:spec`, `craft:next` | opus |
 | spec scout | `craft:spec` | opus |

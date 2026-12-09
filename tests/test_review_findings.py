@@ -8,7 +8,6 @@ import pytest
 
 from tests.skill_text import (
     ROOT,
-    RULES,
     SKILLS,
     findings,
     follow_up_review,
@@ -18,15 +17,11 @@ from tests.skill_text import (
     rules_bullet,
     section,
     skill,
+    spec_review,
     step,
 )
 
 BUILD_REVIEW_BLOCKING_CHECKS = 5
-
-
-def spec_review() -> str:
-    """Return the text of `rules/spec-review.md`."""
-    return (RULES / "spec-review.md").read_text(encoding="utf-8")
 
 
 def one_shot_spec() -> str:

@@ -139,7 +139,7 @@ The Linear document `Codebase review: <YYYY-MM-DD>` has:
 1. a line `Status: running`, or `Status: done` when no module is `not reached`;
 2. `## Runs`: a table `| Run | Date | Head | Metric report | Rule files |`, with one row per run: its date, its head, its `Metric report:` line with the report's `Head:` and its `Not measured` lines, and the rule files it read, with their skips;
 3. `## Modules`: a table `| Module | Profile | Files | Lines | Status |`, with one row per module. The status is `not reached`, `done`, or `gone`;
-4. one `## <module>` section per `done` module: the head and the run that reviewed it, its numbered findings, each with its label and its ticket key, `reused <key>`, or `canceled before: <key>`, and **Dropped**: each finding that the finding check dropped, with its reason.
+4. one `## <module>` section per `done` module: the head and the run that reviewed it, its numbered findings, each with its label and its module ticket key, `reused <key>`, or `canceled before: <key>`, and **Dropped**: each finding that the finding check dropped, with its reason.
 
 ## Finding check
 

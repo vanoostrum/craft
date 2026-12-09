@@ -32,6 +32,7 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Share release and CI script helpers.** A helper that two scripts in `.github/scripts/` or `.claude/skills/*/scripts/` need, such as reading the last release tag, lives in one of them, and the others import it and keep no copy. Source: lesson, https://github.com/vanoostrum/craft/pull/85
 - **One source for a fact in a script and in skill text.** When skill text states a fact that a script also holds, such as a list of paths or the files that a module holds, the script is the one source, and a test fails when the skill text and the script differ in either direction. Source: lesson, https://github.com/vanoostrum/craft/pull/85
 - **One helper per text part.** `tests/skill_text.py` holds one helper for each kind of text part, such as a `###` subsection, and a new helper reuses or extends the one that is there. Source: lesson, https://github.com/vanoostrum/craft/pull/86
+- **Commit no tool output.** A commit holds no data file that a test or a tool run writes, such as `.coverage.*` files or caches, and the repo's ignore file covers each such file that its checks write. Source: lesson, https://github.com/vanoostrum/craft/pull/92
 
 ## In CLAUDE.md
 
