@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import section
+from tests.skill_text import glossary_row, numbered_step, section
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
@@ -64,7 +64,7 @@ def readme_section(heading: str) -> str:
 
 
 def test_readme_release_steps_are_in_order() -> None:
-    """Bump on `dev`, auto-merge into `main`, the workflow tags, wait, note."""
+    """Bump on `dev`, auto-merge into `main`, tag, wait, metrics, note."""
     release = readme_section("Release")
     marks = [
         "release_prep.py status",
@@ -74,6 +74,7 @@ def test_readme_release_steps_are_in_order() -> None:
         "`release` workflow",
         "`v<version>`",
         "release_prep.py wait-tag",
+        "release_metrics.py publish",
         "new thread",
     ]
     places = [release.find(mark) for mark in marks]
@@ -137,7 +138,7 @@ def test_release_skill_stops_and_asks_when_it_cannot_go_on() -> None:
 
 
 def test_release_skill_steps_are_in_order() -> None:
-    """Pick the version, bump, merge into `main`, note while CI runs, tag, reply."""
+    """Pick the version, bump, merge, note while CI runs, tag, metrics, reply."""
     text = release_skill()
     marks = [
         "## Pick the version",
@@ -146,6 +147,7 @@ def test_release_skill_steps_are_in_order() -> None:
         "**Merge into `main`.**",
         "**Release note.**",
         "**Tag.**",
+        "**Release metrics.**",
         "**Reply.**",
     ]
     places = [text.find(mark) for mark in marks]
@@ -371,3 +373,61 @@ def test_release_anyway_turns_on_auto_merge_and_is_recorded() -> None:
     ) in stops
     assert "`Released anyway: <cases or reason>`" in stops
     assert "Any other reply keeps the release stopped." in stops
+
+
+# CRAFT-299 criteria 8 and 9: the release writes the release metrics.
+
+
+def test_release_writes_the_release_metrics_after_the_tag() -> None:
+    """The step runs the full command in the background and waits in the turn."""
+    text = numbered_step(release_skill(), "Release metrics.")
+    assert (
+        "Run `python3 .claude/skills/release/scripts/release_metrics.py publish` "
+        "from the repo root."
+    ) in text
+    assert ("Run it in the background, and do not end the turn until it exits.") in text
+    assert (
+        "It writes the release metrics of each tag that has none yet to the "
+        "transcript bucket."
+    ) in text
+    assert "Keep its last line for the reply." in text
+
+
+def test_a_failed_metrics_run_does_not_stop_the_release() -> None:
+    """The tag is out, so a failure goes into the reply and the next release."""
+    assert (
+        "When it exits 1, do not stop the release: the tag is already out, and "
+        "the next release writes the missing tags."
+    ) in numbered_step(release_skill(), "Release metrics.")
+
+
+def test_the_reply_gives_the_release_metrics_line() -> None:
+    """The reply carries the result line of `publish`."""
+    reply = numbered_step(release_skill(), "Reply.")
+    assert "Give the last line of `release_metrics.py publish`." in reply
+
+
+def test_readme_release_names_the_release_metrics() -> None:
+    """Step 5 of the README names the metrics run after `wait-tag`."""
+    assert (
+        "Then `release_metrics.py publish` writes the release metrics of each tag "
+        "that has none yet to the transcript bucket, for Craft Console."
+    ) in readme_section("Release")
+
+
+def test_readme_install_names_the_release_metrics_bucket() -> None:
+    """The bucket setting serves the transcripts and the release metrics."""
+    assert (
+        "To upload transcripts and release metrics to Google Cloud Storage, set "
+        "`CRAFT_GCS_BUCKET` in the cloud environment"
+    ) in readme_section("Install")
+
+
+def test_glossary_defines_release_metrics() -> None:
+    """The term names what is measured, where it goes, and what it is not."""
+    row = glossary_row("Release metrics")
+    assert "files, lines, and words per category of file, per skill" in row
+    assert "the number of tests" in row
+    assert "`releases/v<version>/metrics.json`, once per tag" in row
+    assert "Craft Console charts them across craft versions" in row
+    assert "They are not the metric report" in row
