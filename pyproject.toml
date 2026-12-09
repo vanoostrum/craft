@@ -55,8 +55,13 @@ ignore = [
 
 [tool.ty.environment]
 python-version = "3.12"
-# Scripts import their sibling scripts, and reviewer_cases.py imports release_prep.py.
-extra-paths = [".github/scripts", ".claude/skills/release/scripts"]
+# Scripts import their sibling scripts, reviewer_cases.py imports release_prep.py,
+# and release_metrics.py imports the transcript hooks.
+extra-paths = [
+    ".github/scripts",
+    ".claude/skills/release/scripts",
+    "plugins/craft/hooks",
+]
 
 [tool.ty.rules]
 # Fail on every diagnostic, not only on errors.

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Helpers for the tests of the upload hook and the re-process command.
+"""Helpers for the tests of the upload hook, the re-process, and release metrics.
 
 A fake `gcloud` on `PATH` stands in for Google Cloud. Its bucket is a local
 folder, so the tests can read what would land in the bucket.
@@ -26,6 +26,12 @@ SONNET = "claude-sonnet"
 
 FAKE_GCLOUD = r"""#!/bin/sh
 echo "$* token=${CLOUDSDK_AUTH_ACCESS_TOKEN:-none}" >> "$FAKE_GCLOUD_LOG"
+# A call whose arguments hold `$FAKE_GCLOUD_FAIL` fails, as a bucket error does.
+if [ -n "$FAKE_GCLOUD_FAIL" ]; then
+  case "$*" in *"$FAKE_GCLOUD_FAIL"*)
+    echo "ERROR: (gcloud) fake failure" >&2; exit 1 ;;
+  esac
+fi
 root="$FAKE_BUCKET_ROOT"
 case "$1 $2" in
 "storage rsync")

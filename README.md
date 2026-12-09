@@ -29,7 +29,7 @@ This repository is a plugin marketplace with two plugins: `craft`, and `pstack` 
 
 Install craft as an account plugin: in claude.ai, add the plugins to your account from GitHub, `vanoostrum/craft`. Project threads load account plugins. Your account runs the craft on `main`, which holds only releases. Work goes into `dev` (`docs/adr/0004`).
 
-To upload transcripts to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `storage.googleapis.com`. See `plugins/craft/hooks/upload_transcripts.py`.
+To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `storage.googleapis.com`. See `plugins/craft/hooks/upload_transcripts.py`.
 
 ## Set up a project
 
@@ -98,7 +98,7 @@ Craft PRs merge into `dev`. A merge to `dev` does not reach the projects. A rele
 2. `release_prep.py bump` sets `version` in `plugins/craft/.claude-plugin/plugin.json` on a branch from `dev`. The bump PR to `dev` merges with squash auto-merge when its required checks are green. `pyproject.toml` keeps its version.
 3. A PR from `dev` to `main` merges with auto-merge as a merge commit when its required checks are green, so that `main` and `dev` keep the same history. The thread waits for the `reviewer-cases` job on that PR before it turns on auto-merge. A case that passed at the last scored release and misses now stops the release until the owner says "release anyway" (`docs/adr/0015`). The account plugin syncs from `main` within seconds.
 4. The `release` workflow (`.github/workflows/release.yml`) tags the merge commit on `main` as `v<version>`, from `plugin.json`. Nobody tags by hand. A later merge to `main` at the same version keeps the tag where it is.
-5. The thread writes the release note while CI runs, and `release_prep.py wait-tag` waits for the tag in the same turn. The owner checks the account version in a new thread.
+5. The thread writes the release note while CI runs, and `release_prep.py wait-tag` waits for the tag in the same turn. Then `release_metrics.py publish` writes the release metrics of each tag that has none yet to the transcript bucket, for Craft Console. The owner checks the account version in a new thread.
 
 Rollback: if a release breaks craft, open a PR to `main` that puts `plugins/craft` back as it is at the last good tag, and merge it. If craft is too broken for that, fix it by hand (`docs/adr/0002-fix-a-broken-craft-by-hand.md`).
 

@@ -38,7 +38,8 @@ Turn on auto-merge with the GitHub tool of the session (`enable_pr_auto_merge`),
    - A check failed: name that check.
    - The PR did not merge and no check failed: give the PR link, the state of each check, and say whether auto-merge is still on.
    - The PR merged: give the `release` workflow run link.
-6. **Reply.** Give the version, the tag, the two PRs, and the release time, and attach the release note. When the fallback was used, say so and why. Ask the owner to check the craft version in a new thread: this thread cannot see the new version.
+6. **Release metrics.** Run `python3 .claude/skills/release/scripts/release_metrics.py publish` from the repo root. Run it in the background, and do not end the turn until it exits. It writes the release metrics of each tag that has none yet to the transcript bucket. Keep its last line for the reply. When it exits 1, do not stop the release: the tag is already out, and the next release writes the missing tags.
+7. **Reply.** Give the version, the tag, the two PRs, and the release time, and attach the release note. Give the last line of `release_metrics.py publish`. When the fallback was used, say so and why. Ask the owner to check the craft version in a new thread: this thread cannot see the new version.
 
 ## Reviewer cases
 
