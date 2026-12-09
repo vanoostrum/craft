@@ -37,9 +37,12 @@ from pathlib import Path
 
 import release_prep
 
-# The upload hook owns the bucket sign-in, and the re-process the release tags.
+# The upload hook owns the bucket sign-in, the re-process the release tags, and
+# the metric report the worktree of a commit.
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "plugins/craft/hooks"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-verify/scripts"))
 import upload_transcripts as hook
+from metric_report import worktree
 from reprocess_transcripts import RELEASE_TAG, Release, releases
 
 FORMAT = 1
@@ -179,8 +182,7 @@ def count_tests(tree: Path, timeout: float) -> TestCount:
         os.killpg(process.pid, signal.SIGKILL)
         process.communicate()
         return TestCount(None, f"pytest took longer than {timeout:g} seconds")
-    lines = [line.strip() for line in output.splitlines() if line.strip()]
-    last = lines[-1][:200] if lines else "no output"
+    last = last_line(output)[:200]
     if process.returncode != 0:
         return TestCount(
             None, f"pytest collection failed (exit {process.returncode}): {last}"
@@ -232,14 +234,9 @@ def measure(tag: str, timeout: float) -> dict[str, object]:
     """Return the release metrics of `tag`, from a worktree that it removes."""
     release = find_release(tag)
     commit = release_prep.git("rev-parse", f"{tag}^{{commit}}")
-    with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
-        tree = Path(tmp) / "tree"
-        release_prep.git("worktree", "add", "-q", "--detach", str(tree), commit)
-        try:
-            sizes = measure_tree(tree)
-            count = count_tests(tree, timeout)
-        finally:
-            release_prep.git("worktree", "remove", "--force", str(tree))
+    with worktree(Path.cwd(), commit) as tree:
+        sizes = measure_tree(tree)
+        count = count_tests(tree, timeout)
     return {
         "format": FORMAT,
         "version": release.version,
@@ -249,11 +246,6 @@ def measure(tag: str, timeout: float) -> dict[str, object]:
         "tests": count.tests,
         "tests_error": count.error,
     }
-
-
-def version_key(version: str) -> tuple[int, ...]:
-    """Return `version` as numbers, so that 2.9.2 sorts before 2.11.0."""
-    return tuple(int(part) for part in version.split("."))
 
 
 def stored_versions(gcloud: Callable[..., bytes], bucket: str) -> set[str]:
@@ -302,7 +294,9 @@ def result_line(written: list[str]) -> str:
 def publish_to(bucket: str, timeout: float) -> str:
     """Write the metrics of each tag that has none, and return the result line."""
     release_prep.fetch()
-    known = sorted({r.version for r in releases(str(Path.cwd()))}, key=version_key)
+    # Version order, so that 2.9.2 comes before 2.11.0.
+    parsed = {release_prep.parse(r.version) for r in releases(str(Path.cwd()))}
+    known = [release_prep.show(v) for v in sorted(v for v in parsed if v)]
     written: list[str] = []
     with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
         work = Path(tmp)

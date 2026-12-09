@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import glossary_row, section
+from tests.skill_text import glossary_row, numbered_step, section
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
@@ -380,7 +380,7 @@ def test_release_anyway_turns_on_auto_merge_and_is_recorded() -> None:
 
 def test_release_writes_the_release_metrics_after_the_tag() -> None:
     """The step runs the full command in the background and waits in the turn."""
-    text = step("Release metrics")
+    text = numbered_step(release_skill(), "Release metrics.")
     assert (
         "Run `python3 .claude/skills/release/scripts/release_metrics.py publish` "
         "from the repo root."
@@ -398,12 +398,13 @@ def test_a_failed_metrics_run_does_not_stop_the_release() -> None:
     assert (
         "When it exits 1, do not stop the release: the tag is already out, and "
         "the next release writes the missing tags."
-    ) in step("Release metrics")
+    ) in numbered_step(release_skill(), "Release metrics.")
 
 
 def test_the_reply_gives_the_release_metrics_line() -> None:
     """The reply carries the result line of `publish`."""
-    assert "Give the last line of `release_metrics.py publish`." in step("Reply")
+    reply = numbered_step(release_skill(), "Reply.")
+    assert "Give the last line of `release_metrics.py publish`." in reply
 
 
 def test_readme_release_names_the_release_metrics() -> None:
