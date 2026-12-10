@@ -14,6 +14,7 @@ from tests.skill_text import (
     after,
     build_fix,
     build_review,
+    bullet,
     findings,
     follow_up_review,
     glossary_row,
@@ -173,32 +174,35 @@ def test_the_rule_bullet_sends_old_security_issues_to_pre_existing() -> None:
 
 
 def test_the_reviewer_can_give_the_label() -> None:
-    """Step 2 names five labels."""
-    assert (
-        "give each finding one label: `spec`, `rule`, `lens`, `lesson`, or "
-        "`pre-existing`."
-    ) in reviewer_task()
+    """Step 3 points to the labels of `## Build review`, `pre-existing` among them."""
+    assert "with one label for each finding, as `## Build review` says" in (
+        reviewer_task()
+    )
+    assert "`pre-existing`" in subsection(build_review(), "Labels")
 
 
 def test_the_reviewer_task_defines_pre_existing() -> None:
-    """Decision 2, and the reviewer shows the bug at the merge base."""
+    """Decision 2: the task points to the bullet, which shows the merge base."""
     assert (
-        "A `pre-existing` finding is a bug or a security issue whose every place is "
-        "in code that the PR does not change, that the PR's change does not call or "
-        "reach, and that is in the code at the merge base too: show it there."
-    ) in reviewer_task()
+        "Write each `pre-existing` finding as the `pre-existing` bullet of "
+        "`## Build review` says." in reviewer_task()
+    )
+    text = bullet(build_review(), "`pre-existing`.")
+    assert (
+        "whose every place is in code that the PR does not change, that the PR's "
+        "change does not call or reach, and that is in the code at the merge base too"
+        in text
+    )
+    assert "The finding shows the bug at the merge base." in text
 
 
 def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
-    """The blocking sentence of the task."""
+    """The blocking sentence of the task points to `findings.md`."""
     assert (
-        "bugs and security issues that the PR adds or reaches, missing tests, and "
-        "changes outside the scope are blocking; a bug in other code is a "
-        "non-blocking `pre-existing` finding."
-    ) in reviewer_task()
-
-
-# Criterion 3: the checker gets new `pre-existing` findings.
+        "Report every finding at once, blocking or non-blocking, as `findings.md` says."
+        in reviewer_task()
+    )
+    assert "It is always non-blocking" in bullet(build_review(), "`pre-existing`.")
 
 
 def test_the_finding_check_bullet_names_pre_existing() -> None:
@@ -231,11 +235,11 @@ def test_the_filing_step_sits_between_check_and_post() -> None:
     assert in_order(
         text,
         (
-            "3. **Check the findings.**",
-            "4. **File pre-existing findings.**",
-            "5. **Post the review**",
-            "6. **If FAIL:**",
-            "7. **If PASS:**",
+            "4. **Check the findings.**",
+            "5. **File pre-existing findings.**",
+            "6. **Post the review**",
+            "7. **If FAIL:**",
+            "8. **If PASS:**",
         ),
     )
 

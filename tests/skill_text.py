@@ -353,7 +353,7 @@ def before_task(text: str) -> str:
 
 
 def reviewer_task() -> str:
-    """Return the quoted task that `craft:review` step 2 gives the fresh reviewer."""
+    """Return the quoted task that `craft:review` step 3 gives the fresh reviewer."""
     return quoted_task(step(skill("review"), "Review in a fresh agent."))
 
 

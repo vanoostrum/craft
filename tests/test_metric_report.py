@@ -9,6 +9,7 @@ from tests.skill_text import (
     TEMPLATE,
     build_fix,
     build_review,
+    bullet,
     engineering_rules,
     findings,
     frontmatter,
@@ -324,20 +325,28 @@ def test_blocking_list_names_a_crossing() -> None:
 # Criterion 9: the reviewer task.
 
 
-def test_reviewer_reads_the_metrics_section() -> None:
-    """The reviewer reads **Metrics** and takes thresholds from the rule files."""
-    task = reviewer_task()
-    assert "Read the **Metrics** section of the PR body" in task
-    layers = "take each threshold from the rule files you read, in the layer order"
-    assert layers in task
-    assert "Report each crossing as `## Build review` says" in task
+def test_reviewer_judges_the_metrics_section_as_build_review_says() -> None:
+    """The reviewer task points to **Metric report** in `## Build review`."""
+    assert (
+        "Read the **Metrics** section of the PR body, and judge it as "
+        "**Metric report** in `## Build review` says." in reviewer_task()
+    )
 
 
-def test_reviewer_names_the_report_and_does_not_measure() -> None:
+def test_build_review_takes_thresholds_and_does_not_measure() -> None:
+    """The reviewer reads the values and takes thresholds from the rule files."""
+    text = bullet(build_review(), "Metric report.")
+    assert "The reviewer does not measure" in text
+    assert "takes each threshold from the rule files it read, in the layer order" in (
+        text
+    )
+
+
+def test_layout_names_the_report_or_none() -> None:
     """The Technical part names the report or `Metric report: none`."""
-    task = reviewer_task()
-    assert "`Metric report: none`" in task
-    assert "You do not measure" in task
+    assert (
+        "or `Metric report: none` when the **Metrics** section says `None`" in layout()
+    )
 
 
 # Criterion 10: the smoke case.

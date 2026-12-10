@@ -15,6 +15,7 @@ from tests.skill_text import (
     findings,
     follow_up_review,
     glossary_row,
+    in_order,
     layout,
     plan_review_step,
     reviewer_task,
@@ -232,14 +233,15 @@ def test_one_shot_comment_counts_lens_findings() -> None:
 
 
 def test_reviewer_writes_both_parts_with_labels() -> None:
-    """The reviewer task asks for both parts as `findings.md` describes them."""
+    """The reviewer task asks for both parts and the labels of `## Build review`."""
     task = reviewer_task()
     assert (
         "the **Functional part** and the **Technical part** "
         "of `## Build review` in `findings.md`" in task
     )
+    assert "with one label for each finding, as `## Build review` says" in task
     for label in LABELS:
-        assert label in task
+        assert label in build_review()
 
 
 def test_reviewer_searches_for_duplicates_and_judges_structure() -> None:
@@ -247,22 +249,54 @@ def test_reviewer_searches_for_duplicates_and_judges_structure() -> None:
     task = reviewer_task()
     assert "For each new function, type, or constant in the PR, search the repo" in task
     assert "structure and fit of the change" in task
-    assert "as a `lens` finding" in task
     assert (
-        "always lists the rule files you read and the duplicate search you made" in task
+        "report each problem as a `lens` finding, as the `lens` bullet of "
+        "`## Build review` says" in task
     )
-    assert "`No technical findings`" in task
 
 
 def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
     """A test below the seam that repeats a seam test is a blocking `rule` finding."""
     task = reviewer_task()
-    assert "only repeats a test at the seam is a blocking `rule` finding" in task
-    assert "seam is a non-blocking finding" not in task
-    assert "the `## In CLAUDE.md` bullet of `docs/engineering.md`" in task
-    assert "`CLAUDE.md` **Test seams**" in task
-    assert "the test seam rule in the base copy of `CLAUDE.md` that you got" in task
+    assert (
+        "Check that the tests follow the test seam rule in the base copy of "
+        "`CLAUDE.md` that you got, and report a break as the `rule` bullet of "
+        "`## Build review` says." in task
+    )
     assert "by its bold name when you got that file" in task
+    rule = bullet(build_review(), "`rule`.")
+    assert (
+        "A test that breaks the test seam rule, such as a test below the seam that "
+        "only repeats a test at the seam, is a `rule` finding." in rule
+    )
+    assert "`CLAUDE.md` **Test seams**" in rule
+
+
+def test_reviewer_task_runs_its_checks_in_order() -> None:
+    """The task's checks keep their order and end with the verdict line."""
+    assert in_order(
+        reviewer_task(),
+        (
+            "Load the `craft:bstack` skill first.",
+            "Read the `## Spec` of the Linear ticket and the PR diff.",
+            "For each acceptance criterion, answer met / not met",
+            "If the spec has a **Places** table, check each row",
+            "Check that the PR's **App evidence** covers every entry point",
+            "Read in full each engineering rule file whose path you got",
+            "Report each break of a rule as the `rule` bullet",
+            "search the repo for existing code that does the same job",
+            "Read the **Metrics** section of the PR body",
+            "Judge the structure and fit of the change",
+            "Read the Linear document `Watched lens feedback`",
+            "Write each `lesson` as the `lesson` bullet",
+            "If the PR changes the project rules",
+            "For each line under **Review focus** in the spec",
+            "Check that the tests follow the test seam rule",
+            "Report every finding at once",
+            "add a **Files read** list",
+            "End with the verdict line",
+        ),
+    )
 
 
 # Criterion 11: the done report.

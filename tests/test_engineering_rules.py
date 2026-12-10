@@ -245,14 +245,15 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
     task = reviewer_task()
     assert "Read in full each engineering rule file whose path you got" in task
     assert "list it under **Files read**" in task
-    assert "a blocking finding that names the file and the rule" in task
-    assert "`(exception: <rule name>)`" in task
-    assert "its break is no finding" in task
+    assert (
+        "Report each break of a rule as the `rule` bullet of `## Build review` says."
+        in task
+    )
 
 
 def test_review_names_each_skip_in_its_step_comment() -> None:
     """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = before_task(item(skill("review"), "Review in a fresh agent."))
+    paths = item(skill("review"), "Copy the base rules.")
     assert "name each skip in the step comment" in paths
     assert "**Skips** in `craft:rules`" in paths
     assert "and also `no CLAUDE.md` when the script prints it" in paths

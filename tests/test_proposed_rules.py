@@ -405,10 +405,9 @@ def test_file_step_removes_the_entries_of_each_lesson() -> None:
 
 def test_reviewer_picks_the_kind_and_reuses_the_bold_name() -> None:
     """The reviewer uses the Kind rule, Widest kind, and an open ticket's name."""
-    task = reviewer_task()
-    assert "Pick its kind by the **Kind rule**, `shared` first" in task
-    assert "by **Widest kind** for a lesson from several entries" in task
-    assert "reuse the bold name of an open rule change ticket for the same rule" in task
+    assert "Write each `lesson` as the `lesson` bullet of `## Build review` says." in (
+        reviewer_task()
+    )
     text = lesson()
     assert "**Kind rule**" in text
     assert "**Widest kind**" in text
