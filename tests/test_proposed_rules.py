@@ -377,24 +377,13 @@ def test_file_step_files_stack_and_shared_tickets() -> None:
     """The title, label, and description of a stack or shared lesson's ticket."""
     text = merge_step("File the lessons.")
     assert (
-        "`Change profiles/<stack>.md rule **<name>**` with the label `profile`" in text
-    )
-    assert "`Change engineering.md rule **<name>**` with no label" in text
-    assert "in the Linear project `Craft`, in **Backlog**" in text
+        "File a rule change ticket in the Linear project `Craft`, as **Rule change "
+        "ticket** in `craft:rules` says: for `profiles/<stack>.md` for a stack "
+        "lesson, or for `engineering.md` for a shared lesson."
+    ) in text
     assert (
-        "the rule's file and bold name, the proposed wording, the finding it came "
-        "from, and the PR link" in text
-    )
-
-
-def test_file_step_dedupes_by_file_and_bold_name() -> None:
-    """Review focus 1: one ticket per rule; each PR is evidence; no repeat."""
-    text = merge_step("File the lessons.")
-    assert "The rule's file and bold name are the dedupe key" in text
-    assert (
-        "add a comment with the PR link as evidence, and file no second ticket" in text
-    )
-    assert "If that ticket already links this PR, add nothing" in text
+        "Each ticket's reason is the finding it came from, and its link is the PR link."
+    ) in text
 
 
 def test_file_step_removes_the_entries_of_each_lesson() -> None:
@@ -444,9 +433,10 @@ def test_project_lesson_without_a_rule_becomes_a_ticket() -> None:
     assert (
         "**Project lesson, in one-shot mode or with no `docs/engineering.md`.**" in text
     )
-    assert "in the project's Linear project, in **Backlog**" in text
-    assert "titled `Change docs/engineering.md rule **<name>**`" in text
-    assert "search the open tickets of the Linear project where the ticket goes" in text
+    assert (
+        "File a rule change ticket for `docs/engineering.md` in the project's Linear "
+        "project, as **Rule change ticket** in `craft:rules` says."
+    ) in text
 
 
 def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:

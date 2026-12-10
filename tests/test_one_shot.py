@@ -84,10 +84,8 @@ def test_one_shot_spec_skips_the_spec_gate() -> None:
 def test_one_shot_merge_needs_a_reviewed_spec() -> None:
     """Without a merge gate, `craft:merge` needs a reviewed spec."""
     step = skill("merge").split("1. **Check the gate.**", 1)[1].split("\n2. ", 1)[0]
-    assert "ticket-scope `🤖 spec review:`" in step
-    assert "🤖 Gate: launch" in step
-    assert "unapproved" in step
-    assert "PASS" in step
+    assert "the spec must have passed review, as step 1 of `craft:build` says" in step
+    assert "must end with a PASS verdict line" in step
 
 
 def test_one_shot_build_does_not_need_a_spec_gate() -> None:

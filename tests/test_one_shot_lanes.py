@@ -3,7 +3,15 @@
 
 import pytest
 
-from tests.skill_text import ROOT, SKILLS, one_shot, rules_bullet, section, skill
+from tests.skill_text import (
+    ROOT,
+    SKILLS,
+    item,
+    one_shot,
+    rules_bullet,
+    section,
+    skill,
+)
 
 
 def texts() -> dict[str, str]:
@@ -31,7 +39,13 @@ def test_no_launch_gate_or_one_shot_phase_is_left(name: str) -> None:
 def test_old_launch_marker_only_where_it_is_read() -> None:
     """`🤖 Gate: launch` stays only in the steps that read it from older runs."""
     holders = {name for name, text in texts().items() if "🤖 Gate: launch" in text}
-    assert holders == {"rules", "next", "build", "merge"}
+    assert holders == {"rules", "next", "build"}
+
+
+def test_next_points_old_launch_plans_to_build() -> None:
+    """`craft:next` points to step 1 of `craft:build` for plans from before 2.8."""
+    old = item(skill("next"), "Plans from before craft 2.8.")
+    assert "when their spec passed review, as step 1 of `craft:build` says" in old
 
 
 def test_rules_chat_rule_names_the_needs_human_notice() -> None:
@@ -49,12 +63,19 @@ def test_rules_and_readme_describe_parallel_lanes() -> None:
     assert "plan gate" in readme
 
 
-def test_rules_send_the_needs_human_notice_at_once() -> None:
-    """Each move of a one-shot ticket to Needs human tells the owner at once."""
-    text = section(skill("rules"), "One-shot mode")
-    notice = text.split("**Needs human notice.**", 1)[1].split("\n", 1)[0]
+def test_next_sends_the_needs_human_notice_at_once() -> None:
+    """Each move of a one-shot ticket to Needs human tells the owner at once.
+
+    Step 4 of `craft:next` holds the notice; rules item 5 points to it.
+    """
+    notice = item(one_shot(), "Needs human notice.")
     for phrase in ("at once", "push notification", "what blocks it", "wait behind it"):
         assert phrase in notice
+    rules = section(skill("rules"), "One-shot mode")
+    assert (
+        "sends the Needs human notice at once, as **Needs human notice** in "
+        "`craft:next` says."
+    ) in rules.split("**Needs human notice.**", 1)[1].split("\n", 1)[0]
 
 
 def test_next_defines_stuck_and_left_to_spec() -> None:
@@ -232,10 +253,12 @@ def test_spec_subagents_have_a_model(role: str) -> None:
     assert rows[0].endswith("| opus |")
 
 
-@pytest.mark.parametrize("name", ["build", "merge"])
-def test_readiness_reads_the_latest_ticket_review(name: str) -> None:
-    """Readiness reads the latest ticket-scope review, in any order to the spec."""
-    text = skill(name)
+def test_readiness_reads_the_latest_ticket_review() -> None:
+    """Readiness reads the latest ticket-scope review, in any order to the spec.
+
+    Step 1 of `craft:build` holds it; `craft:merge` points to it.
+    """
+    text = skill("build")
     assert "the latest ticket-scope `🤖 spec review:` on the ticket is PASS" in text
     assert "PASS` after it" not in text
 

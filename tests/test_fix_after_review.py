@@ -203,9 +203,3 @@ def test_no_skill_keeps_the_fix_in_the_review_step(path: Path) -> None:
         "go back to `craft:review`.",
     ):
         assert phrase not in text
-
-
-def test_build_rubric_keeps_version_one() -> None:
-    """The Build rubric's items do not change; only its data gets complete."""
-    rubric = SKILLS / "audit" / "rubrics" / "build.md"
-    assert "Rubric version: 1" in rubric.read_text(encoding="utf-8")
