@@ -20,9 +20,11 @@ repo root. Every path below is relative to it.
 - `budget <results folder>`: print the dollars that the job may still spend:
   its cap of $3 minus the `costUsd` of every result file in the folder. It
   exits 1 when nothing is left, so no further run starts.
-- `compare <current.md> [<previous.md>]`: compare a `score` section with the
-  `## Reviewer cases` section of the last scored release note. It exits 1 on a
-  regression or an `error`.
+- `compare <current.md> --notes <folder>`: compare a `score` section with the
+  `## Reviewer cases` section of the last scored release note in the folder:
+  the note `craft-v<version>.md` with the highest version below the version in
+  `plugin.json` whose section has case lines. It exits 1 on a regression or an
+  `error`.
 """
 
 import argparse
@@ -90,7 +92,7 @@ def case_folders(root: Path = Path()) -> list[str]:
 def last_tag() -> str | None:
     """Return the highest `vX.Y.Z` tag on `origin`, as the release script finds it."""
     try:
-        return f"v{release_prep.show(release_prep.last_tag())}"
+        return release_prep.last_tag().tag
     except release_prep.ReleaseStopError:
         return None
 
@@ -136,7 +138,7 @@ def gate(base: str) -> int:
     )
     line = f"run={flag} — {reason}"
     write_lines("GITHUB_STEP_SUMMARY", [line])
-    print(line)  # noqa: T201
+    print(line)  # noqa: T201 - the gate line is the job log.
     return 0
 
 
@@ -185,7 +187,7 @@ def score(expected: list[str], files: list[str]) -> int:
     table = kinds()
     unknown = [name for name in expected if name not in table]
     if unknown:
-        print(f"No row in the verify table for: {', '.join(unknown)}", file=sys.stderr)  # noqa: T201
+        print(f"No row in the verify table for: {', '.join(unknown)}", file=sys.stderr)  # noqa: T201 - the reason for the job log.
         return 2
     runs = collect(files)
     lines = ["## Reviewer cases", ""]
@@ -201,7 +203,7 @@ def score(expected: list[str], files: list[str]) -> int:
         f"Escape cases caught: {totals['escape'][0]} of {totals['escape'][1]}",
         f"Clean cases passed: {totals['clean'][0]} of {totals['clean'][1]}",
     ]
-    print("\n".join(lines))  # noqa: T201
+    print("\n".join(lines))  # noqa: T201 - the section is the output.
     return 0
 
 
@@ -214,9 +216,9 @@ def budget(folder: Path) -> int:
     )
     left = CAP - spent
     if left <= 0:
-        print(f"No budget left: the runs spent ${spent:.2f} of ${CAP}.")  # noqa: T201
+        print(f"No budget left: the runs spent ${spent:.2f} of ${CAP}.")  # noqa: T201 - the reason for the job log.
         return 1
-    print(f"{left:.2f}")  # noqa: T201
+    print(f"{left:.2f}")  # noqa: T201 - the budget is the output.
     return 0
 
 
@@ -227,11 +229,26 @@ def reviewer_section(text: str) -> str:
     return text.split("## Reviewer cases\n", 1)[1].split("\n## ", 1)[0]
 
 
-def read_section(file: str | None) -> str:
-    """Return the `## Reviewer cases` section of a file, or nothing without one."""
-    if file is None:
-        return ""
-    return reviewer_section(Path(file).read_text(encoding="utf-8"))
+def last_scored_section(notes: Path) -> str:
+    """Return the section of the last scored release note in `notes`, or nothing.
+
+    The last scored note is the note `craft-v<version>.md` with the highest
+    version below the version in `plugin.json` whose section has case lines.
+    """
+    manifest = json.loads(release_prep.PLUGIN_JSON.read_text(encoding="utf-8"))
+    current = release_prep.Version.parse(manifest["version"])
+    files = notes.glob("craft-v*.md") if notes.is_dir() else []
+    older = {
+        version: path
+        for path in files
+        if (version := release_prep.Version.from_tag(path.stem.removeprefix("craft-")))
+        and (current is None or version < current)
+    }
+    for version in sorted(older, reverse=True):
+        section = reviewer_section(older[version].read_text(encoding="utf-8"))
+        if CASE_LINE.search(section):
+            return section
+    return ""
 
 
 def case_lines(now: dict[str, str], before: dict[str, str]) -> list[str]:
@@ -265,10 +282,10 @@ def count_lines(current: str, previous: str, before: dict[str, str]) -> list[str
     ]
 
 
-def compare(current_file: str, previous_file: str | None) -> int:
+def compare(current_file: Path, notes: Path) -> int:
     """Print the release note section, and exit 1 on a regression or an error."""
-    current = read_section(current_file)
-    previous = read_section(previous_file)
+    current = reviewer_section(current_file.read_text(encoding="utf-8"))
+    previous = last_scored_section(notes)
     now = dict(CASE_LINE.findall(current))
     before = dict(CASE_LINE.findall(previous))
     stops = stop_lines(now, before)
@@ -279,7 +296,7 @@ def compare(current_file: str, previous_file: str | None) -> int:
         [f"Removed: {', '.join(removed)}"] if removed else [],
         count_lines(current, previous, before),
     ]
-    print("\n\n".join("\n".join(block) for block in blocks if block))  # noqa: T201
+    print("\n\n".join("\n".join(block) for block in blocks if block))  # noqa: T201 - the section is the output.
     return 1 if stops else 0
 
 
@@ -293,8 +310,8 @@ def main() -> int:
     scoring.add_argument("results", nargs="+")
     commands.add_parser("budget").add_argument("folder", type=Path)
     comparing = commands.add_parser("compare")
-    comparing.add_argument("current")
-    comparing.add_argument("previous", nargs="?")
+    comparing.add_argument("current", type=Path)
+    comparing.add_argument("--notes", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "gate":
         return gate(args.base)
@@ -303,7 +320,7 @@ def main() -> int:
         return score(expected, args.results)
     if args.command == "budget":
         return budget(args.folder)
-    return compare(args.current, args.previous)
+    return compare(args.current, args.notes)
 
 
 if __name__ == "__main__":

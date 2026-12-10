@@ -55,8 +55,9 @@ ignore = [
 
 [tool.ty.environment]
 python-version = "3.12"
-# Scripts import their sibling scripts, reviewer_cases.py imports release_prep.py,
-# and release_metrics.py imports the transcript hooks and the metric report.
+# Scripts import their sibling scripts. reviewer_cases.py and release_tag.py
+# import release_prep.py. The release scripts import the metric report, and
+# release_metrics.py imports the transcript hooks.
 extra-paths = [
     ".github/scripts",
     ".claude/skills/release/scripts",

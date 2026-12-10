@@ -11,38 +11,34 @@ that version, also after a later merge without a bump. A version that is not
 """
 
 import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
-PLUGIN_JSON = Path("plugins/craft/.claude-plugin/plugin.json")
-SEMVER = re.compile(r"\d+\.\d+\.\d+")
-
-
-def git(*args: str) -> str:
-    """Run git and return its output."""
-    return subprocess.run(  # noqa: S603 - fixed git commands on the checkout.
-        ["git", *args],  # noqa: S607
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+# The release script owns the version facts, and the metric report the git runner.
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / ".claude/skills/release/scripts")
+)
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[2] / ".claude/skills/project-verify/scripts"),
+)
+from metric_report import git
+from release_prep import PLUGIN_JSON, Version, has_tag
 
 
 def main() -> int:
     """Tag `HEAD` with the plugin version, unless that tag exists."""
-    version = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))["version"]
-    if not SEMVER.fullmatch(version):
-        print(f"{PLUGIN_JSON} has version {version!r}, not X.Y.Z. No tag.")  # noqa: T201
+    text = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))["version"]
+    version = Version.parse(text)
+    if version is None:
+        print(f"{PLUGIN_JSON} has version {text!r}, not X.Y.Z. No tag.")  # noqa: T201 - the reason is the job log.
         return 1
-    tag = f"v{version}"
-    if git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
-        print(f"{tag} already exists. No new tag.")  # noqa: T201
+    if has_tag(version):
+        print(f"{version.tag} already exists. No new tag.")  # noqa: T201 - the result is the job log.
         return 0
-    git("tag", tag, "HEAD")
-    git("push", "origin", f"refs/tags/{tag}")
-    print(f"Tagged {git('rev-parse', 'HEAD')} as {tag}.")  # noqa: T201
+    git("tag", version.tag, "HEAD")
+    git("push", "origin", f"refs/tags/{version.tag}")
+    print(f"Tagged {git('rev-parse', 'HEAD')} as {version.tag}.")  # noqa: T201 - the result is the job log.
     return 0
 
 

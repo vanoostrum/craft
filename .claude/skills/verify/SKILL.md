@@ -29,17 +29,11 @@ Each run writes a folder `plugins/craft/evals/results/<timestamp>/` with:
 - `aggregate-result.json`: the JSON result, with the score, the turns, the cost, and every grader verdict per case;
 - the HTML report, with the prompts and the grader verdicts.
 
-The folder is in `.gitignore`. Read the scores from the JSON result:
+The folder is in `.gitignore`. Print the score and the failed graders of each case:
 
 ```bash
-python3 -c "import json,sys; d=json.load(open(sys.argv[1]))
-for c in d['cases']:
-    for r in c['arms']['with']:
-        print(c['name'], r['score'], [(g['name'], g['passed']) for g in r['graders']])" \
-  plugins/craft/evals/results/<timestamp>/aggregate-result.json
+python3 .github/scripts/eval_scores.py plugins/craft/evals/results/<timestamp>/aggregate-result.json
 ```
-
-The command exits non-zero when any case scores below 1.0.
 
 ## Feature map
 
