@@ -104,12 +104,14 @@ def test_a_rubric_with_all_kinds_passes(tmp_path: Path) -> None:
 
 
 def test_an_aggregate_line_on_a_measure_passes(tmp_path: Path) -> None:
-    """CRAFT-120 criterion 4: values of `Score:`, each with `mean`."""
+    """An `Aggregate:` line names values of `Score:`, each with `mean`."""
     text = GOOD.replace(
-        "prints Rounds until PASS, as a median.",
-        "prints Rounds until PASS and Blocking per round.\n"
+        "prints one value: Rounds until PASS, as a median.",
+        "prints two values: Rounds until PASS, and Blocking per round.\n"
         "Aggregate: Rounds until PASS mean, Blocking per round mean",
     )
+    assert text != GOOD
+    assert "\nAggregate: " in text
     result = run("check", write_file(tmp_path, "speed.md", text))
     assert result.returncode == 0, result.stdout
 
@@ -246,20 +248,29 @@ def test_the_review_rubric_has_the_eight_items() -> None:
     assert tuple(items) == REVIEW_ITEMS
 
 
-def test_the_review_rubric_item_kinds() -> None:
-    """Four checks, one of them per craft version, three measures, and one escape."""
-    kinds = {name: subsection(review(), name) for name in REVIEW_ITEMS}
-    assert "Kind: Measure" in kinds["Findings rounds"]
-    assert "`scripts/rounds.py`" in kinds["Findings rounds"]
-    for name in ("Finding labels", "Blocking outcomes"):
-        assert "Kind: Measure" in kinds[name]
-        assert "`scripts/labels.py`" in kinds[name]
-    for name in REVIEW_ITEMS[:3]:
-        assert "Kind: Check" in kinds[name]
-        assert "Per:" not in kinds[name]
-    assert "Kind: Check" in kinds["Process logic"]
-    assert "Per: craft version" in kinds["Process logic"]
-    assert "Kind: Escape" in kinds["Blind spots"]
+# Each Review rubric item: its kind, its `Per:` value, and the script it names.
+# Four checks, one of them per craft version, three measures, and one escape.
+REVIEW_KINDS = [
+    ("Read in context", "Check", None, None),
+    ("Criteria evidence", "Check", None, None),
+    ("Design and maintainability", "Check", None, None),
+    ("Findings rounds", "Measure", None, "`scripts/rounds.py`"),
+    ("Finding labels", "Measure", None, "`scripts/labels.py`"),
+    ("Blocking outcomes", "Measure", None, "`scripts/labels.py`"),
+    ("Process logic", "Check", "craft version", None),
+    ("Blind spots", "Escape", None, None),
+]
+
+
+@pytest.mark.parametrize(("name", "kind", "per", "script"), REVIEW_KINDS)
+def test_the_review_rubric_item_kinds(
+    name: str, kind: str, per: str | None, script: str | None
+) -> None:
+    """The item has its kind and its `Per:` value, and names its script."""
+    text = subsection(review(), name)
+    assert line(text, "Kind") == kind
+    assert re.findall(r"^Per: (.+)$", text, re.MULTILINE) == ([per] if per else [])
+    assert script is None or script in text
 
 
 def test_blind_spots_reads_the_escape_traces() -> None:
