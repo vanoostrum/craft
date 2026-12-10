@@ -146,10 +146,9 @@ def gates(linear: list[Json], github: list[Json], merged_at: str) -> str:
     return "".join(out)
 
 
-def read(path: str) -> list[Json]:
-    """Return a JSON list from a file."""
-    data: list[Json] = json.loads(Path(path).read_text(encoding="utf-8"))
-    return data
+def read(path: str | Path) -> Any:  # noqa: ANN401 - any JSON value.
+    """Return the JSON value of a file. The audit scripts read JSON with it."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def main(argv: list[str]) -> int:

@@ -61,7 +61,6 @@ previous file is the previous report's Markdown, or only its `## Scores` table,
 as printed here or as Linear returns it.
 """
 
-import json
 import re
 import statistics
 import sys
@@ -69,6 +68,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from escapes import read
 from rubric import APPLIES_TO, RUBRICS, Item, Rubric, RubricError, find, parse, paths
 
 RESULTS = ("pass", "partial", "fail")
@@ -377,21 +377,26 @@ def cells(line: str) -> list[str]:
     return [ESCAPED.sub(r"\1", cell).strip() for cell in line.strip()[1:-1].split("|")]
 
 
-def previous_values(text: str) -> dict[RowKey, str]:
-    """Return the Value per row key from a previous `## Scores` table."""
+def score_rows(text: str) -> list[dict[str, str]]:
+    """Return the rows of the `## Scores` table in `text`, keyed by column.
+
+    `text` is a report with a `## Scores` section, or only its table.
+    """
     if "\n## Scores\n" in f"\n{text}":
         text = f"\n{text}".split("\n## Scores\n", 1)[1].split("\n## ", 1)[0]
+    lines = [line.strip() for line in text.splitlines()]
+    table = [
+        cells(line)
+        for line in lines
+        if line.startswith("|") and not SEPARATOR.match(line)
+    ]
+    return [dict(zip(table[0], row, strict=False)) for row in table[1:]]
+
+
+def previous_values(text: str) -> dict[RowKey, str]:
+    """Return the Value per row key from a previous `## Scores` table."""
     found: dict[RowKey, str] = {}
-    names: list[str] | None = None
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line.startswith("|") or SEPARATOR.match(line):
-            continue
-        row = cells(line)
-        if names is None:
-            names = row
-            continue
-        values = dict(zip(names, row, strict=False))
+    for values in score_rows(text):
         try:
             key = (
                 values["Rubric"],
@@ -434,7 +439,7 @@ def main(argv: list[str]) -> int:
     if len(args) not in (1, 2):
         sys.stderr.write(f"{__doc__}\n")
         return 2
-    audit = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+    audit = read(args[0])
     previous = (
         previous_values(Path(args[1]).read_text(encoding="utf-8"))
         if len(args) == 2  # noqa: PLR2004 - the audit file and the previous report.

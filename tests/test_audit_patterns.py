@@ -724,7 +724,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         [
             "process logic",
             "Review",
-            "4",
+            "5",
             "2.10.0",
             LOGIC,
             "fail",
@@ -733,7 +733,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         [
             "check",
             "Review",
-            "4",
+            "5",
             "all",
             DESIGN,
             "0.00",

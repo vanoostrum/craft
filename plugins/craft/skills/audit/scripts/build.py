@@ -35,9 +35,9 @@ Prints JSON: `{"values": {...}}`, with `null` for no data.
 import json
 import statistics
 import sys
-from datetime import datetime
-from pathlib import Path
 from typing import Any
+
+from escapes import read, when
 
 type Json = dict[str, Any]  # Parsed JSON of the input file.
 
@@ -50,7 +50,7 @@ def minutes(start: str | None, end: str | None) -> float | None:
     """Return the minutes from start to end, or None when one is missing."""
     if start is None or end is None:
         return None
-    span = datetime.fromisoformat(end) - datetime.fromisoformat(start)
+    span = when(end) - when(start)
     return span.total_seconds() / 60
 
 
@@ -114,7 +114,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 3 or argv[1] not in COMMANDS:  # noqa: PLR2004 - command and file.
         sys.stderr.write(f"{__doc__}\n")
         return 2
-    data = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    data = read(argv[2])
     values = COMMANDS[argv[1]](data)
     sys.stdout.write(json.dumps({"values": values}, ensure_ascii=False) + "\n")
     return 0

@@ -40,8 +40,8 @@ import json
 import re
 import sys
 from collections.abc import Callable
-from pathlib import Path
 
+from escapes import read
 from rounds import VERDICT, review_rounds, score, verdicts
 
 LABELS = (
@@ -144,7 +144,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"{__doc__}\n")
         return 2
     names, count = COMMANDS[argv[1]]
-    comments = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    comments = read(argv[2])
     status = score(verdicts(comments))["status"]
     found = reviews(comments)
     values = count(found) if found else dict.fromkeys(names)

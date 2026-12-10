@@ -57,18 +57,17 @@ and fail is worse than partial, partial worse than pass), or `no data` when a
 value is not a number or a result, or does not judge the craft process.
 """
 
-import json
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from escapes import read
 from scores import (
     ALL,
     DASH,
     NO_RUBRIC,
-    SEPARATOR,
-    cells,
+    score_rows,
     table_header,
     table_row,
     version_order,
@@ -131,19 +130,8 @@ class Row:
 
 def rows(text: str) -> list[Row]:
     """Return the rows of the `## Scores` table in `text`, in table order."""
-    if "\n## Scores\n" in f"\n{text}":
-        text = f"\n{text}".split("\n## Scores\n", 1)[1].split("\n## ", 1)[0]
     found: list[Row] = []
-    names: list[str] | None = None
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line.startswith("|") or SEPARATOR.match(line):
-            continue
-        values = cells(line)
-        if names is None:
-            names = values
-            continue
-        row = dict(zip(names, values, strict=False))
+    for row in score_rows(text):
         try:
             found.append(
                 Row(
@@ -358,7 +346,7 @@ def main(argv: list[str]) -> int:
         return 0
     if args[:2] == ["moved", "--ran"] and len(args) == 5:  # noqa: PLR2004 - the usage.
         ran = {name.strip() for name in args[2].split(",") if name.strip()}
-        proposals = json.loads(Path(args[3]).read_text(encoding="utf-8"))
+        proposals = read(args[3])
         now = rows(Path(args[4]).read_text(encoding="utf-8"))
         sys.stdout.write(moved(proposals, now, ran))
         return 0

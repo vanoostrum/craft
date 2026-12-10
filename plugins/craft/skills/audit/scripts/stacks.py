@@ -169,7 +169,7 @@ def of(args: list[str]) -> int:
     if len(args) != 2:  # noqa: PLR2004 - craft.md and the files.
         return usage()
     craft_md = Path(args[0]).read_text(encoding="utf-8")
-    files = [str(path) for path in json.loads(Path(args[1]).read_text("utf-8"))]
+    files = [str(path) for path in read(args[1])]
     sys.stdout.write(json.dumps(stacks_of(craft_md, files)) + "\n")
     return 0
 
@@ -182,7 +182,7 @@ def table(args: list[str]) -> int:
     if len(args) != 1:
         return usage()
     try:
-        audit = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        audit = read(args[0])
         sys.stdout.write(per_stack(audit, rubrics))
     except (RubricError, KeyError) as error:
         sys.stderr.write(f"stacks.py: {error}\n")
