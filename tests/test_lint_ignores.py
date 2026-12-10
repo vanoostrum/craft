@@ -1,11 +1,14 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Each `# noqa` in the release and CI scripts and in the plugin gives its reason.
+"""Each `# noqa` in the scripts, the plugin, and the tests gives its reason.
 
 `docs/engineering.md` **Fix the lint, do not ignore it.** says that a needed
 ignore covers one line and gives its reason, as `# noqa: <codes> - <reason>`.
+The check reads comment tokens, so a `# noqa` inside a string does not count.
 """
 
+import io
 import re
+import tokenize
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -32,22 +35,49 @@ def tracked(*patterns: str) -> list[str]:
     return git(ROOT, "ls-files", "--", *patterns).splitlines()
 
 
-# CRAFT-308: the plugin's Python files follow the same rule.
-CHECKED = [*SCRIPTS, *tracked("plugins/**/*.py")]
+# The plugin's Python files and the tests follow the same rule. `tests/*.py`,
+# because `tests/**/*.py` without `:(glob)` needs a folder under `tests/`.
+TESTS = tracked("tests/*.py")
+CHECKED = [*SCRIPTS, *tracked("plugins/**/*.py"), *TESTS]
 NOQA = re.compile(r"# noqa\b(?P<rest>.*)$")
 WITH_REASON = re.compile(r": [A-Z]+\d+(?:, ?[A-Z]+\d+)* - \S")
+
+
+def bare_noqa(source: str) -> list[int]:
+    """Return the line of each `# noqa` comment of `source` that gives no reason."""
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    return [
+        token.start[0]
+        for token in tokens
+        if token.type == tokenize.COMMENT
+        and (match := NOQA.search(token.string))
+        and not WITH_REASON.match(match["rest"])
+    ]
+
+
+def test_the_check_covers_the_tests() -> None:
+    """The file list of the tests is not empty, so the check cannot skip them."""
+    assert TESTS
 
 
 @pytest.mark.parametrize("script", CHECKED)
 def test_each_noqa_gives_its_reason(script: str) -> None:
     """A `# noqa` without ` - <reason>` after its codes fails, with its line."""
-    lines = (ROOT / script).read_text(encoding="utf-8").splitlines()
-    bare = [
-        f"{script}:{number}"
-        for number, line in enumerate(lines, start=1)
-        if (match := NOQA.search(line)) and not WITH_REASON.match(match["rest"])
-    ]
-    assert bare == []
+    source = (ROOT / script).read_text(encoding="utf-8")
+    assert [f"{script}:{line}" for line in bare_noqa(source)] == []
+
+
+def test_a_noqa_in_a_string_does_not_count() -> None:
+    """A `# noqa` inside a string or a docstring is text, not a comment."""
+    source = 'X = "y  # noqa"\n\n\ndef f() -> None:\n    """Say # noqa."""\n'
+    assert bare_noqa(source) == []
+
+
+def test_a_bare_noqa_after_code_counts() -> None:
+    """A bare `# noqa` comment after code on a line is reported with that line."""
+    source = "import os\nX = 1  # noqa: F401\n"
+    expected_line = 2
+    assert bare_noqa(source) == [expected_line]
 
 
 # CRAFT-306: only `pyproject.toml` turns a rule off for more than one line.
