@@ -6,7 +6,15 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.skill_text import CLAUDE_MD, CRAFT_CONFIG, ROOT, adr, section, table_row
+from tests.skill_text import (
+    CLAUDE_MD,
+    CRAFT_CONFIG,
+    ROOT,
+    RULE_NAME,
+    adr,
+    section,
+    table_row,
+)
 
 PROJECT_RULES = ROOT / "docs" / "engineering.md"
 RULE_SECTIONS = {
@@ -49,7 +57,6 @@ CLAUDE_RULES = {
     "Unknown skills.": "**Unknown skills.**",
     "Every change through craft.": "Every code change goes through craft.",
 }
-BULLET = re.compile(r"^- \*\*(?P<name>.+?)\*\* ", re.MULTILINE)
 LINK = re.compile(r"\(\.\./CLAUDE\.md\?plain=1#L(?P<line>\d+)\)")
 BOLD = re.compile(r"\*\*.+?\*\*")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -146,9 +153,7 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
     text = rules()
     for heading, names in RULE_SECTIONS.items():
         found = [
-            m.group("name")
-            for b in rule_bullets(text, heading)
-            if (m := BULLET.match(b))
+            m.group(1) for b in rule_bullets(text, heading) if (m := RULE_NAME.match(b))
         ]
         assert [name for name in found if name in names] == names, heading
 
@@ -200,7 +205,7 @@ def test_with_lessons_adds_a_rule_and_a_lessons_section() -> None:
 def test_in_claude_md_links_each_rule_line() -> None:
     """Each bullet links its line of `CLAUDE.md`, and that line holds the rule."""
     bullets = rule_bullets(project_rules(), "In CLAUDE.md")
-    names = [m.group("name") for b in bullets if (m := BULLET.match(b))]
+    names = [m.group(1) for b in bullets if (m := RULE_NAME.match(b))]
     assert names == list(CLAUDE_RULES)
     lines = claude_lines()
     for bullet, phrase in zip(bullets, CLAUDE_RULES.values(), strict=True):
