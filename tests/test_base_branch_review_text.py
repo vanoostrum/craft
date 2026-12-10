@@ -7,7 +7,9 @@ already checks gets its new clause in that test instead: the skips sentence in
 `test_engineering_rules.py`, the test seam sentences of the reviewer task in
 `test_build_review_parts.py`, the checker inputs in
 `test_build_finding_check.py`, and the **Functional part**, **Layout**, and
-glossary **Functional part** in `test_review_convergence.py`.
+glossary **Functional part** in `test_review_convergence.py`. The `## Build
+review` tests, **Project rule change** and the blocking list, are in
+`test_build_review_parts.py`.
 """
 
 from tests.skill_text import (
@@ -16,10 +18,6 @@ from tests.skill_text import (
     VERIFY_SKILL,
     adr,
     before_task,
-    build_review,
-    bullet,
-    bullet_names,
-    findings,
     glossary_row,
     numbered_step,
     reviewer_task,
@@ -101,95 +99,6 @@ def test_the_task_reports_a_project_rule_change() -> None:
         "The rule files you got are the base branch copies. If the PR changes the "
         "project rules, report each change that the spec does not ask for, as "
         "**Project rule change** in `findings.md` says." in reviewer_task()
-    )
-
-
-# Criterion 7: `findings.md`.
-
-
-def test_the_blocking_list_names_a_project_rule_change() -> None:
-    """Criterion 7: the blocking list has the bullet, right after the metric bullet."""
-    blocking = section(findings(), "Blocking and non-blocking findings")
-    metric = "unless the spec has an exception for its rule: a `rule` finding;\n"
-    assert (
-        metric + "- in the build review only, a project rule change that the spec "
-        "does not ask for: a `spec` finding, as **Project rule change** says;"
-        in blocking
-    )
-
-
-def project_rule_change() -> str:
-    """Return the bullet **Project rule change.** of `## Build review`."""
-    return bullet(build_review(), "Project rule change.").strip()
-
-
-def test_project_rule_change_follows_new_duplicate() -> None:
-    """Criterion 7: the new bullet sits right after **New duplicate**."""
-    names = bullet_names(build_review())
-    assert names[names.index("New duplicate.") + 1] == "Project rule change."
-
-
-def test_project_rule_change_says_the_review_reads_the_base_copies() -> None:
-    """Criterion 7: the reviewer and the checker read the base branch copies."""
-    assert project_rule_change().startswith(
-        "The reviewer and the finding checker read `docs/engineering.md` and "
-        "`CLAUDE.md` as the base branch holds them."
-    )
-
-
-def test_project_rule_change_says_what_counts() -> None:
-    """Criterion 7: what a project rule change is."""
-    assert (
-        "A project rule change is a change to `docs/engineering.md`, also a new one, "
-        "or to the text of a `CLAUDE.md` line that the base copy's `## In CLAUDE.md` "
-        "lists, or, with no base `docs/engineering.md`, to the test seam line."
-        in project_rule_change()
-    )
-
-
-def test_project_rule_change_not_asked_for_is_blocking() -> None:
-    """Criterion 7, Review focus 1 and 2: what the spec asks for, and the finding."""
-    assert (
-        "Each one that the spec does not ask for in its **Scope**, **Places**, "
-        "**Domain docs**, or a criterion is a blocking `spec` finding that names the "
-        "file and the rule." in project_rule_change()
-    )
-
-
-def test_project_rule_change_is_read_from_the_pr_diff() -> None:
-    """Criterion 7: a rule the base gained after the branch was cut is no change."""
-    assert (
-        "The reviewer reads each change from the PR diff, from the merge base to the "
-        "head." in project_rule_change()
-    )
-
-
-def test_project_rule_change_lets_approved_lesson_bullets_pass() -> None:
-    """Criterion 7, Review focus 4: approved lesson bullets get no finding."""
-    assert (
-        "A bullet that ends with `Source: lesson, <this PR's URL>` is no finding when "
-        "it came in with an `Add the approved rules` commit, and the merge gate is "
-        "approved as **The gate** in `craft:rules` says, by a `🤖 Approved: merge …` "
-        'comment or an owner comment that says "approve", after a `🤖 Gate: merge` '
-        "comment whose **Proposed rules** hold its bold name." in project_rule_change()
-    )
-
-
-def test_project_rule_change_lets_moved_links_pass() -> None:
-    """Criterion 7, Review focus 3: a link that follows its moved line is no finding."""
-    assert (
-        "An `## In CLAUDE.md` link whose line number moves to the same unchanged line "
-        "is no finding." in project_rule_change()
-    )
-
-
-def test_the_rule_bullet_cites_by_the_base_copy() -> None:
-    """Criterion 7: the `rule` bullet cites by the base copy that the reviewer got."""
-    assert (
-        "It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold "
-        "name when the reviewer got the base copy of that file, and otherwise "
-        "`CLAUDE.md` and the bold name of the line that holds the rule, such as "
-        "`CLAUDE.md` **Test seams**." in build_review()
     )
 
 

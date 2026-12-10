@@ -495,6 +495,16 @@ def metrics_notes(path: Path) -> str:
     return "\n".join(line for line in lines if not line.startswith("|"))
 
 
+# The `docs/adr/0009` note on an audit's reviewer case ticket and proposal ticket.
+REVIEWER_CASE_NOTE = (
+    "note: The acceptance criteria name no findings. The examples stay in the "
+    "`## Evidence` section of this ticket, which links the audit report. The PR "
+    "(its title, its body, every comment, and every commit), the branch name, and "
+    "every repo file, tests and fixtures too, quote only craft's skill text and "
+    "summary numbers."
+)
+
+
 # The fixtures of the `scores.py` tests. Every fixture is synthetic: the
 # projects, tickets, and results are made up (`docs/adr/0009`).
 

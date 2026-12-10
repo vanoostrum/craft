@@ -8,19 +8,17 @@ scripts have their own tests.
 
 from tests.skill_text import (
     AUDIT,
-    GLOSSARY,
     after,
     audit_step,
     frontmatter,
+    glossary_row,
     in_order,
-    item,
     models,
     section,
     skill,
-    unjudged,
 )
 
-# Criterion 1: the skill, outside the ticket flow, and its models.
+# The skill, outside the ticket flow, and its models.
 
 
 def test_the_skill_has_its_name_and_model() -> None:
@@ -82,7 +80,7 @@ def test_bstack_names_the_audit_judge_as_single_purpose() -> None:
     assert "audit judge" in single
 
 
-# Criterion 2: how the audit finds its tickets.
+# Ticket selection.
 
 
 def test_the_projects_come_only_from_the_linear_team() -> None:
@@ -147,7 +145,7 @@ def test_the_limits_count_only_judged_tickets() -> None:
     assert "counts toward neither limit" in text
 
 
-# Criterion 3: which rubrics run.
+# Which rubrics run.
 
 
 def test_no_argument_runs_every_rubric_without_an_underscore() -> None:
@@ -172,7 +170,7 @@ def test_an_unknown_rubric_stops_the_audit() -> None:
     assert "write no report" in text
 
 
-# Criterion 4: the rubric file format.
+# The rubric file format.
 
 
 def test_the_skill_describes_the_rubric_file_format() -> None:
@@ -212,7 +210,7 @@ def test_a_rubric_that_applies_to_tickets_with_a_spec() -> None:
     assert "count in none of its scores" in text
 
 
-# Criterion 6: the audit judge.
+# The audit judge.
 
 
 def test_the_judge_gets_the_process_inputs_and_the_diff() -> None:
@@ -294,7 +292,7 @@ def test_the_craft_version_comes_from_the_rubrics_phase() -> None:
     assert '"no transcripts"' in text
 
 
-# Review focus 4 and criterion 8: a PR that merged without a PASS.
+# Measures: a PR that merged without a PASS.
 
 
 def test_findings_rounds_marks_no_pass() -> None:
@@ -305,7 +303,7 @@ def test_findings_rounds_marks_no_pass() -> None:
     assert "`no data` for a PR with no verdict line" in text
 
 
-# Criteria 9 and 10: the scores, the report, and the message.
+# The scores, the report, and the message.
 
 
 def test_the_scores_section_is_the_script_output() -> None:
@@ -365,7 +363,7 @@ def test_today_is_the_date_in_europe_madrid() -> None:
     assert "Europe/Madrid" in skill("audit")
 
 
-# CRAFT-91: the audit is generic over the rubric's phase (criteria 3, 4, 5, 8).
+# Digests, the judge, and measures for the phase of each rubric.
 
 
 def test_the_craft_version_of_the_build_rubric_comes_from_build_segments() -> None:
@@ -478,535 +476,72 @@ def test_the_report_names_each_ticket_by_its_title() -> None:
     assert f"{not_judged}, each with its title" in text
 
 
-# CRAFT-92: escapes (criteria 2, 5, 6, 8, and 9).
+# Measures, scores, and the report: label counts and stacks.
 
 
-def test_the_audit_searches_audited_and_look_back_tickets() -> None:
-    """Criterion 2: two sets of searched tickets."""
-    text = audit_step("Escapes")
-    assert 'lists as "audited" or "not in this phase"' in text
-    assert "for fix PRs and for gate feedback" in text
-    assert "**look-back tickets**" in text
-    assert "in the 14 days before the window start, for fix PRs only" in text
-    assert 'with the status "look-back"' in text
-    assert "count toward no limit and get no check" in text
-    assert "A ticket skipped over the cap is not searched" in text
-
-
-def test_step_5_lists_the_prs_back_to_14_days_before_the_window() -> None:
-    """Criterion 2: every merged PR with its changed paths in `prs.json`."""
-    text = audit_step("Audited tickets")
-    assert "14 days before the window start" in text
-    assert "`updated_at`" in text
-    assert "every merged PR in that span, with any title" in text
-    assert "`prs.json`" in text
-    assert "`number`, `title`, `merged_at`, and `files`" in text
-
-
-def test_each_escape_counts_once() -> None:
-    """Criterion 2 and Review focus 2: no stored state."""
-    text = audit_step("Escapes")
-    assert "the audit whose window holds the fix PR's `merged_at`" in text
+def test_the_rubric_file_format_names_the_aggregate_line() -> None:
+    """**Rubric file**: a sub-bullet under **Measure**."""
+    rubric_file = section(skill("audit"), "Rubric file")
     assert (
-        "A gate feedback escape counts in the audit whose `## Tickets` lists the "
-        'ticket as "audited" or "not in this phase"'
-    ) in text
-
-
-def test_the_skill_runs_the_escape_scripts() -> None:
-    """Criteria 3 and 4: the scripts find the sources."""
-    text = audit_step("Escapes")
+        "A Measure may have the line `Aggregate: <value> mean, ...`. Each value it "
+        "names is a mean over the tickets; every other value is a median."
+    ) in rubric_file
     assert (
-        "scripts/escapes.py candidates prs.json searched.txt <window start> "
-        "<window end>"
-    ) in text
-    assert "scripts/escapes.py gates" in text
-    assert "`<merged_at>`" in text
+        "`Score:` names each such value as one item of its list of values: after "
+        "`: `, `, `, `; `, or `and `, and before `,`, `;`, or `.`."
+    ) in rubric_file
 
 
-def test_the_escape_judge_gets_its_inputs() -> None:
-    """Criterion 5: the ticket, its PR, the candidates, the spans, the skills."""
-    text = audit_step("Escapes")
+def test_step_8_runs_labels_only_from_rubric_version_3() -> None:
+    """Review focus 3: the earliest review segment decides, else the release."""
+    text = audit_step("Measures")
     for part in (
-        "the ticket's description, with its `## Spec` when it has one",
-        "the ticket's PR title, body, changed file list, and diff",
-        "the project's repository at the PR's `merge_commit_sha`",
         (
-            "each candidate's title, body, changed file list, and the patch of each "
-            "shared path"
+            "**Finding labels** and **Blocking outcomes** (Review): for a ticket whose "
+            "earliest review segment, by `started_at`, ran on a craft version with "
+            "`Rubric version: 3` or higher in `rubrics/review.md` at its release tag"
         ),
-        "each gate span with feedback, as `escapes.py gates` prints it",
-        "at the release tag `v<version>` of the ticket's craft version in that phase",
-        "plan: `plan/SKILL.md`",
-        (
-            "spec: `spec/SKILL.md`, `rules/spec-review.md`, `design/SKILL.md`, and "
-            "`rules/gallery.md`"
-        ),
-        "build: `build/SKILL.md`",
-        "review: `review/SKILL.md` and `rules/findings.md`",
-        "`rules/SKILL.md`, with the gates, at the latest of these tags",
-        "40,000 characters",
+        "git show v<version>:plugins/craft/skills/audit/rubrics/review.md",
+        "or, with no review segment, whose release before `merged_at` has it",
+        "python3 <audit>/scripts/labels.py labels comments.json",
+        "python3 <audit>/scripts/labels.py outcomes comments.json",
+        "For an older craft version, both are no data",
+        "A ticket whose reviews span the release",
     ):
         assert part in text, part
 
 
-def test_the_escape_judge_runs_only_with_a_source() -> None:
-    """Criterion 5 and Review focus 4: no source, no judge, 0 escapes."""
-    text = audit_step("Escapes")
-    assert (
-        "One fresh audit judge per searched ticket that has a fix PR candidate" in text
-    )
-    assert "one at a time" in text
-    assert "A ticket with neither needs no judge and has 0 escapes" in text
-
-
-def test_the_escape_judge_prompt_and_answers() -> None:
-    """Criterion 5: one phase, the earlier on a tie, and code only as evidence."""
-    text = audit_step("Escapes")
-    for part in (
-        (
-            "Name the one phase whose skill text most directly asks for the check "
-            "that would have caught it; on a tie, the earlier phase."
-        ),
-        (
-            "Read the code as evidence, but judge the phase, not the code, and never "
-            "propose a fix to the project's code."
-        ),
-        (
-            "`<source> | escape | <phase> | also missed by: <phases or none> | "
-            "<why, with evidence>`"
-        ),
-        (
-            "`<source> | not an escape | <owner choice, planned change, or unrelated> "
-            "| <why>`"
-        ),
-        '"not judged"',
-        '"Planned change"',
-        '"Unrelated"',
-        '"Owner choice"',
-    ):
-        assert part in text, part
-
-
-def test_an_escape_counts_at_the_version_of_its_phase() -> None:
-    """Criterion 6: that phase's segments, else the release before the merge."""
-    text = audit_step("Escapes")
-    assert "the ticket's craft version in the escape's phase" in text
-    assert "latest segment with that `step`" in text
-    assert "the release before the ticket PR's `merged_at`" in text
-
-
-def test_audit_json_holds_the_escapes() -> None:
-    """Criterion 7: the shape that `scores.py` reads."""
+def test_step_12_writes_the_stacks_of_each_ticket() -> None:
+    """`stacks.py of` with `.claude/craft.md` at the PR's merge commit."""
     text = audit_step("Scores")
-    assert "`escapes`" in text
-    assert "`searched`" in text
-    assert "`traces`" in text
+    assert "each audited ticket with its project, ticket, PR number, `stacks`" in text
+    assert "python3 <audit>/scripts/stacks.py of craft.md files.json" in text
+    assert "`.claude/craft.md` at the PR's `merge_commit_sha`" in text
 
 
-def test_a_rubric_argument_still_traces_every_escape() -> None:
-    """Criterion 8: the window moves, so every escape is traced."""
-    text = audit_step("Escapes")
-    assert (
-        "With `rubric=<name>`, the audit still searches and traces every escape" in text
-    )
-    assert "`## Escapes` lists them all" in text
-    assert (
-        "`## Scores` prints the escape row of the rubric that ran and the "
-        "`No rubric` rows"
-    ) in text
-
-
-def test_the_report_has_an_escapes_section() -> None:
-    """Criterion 9: before `## Tickets`, with its table and Not escapes."""
+def test_step_15_ends_the_review_section_with_two_tables() -> None:
+    """Decision 15: only when the Review rubric runs; tickets also with none judged."""
     text = audit_step("Report")
-    assert text.index("`## <Rubric name>`") < text.index("`## Escapes`")
-    assert text.index("`## Escapes`") < text.index("`## Tickets`")
-    for column in ("Ticket", "Craft version", "Source", "Phase", "Also missed by"):
-        assert column in text
-    assert '"Not escapes:"' in text
-    assert "Blind spots" in text
-    assert '"look-back"' in text
-
-
-def test_the_summary_and_the_message_give_escapes_per_phase() -> None:
-    """Criterion 9."""
-    assert "the escape count per phase" in audit_step("Report")
-    assert "the escape count per phase" in audit_step("Message")
-
-
-GLOSSARY_ROWS = (
-    (
-        "| Escape | A problem found after a ticket passed a phase: a fix PR that "
-        "merged within 14 days after the ticket's PR and changes a file it changed, "
-        "or the owner's feedback at a gate. An audit judge traces each escape to the "
-        "one phase that should have caught it. As a rubric item, it shows these "
-        "escapes per searched ticket, per craft version. |"
-    ),
-    (
-        "| Escape trace | The audit judge's answer for one escape: the phase that "
-        "should have caught it, the other phases that missed it, and why, with "
-        "evidence. |"
-    ),
-    (
-        "| Fix PR candidate | A PR that merged in the audit window, at most 14 days "
-        "after a ticket's PR, and changes a file that the ticket's PR changed. The "
-        "audit judge decides whether it fixes a problem of the ticket. |"
-    ),
-    (
-        "| Owner choice | Gate feedback in which the owner changes their mind or adds"
-        " a new wish. No phase should have caught it, so it is not an escape. |"
-    ),
-    (
-        "| Blind spot | An escape that an audit judge traces to the review phase. The"
-        " Review rubric counts blind spots in its Blind spots item, and the audit "
-        "covers each one with a reviewer case ticket. |"
-    ),
-)
-
-
-def test_the_glossary_has_the_escape_terms() -> None:
-    """Criterion 10: Escape, Blind spot, and the three new terms."""
-    lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
-    for line in GLOSSARY_ROWS:
-        assert line in lines, line
-    escape = lines.index(GLOSSARY_ROWS[0])
-    assert lines[escape + 1 : escape + 4] == list(GLOSSARY_ROWS[1:4])
-
-
-def test_a_ticket_is_searched_once() -> None:
-    """Review 1 finding 1: one entry per ticket, with all of its PRs."""
-    text = audit_step("Escapes")
-    assert "Each searched ticket is searched once" in text
-    assert "every PR of the ticket" in text
-    assert "is not also a look-back ticket" in text
-    assert "one entry per searched ticket" in audit_step("Scores")
-
-
-# CRAFT-93: patterns and proposals.
-
-
-def test_patterns_come_from_the_script() -> None:
-    """Criteria 2 to 4: the model does not find patterns by hand."""
-    text = audit_step("Patterns")
-    assert "`python3 <audit>/scripts/patterns.py find scores.md previous.md`" in text
-    assert "or without `previous.md` when there is no previous report" in text
-    assert (
-        "`<kind> | <rubric> | <rubric version> | <craft version> | <item> | <value> "
-        "| <why>`"
-    ) in text
-    assert "in the kind order `process logic`, `check`, `trend`" in text
-
-
-def test_the_pattern_rule() -> None:
-    """Q1 to Q3: audit-wide rows, partials count, Process logic by itself."""
-    text = audit_step("Patterns")
-    assert "at least 3 tickets with fail or partial" in text
-    assert "a minor problem counts only as part of a pattern" in text
-    assert "is a pattern by itself" in text
-    assert "each need Judged of at least 3" in text
-    for name in unjudged():
-        assert (
-            "The Phase score and Check rows give no trend, and neither does the "
-            f"`{name}` row, which counts bugs from before the PR and does not "
-            "judge the craft process."
-        ) in text
-    assert "with one that has no audit-wide rows, there is no trend pattern" in text
-
-
-def test_an_old_process_logic_row_before_a_release_is_no_pattern() -> None:
-    """Criterion 6, CRAFT-99 criterion 10: the pattern's craft version, by number."""
-    text = audit_step("Patterns")
-    assert (
-        "Leave out the pattern when its craft version is before the Released in of a "
-        "**Done** proposal for the same rubric and item"
-    ) in text
-    assert (
-        "Compare the two by number, as `version_order` in `scores.py` does, after one "
-        "leading `v` is dropped from Released in, so `v2.10.0` is after 2.9.2."
-    ) in text
-
-
-def test_a_process_logic_item_is_one_pattern() -> None:
-    """CRAFT-99 criterion 10: one pattern per rubric and item."""
-    text = audit_step("Patterns")
-    assert "It gives one pattern per rubric and item" in text
-    assert "the line names the newest of those craft versions and its result" in text
-
-
-def test_at_most_one_proposal_per_rubric_and_item() -> None:
-    """CRAFT-99 criterion 10: the Cap rule, and Moved since the release."""
-    text = audit_step("Proposals")
-    assert "one per pattern, and at most one per rubric and item" in text
-    assert (
-        "For a released Process logic proposal, Moved uses only Process logic "
-        "results at or after its Released in"
-    ) in text
-    assert "`no data (no result since release)`" in text
-    assert "`released` may have a leading `v`." in text
-
-
-def test_four_kinds_of_proposal_block_a_pattern() -> None:
-    """Criterion 6, Review focus 2 and 6: open, unreleased, tracked, canceled."""
-    text = audit_step("Proposals")
-    assert (
-        "A pattern gets no new ticket while a proposal for the same rubric and item, "
-        "at any rubric version, blocks it."
-    ) in text
-    for case in (
-        "open: any state but **Done** and **Canceled**",
-        "**Done** and not released yet",
-        "**Done**, released, and still tracked",
-        ("**Canceled**, and the rubric has the same rubric version as at the proposal"),
-    ):
-        assert case in text, case
-    assert '"Already proposed:"' in text
-    assert "with the proposal that blocks it" in text
-
-
-def test_a_pattern_after_untracked_done_proposals_gets_a_new_one() -> None:
-    """Criterion 6: the change did not fix it, so a new proposal links the old."""
-    text = audit_step("Proposals")
-    assert (
-        "When the only earlier proposals for the item are **Done** and no longer "
-        "tracked, the pattern gets a new proposal, which links the earlier one"
-    ) in text
-
-
-def test_at_most_10_new_proposals_in_find_order() -> None:
-    """Criterion 6 and Review focus 5: 12 patterns give 10 tickets and 2 over."""
-    text = audit_step("Proposals")
-    assert "At most 10 new proposals per audit, one per pattern" in text
-    assert "in the order that `find` prints them" in text
-    assert "after the patterns that a blocking proposal covers are left out" in text
-    assert '"Over the cap of 10:"' in text
-
-
-def test_the_proposal_ticket() -> None:
-    """Criterion 7: team, project, Backlog, label, title, and sections in order."""
-    text = after(audit_step("Proposals"), "**Proposal ticket.**")
-    assert (
-        "in the `CRAFT` team and the Craft Linear project, in **Backlog**, with the "
-        "label `audit`"
-    ) in text.replace("Create it in", "in")
-    assert "Create the label in the team when it does not exist" in text
-    assert "Its title names only the craft change" in text
-    parts = [
-        "`Proposed by [Audit: <today>](<report link>).`",
-        "`## Goal`",
-        "`## Measure`",
-        "`## Evidence`",
-        "`## Steering`",
-    ]
-    assert in_order(text, parts)
-    assert "`Measure: <rubric> | <rubric version> | <item>`" in text
-    assert "`Value at proposal: <value> (<Judged> judged)`" in text
-    assert (
-        "`## Steering`: the same lines as the `## Steering` of a **Reviewer case "
-        "ticket** in **Escapes**, with the same note from `docs/adr/0009`."
-    ) in text
-    assert REVIEWER_CASE_NOTE not in text
-
-
-def test_proposals_stay_in_linear_and_change_only_craft() -> None:
-    """Criterion 7 and the constraints."""
-    text = audit_step("Proposals")
-    assert "It changes only craft, never a project's code (`docs/adr/0010`)" in text
-    assert (
-        "The audit writes proposals only to Linear: never to a repository, a PR, or a "
-        "file."
-    ) in text
-    assert "no new subagent" in text
-
-
-def test_the_skill_names_proposals_outside_the_flow_and_when_done() -> None:
-    """Criterion 7: the description, Outside the ticket flow, and Done when."""
-    assert (
-        "proposal tickets in Backlog" in frontmatter(AUDIT / "SKILL.md")["description"]
-    )
-    assert "the proposal tickets, the reviewer case tickets, and the labels" in section(
-        skill("audit"), "Outside the ticket flow"
-    )
-    done = section(skill("audit"), "Done when")
-    assert (
-        "the new proposals of step 14 exist in **Backlog** with the label `audit`"
-        in done
-    )
-
-
-def test_the_earlier_proposals_that_are_listed() -> None:
-    """Criterion 8: which ones, Released in, tracking, and `moved`."""
-    text = audit_step("Proposals")
-    assert (
-        "lists the earlier proposals that are open, **Done** and not released, or "
-        "released and still tracked. It lists no **Canceled** proposal"
-    ) in text
-    assert "`git tag --contains <merge_commit_sha>`" in text
-    assert "the first release tag `v<version>` of `vanoostrum/craft`" in text
-    assert "until the 4th audit report dated after the day of its release time" in text
-    assert "patterns.py moved --ran" in text
-    assert "`No rubric` always counts as run" in text
-
-
-def test_the_report_has_a_proposals_section() -> None:
-    """Criterion 9: after `## Escapes`, before `## Tickets`, with its parts."""
-    text = audit_step("Report")
-    assert text.index("`## Escapes`") < text.index("`## Proposals`")
-    assert text.index("`## Proposals`") < text.index("`## Tickets`")
-    proposals = after(text, "`## Proposals`", "`## Tickets`")
-    assert in_order(
-        proposals,
+    for part in (
+        "When the Review rubric runs, its `## Review` section ends with two tables.",
         (
-            "`### New`",
-            '"Already proposed:"',
-            '"Over the cap of 10:"',
-            "`### Earlier proposals`",
+            "`### Per stack` is the output of "
+            "`python3 <audit>/scripts/stacks.py table audit.json`"
         ),
-    )
-    assert "the count of patterns and of new proposals" in text
+        (
+            "`### Rule change tickets` is the output of `python3 <audit>/scripts/"
+            "stacks.py tickets issues.json <window start> <window end>`"
+        ),
+        "the tickets of the `CRAFT` team in every state",
+        "so it shows also when no ticket was judged",
+        "With `rubric=<name>` for another rubric, neither table is in the report.",
+    ):
+        assert part in text, part
 
 
-def test_the_message_lists_the_new_proposals_and_what_moved() -> None:
-    """Criterion 9."""
-    text = audit_step("Message")
-    assert "the new proposals, each with its title and link" in text
-    assert "how many earlier proposals moved better and how many worse" in text
-
-
-def test_a_rubric_argument_limits_the_patterns() -> None:
-    """Criterion 9: the rubric that ran and the `No rubric` rows."""
+def test_the_glossary_measure_names_the_aggregate_line() -> None:
+    """A median per craft version, or a mean on an `Aggregate:` line."""
     assert (
-        "patterns come only from the rubric that ran and from the `No rubric` escape "
-        "rows"
-    ) in audit_step("Patterns")
-    assert "`no data (rubric not run)`" in audit_step("Proposals")
-
-
-PROPOSAL_GLOSSARY_ROWS = (
-    (
-        "| Pattern | A problem that an audit finds across tickets or audits: a check "
-        "that fails or is partial on at least 3 audited tickets in one audit; a "
-        "measure or escape rate whose audit-wide row is worse than at the last audit, "
-        "two audits in a row, except the "
-        f"{unjudged()[0].removeprefix('Finding labels: ')} count, which does not "
-        "judge the craft process; or a Process logic check that fails or is "
-        "partial at "
-        "one or more craft versions, which is one pattern per rubric and item. A "
-        "minor problem counts only as part of a pattern. Only a pattern leads to a "
-        "proposal. |"
-    ),
-    (
-        "| Proposal | A change to a craft skill or step that an audit proposes from a "
-        "pattern, with the measure it should move and that measure's value at the "
-        "proposal. It is a ticket in **Backlog** with the label `audit`. It links the "
-        "audit report, and its ticket and spec may describe the evidence behind it, "
-        "with short examples. Its title names only the craft change. Its PR, branch, "
-        "and repo files quote only craft's own skill text and summary numbers, and a "
-        "`note=` on the ticket tells every step so (`docs/adr/0009`). Later audits "
-        "report how its measure moved after its release. |"
-    ),
-    (
-        "| Audit-wide row | A row of `## Scores` with the craft version `all`: the "
-        "Phase score, a per-ticket check, a measure value, or an escape row, over all "
-        "tickets of one audit that its rows per craft version count. The Pattern rule "
-        "compares these rows between audits. |"
-    ),
-)
-
-
-def test_the_glossary_has_the_proposal_terms() -> None:
-    """Criterion 10: Pattern, Proposal, and Audit-wide row after Phase score."""
-    lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
-    for line in PROPOSAL_GLOSSARY_ROWS:
-        assert line in lines, line
-    phase = next(
-        i for i, line in enumerate(lines) if line.startswith("| Phase score |")
-    )
-    assert lines[phase + 1] == PROPOSAL_GLOSSARY_ROWS[2]
-
-
-# CRAFT-126 criterion 9: a reviewer case ticket per review-phase escape.
-
-REVIEWER_CASE_NOTE = (
-    "note: The acceptance criteria name no findings. The examples stay in the "
-    "`## Evidence` section of this ticket, which links the audit report. The PR "
-    "(its title, its body, every comment, and every commit), the branch name, and "
-    "every repo file, tests and fixtures too, quote only craft's skill text and "
-    "summary numbers."
-)
-
-
-def reviewer_case_bullet() -> str:
-    """Return the **Reviewer case ticket** bullet of step 11 **Escapes**."""
-    return item(audit_step("Escapes"), "Reviewer case ticket.")
-
-
-def test_the_reviewer_case_bullet_follows_the_escape_trace() -> None:
-    """The new bullet sits right after **Escape trace**, and no step number moves."""
-    text = audit_step("Escapes")
-    trace = text.index("- **Escape trace.**")
-    bullet = text.index("- **Reviewer case ticket.**")
-    assert trace < bullet
-    assert "- **" not in text[trace + 2 : bullet]
-    assert "12. **Scores.**" in skill("audit")
-    assert "16. **Message.**" in skill("audit")
-
-
-def test_escapes_are_grouped_by_a_title_with_a_stable_key() -> None:
-    """Decision 5: one ticket per fix PR, or per gate of a ticket."""
-    text = reviewer_case_bullet()
-    assert "Group the escapes with phase `review` by title" in text
-    assert "`Add a reviewer case for <ticket> (<repo>#<n>)` for a fix PR" in text
-    assert "`Add a reviewer case for <ticket> (<gate> gate)` for gate feedback" in text
-    assert "One ticket covers all review-phase feedback of one gate of one ticket." in (
-        text
-    )
-    assert "The title holds no quote, because it becomes a public PR title" in text
-
-
-def test_a_reviewer_case_ticket_is_filed_once_per_title() -> None:
-    """Decision 16: an audit that runs twice files no second ticket."""
-    text = reviewer_case_bullet()
-    assert "list the tickets of the `CRAFT` team with that title, in any state" in text
-    assert (
-        "When none exists, create one reviewer case ticket in the `CRAFT` team and "
-        "the Craft Linear project, in **Backlog**, with the label `reviewer case`."
-    ) in text
-    assert "Create the label in the team when it does not exist." in text
-
-
-def test_a_reviewer_case_ticket_links_the_report_and_carries_the_note() -> None:
-    """Its description links the report, gives the traces, and has `## Steering`."""
-    text = reviewer_case_bullet()
-    assert "the line `Filed by [Audit: <today>](<report link>).`" in text
-    assert "`## Evidence`: each escape trace line that the ticket covers" in text
-    assert "`## Steering`: `design-variants=1`, `platforms=derived`, `mode=gated`" in (
-        text
-    )
-    assert REVIEWER_CASE_NOTE in text
-    assert "Before the first reviewer case ticket, create the Linear document" in text
-
-
-def test_a_reviewer_case_ticket_is_not_a_proposal() -> None:
-    """It has no `## Measure`, and **Moved** does not list it."""
-    text = reviewer_case_bullet()
-    assert "It is not a proposal: it has no `## Measure`" in text
-    assert "and **Moved** does not list it" in text
-
-
-def test_the_report_and_the_message_name_the_reviewer_case_tickets() -> None:
-    """The **Why** cell ends with the ticket key; the message lists new tickets."""
-    assert (
-        "The **Why** cell of each escape with phase `review` ends with its reviewer "
-        "case ticket key."
-    ) in audit_step("Report")
-    assert "the new reviewer case tickets, each with its title and link" in audit_step(
-        "Message"
-    )
-
-
-def test_done_when_covers_each_review_phase_escape() -> None:
-    """Every escape with phase `review` has its reviewer case ticket."""
-    assert (
-        "each escape with phase `review` is covered by a reviewer case ticket"
-    ) in section(skill("audit"), "Done when")
+        "Reported per craft version as a median, or as a mean when its rubric item "
+        "names the value on an `Aggregate:` line."
+    ) in glossary_row("Measure")

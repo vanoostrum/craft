@@ -12,6 +12,7 @@ from tests.skill_text import (
     build_fix,
     build_review,
     bullet,
+    bullet_names,
     findings,
     follow_up_review,
     glossary_row,
@@ -372,3 +373,144 @@ def test_functional_part_checks_the_paths_rows_everywhere() -> None:
     }
     for name, line in places.items():
         assert "**Paths**" in line, name
+
+
+# `## Build review`: a project rule change, and the blocking list.
+
+
+def test_the_blocking_list_names_a_project_rule_change() -> None:
+    """Criterion 7: the blocking list has the bullet, right after the metric bullet."""
+    blocking = section(findings(), "Blocking and non-blocking findings")
+    metric = "unless the spec has an exception for its rule: a `rule` finding;\n"
+    assert (
+        metric + "- in the build review only, a project rule change that the spec "
+        "does not ask for: a `spec` finding, as **Project rule change** says;"
+        in blocking
+    )
+
+
+def project_rule_change() -> str:
+    """Return the bullet **Project rule change.** of `## Build review`."""
+    return bullet(build_review(), "Project rule change.").strip()
+
+
+def test_project_rule_change_follows_new_duplicate() -> None:
+    """Criterion 7: the new bullet sits right after **New duplicate**."""
+    names = bullet_names(build_review())
+    assert names[names.index("New duplicate.") + 1] == "Project rule change."
+
+
+def test_project_rule_change_says_the_review_reads_the_base_copies() -> None:
+    """Criterion 7: the reviewer and the checker read the base branch copies."""
+    assert project_rule_change().startswith(
+        "The reviewer and the finding checker read `docs/engineering.md` and "
+        "`CLAUDE.md` as the base branch holds them."
+    )
+
+
+def test_project_rule_change_says_what_counts() -> None:
+    """Criterion 7: what a project rule change is."""
+    assert (
+        "A project rule change is a change to `docs/engineering.md`, also a new one, "
+        "or to the text of a `CLAUDE.md` line that the base copy's `## In CLAUDE.md` "
+        "lists, or, with no base `docs/engineering.md`, to the test seam line."
+        in project_rule_change()
+    )
+
+
+def test_project_rule_change_not_asked_for_is_blocking() -> None:
+    """Criterion 7, Review focus 1 and 2: what the spec asks for, and the finding."""
+    assert (
+        "Each one that the spec does not ask for in its **Scope**, **Places**, "
+        "**Domain docs**, or a criterion is a blocking `spec` finding that names the "
+        "file and the rule." in project_rule_change()
+    )
+
+
+def test_project_rule_change_is_read_from_the_pr_diff() -> None:
+    """Criterion 7: a rule the base gained after the branch was cut is no change."""
+    assert (
+        "The reviewer reads each change from the PR diff, from the merge base to the "
+        "head." in project_rule_change()
+    )
+
+
+def test_project_rule_change_lets_approved_lesson_bullets_pass() -> None:
+    """Criterion 7, Review focus 4: approved lesson bullets get no finding."""
+    assert (
+        "A bullet that ends with `Source: lesson, <this PR's URL>` is no finding when "
+        "it came in with an `Add the approved rules` commit, and the merge gate is "
+        "approved as **The gate** in `craft:rules` says, by a `🤖 Approved: merge …` "
+        'comment or an owner comment that says "approve", after a `🤖 Gate: merge` '
+        "comment whose **Proposed rules** hold its bold name." in project_rule_change()
+    )
+
+
+def test_project_rule_change_lets_moved_links_pass() -> None:
+    """Criterion 7, Review focus 3: a link that follows its moved line is no finding."""
+    assert (
+        "An `## In CLAUDE.md` link whose line number moves to the same unchanged line "
+        "is no finding." in project_rule_change()
+    )
+
+
+def test_the_rule_bullet_cites_by_the_base_copy() -> None:
+    """Criterion 7: the `rule` bullet cites by the base copy that the reviewer got."""
+    assert (
+        "It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold "
+        "name when the reviewer got the base copy of that file, and otherwise "
+        "`CLAUDE.md` and the bold name of the line that holds the rule, such as "
+        "`CLAUDE.md` **Test seams**." in build_review()
+    )
+
+
+# `## Follow-up review`: the outcome words.
+
+
+def test_a_build_follow_up_review_names_an_outcome_word() -> None:
+    """Paragraph 6: the spec and plan reviews keep their words."""
+    assert (
+        "In a spec review or a plan review, name each earlier blocking finding as "
+        "fixed, dropped, or still open. In a build review, name it with an outcome "
+        "word, as the next paragraph says. So a finding is never silently lost."
+    ) in follow_up_review()
+
+
+def test_earlier_blocking_findings_has_one_line_per_finding() -> None:
+    """Paragraph 7: the line format and the meaning of each outcome."""
+    text = follow_up_review()
+    for part in (
+        (
+            "a follow-up review lists each earlier blocking finding under "
+            "**Earlier blocking findings** as `` <n>. `<label>` `<outcome>` — <what> ``"
+        ),
+        "where `<n>` is its number in the previous review",
+        "the outcome is `fixed`;",
+        "`dropped`, when you accept the reason of a dispute;",
+        "`kept`, when a disputed finding stays blocking;",
+        "`still open`, when it was not fixed and not disputed",
+        "A `still open` or `kept` finding is also in **Blocking**, with a new number.",
+    ):
+        assert part in text, part
+
+
+def test_owner_feedback_gets_no_outcome_word() -> None:
+    """Decision 4: the audit counts the reviewer's findings only."""
+    assert "Items of owner feedback get no outcome word." in follow_up_review()
+
+
+def test_the_layout_puts_earlier_findings_before_blocking() -> None:
+    """A new **Layout** item 3, right before **Blocking**."""
+    earlier = (
+        "3. In a follow-up review, **Earlier blocking findings**: one outcome line "
+        "for each blocking finding of the previous review, as **Follow-up review** "
+        "says.\n4. **Blocking**, then **Non-blocking**"
+    )
+    assert earlier in layout()
+
+
+def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
+    """Decision 3: no outcome word outside the build review."""
+    review = spec_review()
+    for text in (skill("plan"), review):
+        assert "Earlier blocking findings" not in text
