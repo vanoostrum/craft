@@ -18,9 +18,8 @@ from typing import Any, override
 
 import pytest
 
-from tests.skill_text import SKILLS, numbered_step, rules_bullet, skill
+from tests.skill_text import LINEAR_TEAM, SKILLS, numbered_step, rules_bullet, skill
 
-SCRIPT = SKILLS / "setup" / "scripts" / "linear_team.py"
 ROOT = Path(__file__).resolve().parents[1]
 CRAFT_STATES = {
     "Backlog": "backlog",
@@ -194,7 +193,7 @@ def run(
     if key is not None:
         env["LINEAR_API_KEY"] = key
     return subprocess.run(  # noqa: S603 - runs our own script.
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, str(LINEAR_TEAM), *args],
         capture_output=True,
         text=True,
         env=env,

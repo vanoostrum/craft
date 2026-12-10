@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """CRAFT-126 criterion 10: the glossary, ADR 0015, the rule, and the docs."""
 
-from tests.skill_text import GLOSSARY, ROOT, bullet, glossary_row, section
+from tests.skill_text import CLAUDE_MD, GLOSSARY, ROOT, bullet, glossary_row, section
 
 ADR = ROOT / "docs" / "adr" / "0015-reviewer-cases-run-before-a-release.md"
 TERMS = (
@@ -69,18 +69,13 @@ def test_the_project_rules_keep_reviewer_cases_in_the_repo() -> None:
     assert "Source: `docs/adr/0015-reviewer-cases-run-before-a-release.md`." in rule
 
 
-def test_claude_md_names_the_reviewer_set_and_its_job() -> None:
-    """The project table has the folder row and the new CI row."""
-    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+def test_claude_md_names_the_reviewer_set() -> None:
+    """The project table has the reviewer set row."""
+    text = CLAUDE_MD.read_text(encoding="utf-8")
     assert (
         "| `plugins/craft/reviewer-evals/` | The reviewer set: `claude plugin eval` "
         "cases that score `craft:review`. The CI job `reviewer-cases` runs them "
         "before a release (`docs/adr/0015`). |"
-    ) in text
-    assert (
-        "| `.github/workflows/ci.yml` | CI: the `checks` job, the `reviewer-cases` "
-        "job for the reviewer set (`docs/adr/0015`), and the `evals` job for the "
-        "smoke suite, which is off (`docs/adr/0014`). |"
     ) in text
 
 

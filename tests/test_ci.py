@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import METRIC_REPORT
+from tests.skill_text import CLAUDE_MD, METRIC_REPORT, table_row
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
@@ -323,3 +323,12 @@ def test_each_job_runs_on_a_pinned_image() -> None:
     """`ubuntu-24.04` pins the image, and with it the `python3` of the scripts."""
     images = {f"{name}: {body['runs-on']}" for name, body in all_jobs()}
     assert images == {f"{name}: {IMAGE}" for name, _ in all_jobs()}
+
+
+# CRAFT-306 finding 3: `CLAUDE.md` names every job of `ci.yml`.
+
+
+def test_claude_md_names_every_ci_job() -> None:
+    """The jobs that the `ci.yml` row names as "the `<job>` job" are its jobs."""
+    row = table_row(CLAUDE_MD.read_text(encoding="utf-8"), "`.github/workflows/ci.yml`")
+    assert sorted(re.findall(r"the `([\w-]+)` job", row)) == sorted(workflow()["jobs"])

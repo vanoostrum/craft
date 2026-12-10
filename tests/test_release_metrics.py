@@ -18,7 +18,14 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import commit_all, commit_files, git, origin_clone, write_file
+from tests.skill_text import (
+    PYPROJECT,
+    commit_all,
+    commit_files,
+    git,
+    origin_clone,
+    write_file,
+)
 from tests.transcripts import fake_env
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -227,7 +234,7 @@ def test_skills_sum_to_the_skill_text(tmp_path: Path) -> None:
 # Criterion 3: the test count.
 
 PYTHON_PROJECT = {
-    "pyproject.toml": (ROOT / "pyproject.toml").read_text("utf-8"),
+    "pyproject.toml": PYPROJECT.read_text("utf-8"),
     "uv.lock": (ROOT / "uv.lock").read_text("utf-8"),
 }
 TWO_TESTS = "def test_one() -> None:\n    pass\n\n\ndef test_two() -> None:\n    pass\n"
