@@ -283,6 +283,8 @@ KINDS = """\
 | `escape-one` | escape | `rule` **Reuse before you write.** | CRAFT-900 |
 | `escape-two` | escape | `criterion` 2 | CRAFT-901 |
 | `clean-one` | clean | nothing | CRAFT-131 |
+| `escape-three` | escape | `criterion` 3 | CRAFT-902 |
+| `clean-two` | clean | nothing | CRAFT-903 |
 
 ## Try a step by hand
 """
@@ -404,6 +406,60 @@ def test_score_needs_a_table_row_for_each_case(root: Path, tmp_path: Path) -> No
     result = score(root, "stray", first)
     assert result.returncode != 0
     assert "stray" in result.stderr
+
+
+# `score` exits with this code on a case without a row in the `verify` table.
+UNKNOWN_CASE = 2
+
+
+def rerun(root: Path, expected: str, *files: str) -> subprocess.CompletedProcess[str]:
+    """Run `score --expected <expected> --rerun <files>` in `root`."""
+    return run(root, "score", "--expected", expected, "--rerun", *files)
+
+
+def test_rerun_lists_each_case_that_did_not_pass(root: Path, tmp_path: Path) -> None:
+    """CRAFT-305 review focus 1: missed, blocked, all-error, and missing cases."""
+    first = result_file(
+        tmp_path,
+        "first.json",
+        {
+            "escape-one": [eval_run(score=1)],
+            "escape-two": [eval_run(score=0)],
+            "clean-one": [eval_run(score=0.5)],
+            "escape-three": [eval_run(score=0, error="timeout")],
+        },
+    )
+    expected = "escape-one,escape-two,clean-one,escape-three,clean-two"
+    result = rerun(root, expected, first)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "clean-one\nclean-two\nescape-three\nescape-two\n"
+
+
+def test_rerun_lists_a_case_with_an_error_and_a_miss_once(
+    root: Path, tmp_path: Path
+) -> None:
+    """CRAFT-305 review focus 2: one error run and one miss give one line."""
+    first = result_file(
+        tmp_path,
+        "first.json",
+        {
+            "escape-one": [eval_run(score=0, error="timeout")],
+            "clean-one": [eval_run(score=1)],
+        },
+    )
+    second = result_file(tmp_path, "second.json", {"escape-one": [eval_run(score=0)]})
+    result = rerun(root, "escape-one,clean-one", first, second)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "escape-one\n"
+
+
+def test_rerun_needs_a_table_row_for_each_case(root: Path, tmp_path: Path) -> None:
+    """CRAFT-305 review focus 3: a case without a kind fails, so no pass is skipped."""
+    first = result_file(tmp_path, "first.json", {"stray": [eval_run(score=0)]})
+    result = rerun(root, "stray", first)
+    assert result.returncode == UNKNOWN_CASE
+    assert "stray" in result.stderr
+    assert result.stdout == ""
 
 
 # Criterion 4: `budget`, the job's $3 cap over every run (Decision 2).

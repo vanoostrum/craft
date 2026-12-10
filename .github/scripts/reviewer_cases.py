@@ -12,11 +12,13 @@ repo root. Every path below is relative to it.
   `run=<true|false> — <reason>` to its output and the job summary. The highest
   tag comes from `release_prep.py`, so it reads the tags on `origin`. It fails
   when the secret `ANTHROPIC_API_KEY` is empty and a run is due.
-- `score --expected <a,b> <result.json> ...`: print the `## Reviewer cases`
+- `score --expected <a,b> [--rerun] <result.json> ...`: print the `## Reviewer cases`
   section from the files that `claude plugin eval --json` writes. A case passes
   when any of its runs passes. It is `error` when every run ended in an error,
   or when no file holds it. A case's kind comes from the table in
-  **Reviewer cases** of the `verify` skill.
+  **Reviewer cases** of the `verify` skill. With `--rerun`, it prints only the
+  name of each case that is `missed`, `blocked`, or `error`, one per line. The
+  job runs these cases once more.
 - `budget <results folder>`: print the dollars that the job may still spend:
   its cap of $3 minus the `costUsd` of every result file in the folder. It
   exits 1 when nothing is left, so no further run starts.
@@ -32,12 +34,21 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from eval_scores import case_runs
-from evals_gate import changed_files, key_missing
+from ci_helpers import case_runs, changed_files, key_missing, write_lines
+from reviewer_section import (
+    CASE_LINE,
+    COUNT_LINE,
+    ERROR,
+    FAILED,
+    HEADING,
+    NEW,
+    PASSED,
+    case_line,
+    count_line,
+)
 
 # The release script owns the lookup of the last release tag.
 sys.path.insert(
@@ -59,26 +70,9 @@ WATCHED = (
 )
 # A row of the case table in the `verify` skill: | `<case>` | <kind> | ...
 KIND_ROW = re.compile(r"^\| `([^`]+)` \| (escape|clean) \|", re.MULTILINE)
-PASSED = {"escape": "caught", "clean": "passed"}
-FAILED = {"escape": "missed", "clean": "blocked"}
-ERROR = "error"
-CASE_LINE = re.compile(
-    r"^- (\S+): (caught|missed|passed|blocked|error)(?: \(new\))?$", re.MULTILINE
-)
-COUNT_LINE = re.compile(
-    r"^(Escape cases caught|Clean cases passed): (\d+ of \d+)", re.MULTILINE
-)
 DASH = "—"
 # Decision 2: one job spends at most this, over all its runs.
 CAP = 3
-
-
-def write_lines(variable: str, lines: Iterable[str]) -> None:
-    """Append `lines` to the file that the environment variable names, if any."""
-    path = os.environ.get(variable, "")
-    if path != "":
-        with Path(path).open("a", encoding="utf-8") as file:
-            file.writelines(f"{line}\n" for line in lines)
 
 
 def case_folders(root: Path = Path()) -> list[str]:
@@ -182,28 +176,49 @@ def status(kind: str, runs: Runs | None) -> str:
     return ERROR
 
 
-def score(expected: list[str], files: list[str]) -> int:
-    """Print the `## Reviewer cases` section."""
+def statuses(
+    table: dict[str, str], expected: list[str], files: list[str]
+) -> dict[str, tuple[str, str]]:
+    """Return each expected case's kind and status word, sorted by name."""
+    runs = collect(files)
+    return {
+        name: (table[name], status(table[name], runs.get(name)))
+        for name in sorted(expected)
+    }
+
+
+def section_lines(found: dict[str, tuple[str, str]]) -> list[str]:
+    """Return the `## Reviewer cases` section: a line per case, then the counts."""
+    totals = {"escape": [0, 0], "clean": [0, 0]}
+    for kind, word in found.values():
+        totals[kind][0] += word == PASSED[kind]
+        totals[kind][1] += 1
+    return [
+        HEADING,
+        "",
+        *(case_line(name, word) for name, (_, word) in found.items()),
+        "",
+        *(
+            count_line(kind, f"{done} of {total}")
+            for kind, (done, total) in totals.items()
+        ),
+    ]
+
+
+def score(expected: list[str], files: list[str], *, rerun: bool = False) -> int:
+    """Print the section, or with `rerun` the cases that did not pass."""
     table = kinds()
     unknown = [name for name in expected if name not in table]
     if unknown:
         print(f"No row in the verify table for: {', '.join(unknown)}", file=sys.stderr)  # noqa: T201 - the reason for the job log.
         return 2
-    runs = collect(files)
-    lines = ["## Reviewer cases", ""]
-    totals = {"escape": [0, 0], "clean": [0, 0]}
-    for name in sorted(expected):
-        kind = table[name]
-        word = status(kind, runs.get(name))
-        lines.append(f"- {name}: {word}")
-        totals[kind][0] += word == PASSED[kind]
-        totals[kind][1] += 1
-    lines += [
-        "",
-        f"Escape cases caught: {totals['escape'][0]} of {totals['escape'][1]}",
-        f"Clean cases passed: {totals['clean'][0]} of {totals['clean'][1]}",
-    ]
-    print("\n".join(lines))  # noqa: T201 - the section is the output.
+    found = statuses(table, expected, files)
+    if rerun:
+        lines = [n for n, (kind, word) in found.items() if word != PASSED[kind]]
+    else:
+        lines = section_lines(found)
+    for line in lines:
+        print(line)  # noqa: T201 - the section or the rerun list is the output.
     return 0
 
 
@@ -224,9 +239,10 @@ def budget(folder: Path) -> int:
 
 def reviewer_section(text: str) -> str:
     """Return the `## Reviewer cases` section of `text`, or all of it."""
-    if "## Reviewer cases\n" not in text:
+    heading = f"{HEADING}\n"
+    if heading not in text:
         return text
-    return text.split("## Reviewer cases\n", 1)[1].split("\n## ", 1)[0]
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
 
 
 def last_scored_section(notes: Path) -> str:
@@ -255,8 +271,8 @@ def case_lines(now: dict[str, str], before: dict[str, str]) -> list[str]:
     """Return a line per current case, with ` (new)` on a new case that fails."""
     passing = set(PASSED.values())
     return [
-        f"- {name}: {word}"
-        + (" (new)" if name not in before and word not in passing else "")
+        case_line(name, word)
+        + (NEW if name not in before and word not in passing else "")
         for name, word in now.items()
     ]
 
@@ -307,6 +323,7 @@ def main() -> int:
     commands.add_parser("gate").add_argument("base")
     scoring = commands.add_parser("score")
     scoring.add_argument("--expected", required=True)
+    scoring.add_argument("--rerun", action="store_true")
     scoring.add_argument("results", nargs="+")
     commands.add_parser("budget").add_argument("folder", type=Path)
     comparing = commands.add_parser("compare")
@@ -317,7 +334,7 @@ def main() -> int:
         return gate(args.base)
     if args.command == "score":
         expected = [name for name in args.expected.split(",") if name]
-        return score(expected, args.results)
+        return score(expected, args.results, rerun=args.rerun)
     if args.command == "budget":
         return budget(args.folder)
     return compare(args.current, args.notes)

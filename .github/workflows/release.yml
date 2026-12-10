@@ -17,10 +17,10 @@ concurrency:
 jobs:
   tag:
     name: tag
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 0
       - name: Tag the version

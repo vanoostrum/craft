@@ -8,35 +8,11 @@ it writes `run=true` to `$GITHUB_OUTPUT` when the PR changes a file under one
 of `WATCHED`, and `run=false` when it does not.
 """
 
-import os
-import subprocess
 import sys
-from pathlib import Path
 
-KEY = "ANTHROPIC_API_KEY"
+from ci_helpers import changed_files, key_missing, write_lines
+
 WATCHED = ("plugins/", ".claude-plugin/", ".github/workflows/")
-
-
-def changed_files(base: str) -> list[str]:
-    """Return the files that the head commit changes since `base`."""
-    diff = subprocess.run(  # noqa: S603 - the base SHA comes from the PR event.
-        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD"],  # noqa: S607
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return [path for path in diff.stdout.split("\0") if path]
-
-
-def key_missing() -> bool:
-    """Return whether the secret is empty, and say how to add it when it is."""
-    if os.environ.get(KEY, "").strip():
-        return False
-    print(  # noqa: T201
-        f"The secret {KEY} is empty. Add it on the repository in Settings, "
-        "Secrets and variables, Actions."
-    )
-    return True
 
 
 def main() -> int:
@@ -44,9 +20,9 @@ def main() -> int:
     if key_missing():
         return 1
     run = any(path.startswith(WATCHED) for path in changed_files(sys.argv[1]))
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        output.write(f"run={str(run).lower()}\n")
-    print(f"run={str(run).lower()}")  # noqa: T201
+    line = f"run={str(run).lower()}"
+    write_lines("GITHUB_OUTPUT", [line])
+    print(line)  # noqa: T201 - the gate line is the job log.
     return 0
 
 

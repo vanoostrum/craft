@@ -29,9 +29,12 @@ import time
 from pathlib import Path
 from typing import Any, NamedTuple, Self, override
 
-# The metric report owns the git runner.
+# The metric report owns the git runner, and `reviewer_section.py` the format of
+# the section that `reviewer-cases` prints.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-verify/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".github/scripts"))
 from metric_report import git
+from reviewer_section import CLEAN_COUNT, HEADING
 
 PLUGIN_JSON = Path("plugins/craft/.claude-plugin/plugin.json")
 TAG_REFS = "refs/tags/"
@@ -44,8 +47,6 @@ REVIEWER_INTERVAL = 30
 # The gate line of the job (`docs/adr/0015`), and the time stamp of a log line.
 GATE_LINE = re.compile(r"run=(true|false) — (.+)")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\S+Z ")
-SECTION = "## Reviewer cases"
-LAST_SECTION_LINE = "Clean cases passed:"
 
 
 class Version(NamedTuple):
@@ -256,12 +257,12 @@ def reviewer_result(log: str, link: str) -> str:
         raise ReleaseStopError(message)
     if gate[1] == "false":
         return f"Reviewer cases: not run — {gate[2]}\n"
-    if SECTION not in lines:
+    if HEADING not in lines:
         message = f"{REVIEWER_JOB} failed before it printed the section: {link}"
         raise ReleaseStopError(message)
-    start = lines.index(SECTION)
+    start = lines.index(HEADING)
     end = next(
-        (i for i in range(start, len(lines)) if lines[i].startswith(LAST_SECTION_LINE)),
+        (i for i in range(start, len(lines)) if lines[i].startswith(f"{CLEAN_COUNT}:")),
         len(lines) - 1,
     )
     return "\n".join(lines[start : end + 1]) + "\n"

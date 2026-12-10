@@ -15,14 +15,14 @@ concurrency:
 jobs:
   checks:
     name: checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5.0.0
         with:
           node-version: "22"
       - name: Install dependencies
@@ -45,17 +45,17 @@ jobs:
   metrics:
     name: metrics
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5.0.0
         with:
           node-version: "22"
       - name: Install dependencies
@@ -74,10 +74,10 @@ jobs:
   evals:
     name: evals
     if: false
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 0
       - name: Gate
@@ -103,7 +103,7 @@ jobs:
         run: python3 .github/scripts/eval_scores.py eval-results/result.json
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: eval-results
           path: eval-results
@@ -116,10 +116,10 @@ jobs:
   reviewer-cases:
     name: reviewer-cases
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -141,6 +141,7 @@ jobs:
           CASES: ${{ steps.gate.outputs.cases }}
         # Each run gets what is left of the job's $3 (`budget`), so the cap
         # holds over all runs, also when a PR to `dev` runs cases one by one.
+        # Then each case that did not pass runs once more (`score --rerun`).
         run: |
           mkdir -p reviewer-results
           eval_set() {
@@ -154,17 +155,9 @@ jobs:
               eval_set --case "$case" --json "reviewer-results/first-$case.json" || break
             done
           fi
-      - name: Second run
-        if: steps.gate.outputs.run == 'true'
-        shell: bash
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CASES: ${{ steps.gate.outputs.cases }}
-        run: |
-          again=$(python3 .github/scripts/reviewer_cases.py score --expected "$CASES" reviewer-results/*.json | sed -nE 's/^- (.+): (missed|blocked|error)$/\1/p')
+          again=$(python3 .github/scripts/reviewer_cases.py score --expected "$CASES" --rerun reviewer-results/*.json)
           for case in $again; do
-            left=$(python3 .github/scripts/reviewer_cases.py budget reviewer-results) || { echo "$left"; break; }
-            env -u CRAFT_GCS_BUCKET claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin --no-publish --ablation none --runs 1 --max-cost-usd "$left" --case "$case" --json "reviewer-results/second-$case.json" || true
+            eval_set --case "$case" --json "reviewer-results/second-$case.json" || break
           done
       - name: Score
         if: steps.gate.outputs.run == 'true'

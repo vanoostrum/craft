@@ -15,8 +15,12 @@ SCRIPTS = [
     ".claude/skills/project-verify/scripts/metric_report.py",
     ".claude/skills/release/scripts/release_prep.py",
     ".claude/skills/release/scripts/release_metrics.py",
+    ".github/scripts/ci_helpers.py",
+    ".github/scripts/eval_scores.py",
+    ".github/scripts/evals_gate.py",
     ".github/scripts/release_tag.py",
     ".github/scripts/reviewer_cases.py",
+    ".github/scripts/reviewer_section.py",
 ]
 NOQA = re.compile(r"# noqa\b(?P<rest>.*)$")
 WITH_REASON = re.compile(r": [A-Z]+\d+(?:, ?[A-Z]+\d+)* - \S")
