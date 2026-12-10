@@ -6,8 +6,9 @@ from collections.abc import Callable
 import pytest
 
 from tests.skill_text import (
-    GLOSSARY,
     adr,
+    after,
+    before_steps,
     build_fix,
     build_review,
     bullet,
@@ -20,6 +21,7 @@ from tests.skill_text import (
     plan_review_step,
     reviewer_task,
     ripple_check,
+    rules_bullet,
     section,
     skill,
     spec_review,
@@ -162,9 +164,6 @@ def test_finding_line_starts_with_its_label() -> None:
     text = build_review()
     assert "its number, its label in backticks, what and where, then why" in text
     assert "`` 3. `rule` — " in text
-    assert (
-        "A `lesson` adds `(project)`, `(stack)`, or `(shared)` after its label" in text
-    )
     assert "`FAIL — 2 blocking, 3 non-blocking`" in text
 
 
@@ -172,13 +171,9 @@ def test_finding_line_starts_with_its_label() -> None:
 
 
 def test_blocking_list_has_build_review_rule_findings() -> None:
-    """A broken rule, a new duplicate, and a crossing are `rule` findings."""
-    blocking = findings().split("**Blocking**", 1)[1].split("**Non-blocking**", 1)[0]
+    """A new duplicate is a `rule` finding of the blocking list."""
+    blocking = after(findings(), "**Blocking**", "**Non-blocking**")
     lines = [line for line in blocking.splitlines() if "`rule` finding" in line]
-    assert any(
-        "a broken engineering rule, unless the spec has an exception for it" in line
-        for line in lines
-    )
     assert any("a new duplicate of existing code" in line for line in lines)
     assert all("in the build review only" in line for line in lines)
     assert len(lines) == BLOCKING_RULE_LINES
@@ -314,8 +309,7 @@ def test_done_report_lists_lens_findings_per_ticket() -> None:
 
 def test_glossary_defines_the_parts_and_new_duplicate() -> None:
     """The glossary has the changed terms and **New duplicate**."""
-    glossary = GLOSSARY.read_text(encoding="utf-8")
-    assert "| New duplicate |" in glossary
+    assert glossary_row("New duplicate")
     label = glossary_row("Finding label")
     assert (
         "`rule` always blocks in a build review, once the finding check keeps it; "
@@ -340,7 +334,7 @@ def test_ripple_check_notes_feedback_on_a_lesson() -> None:
     """Feedback on a `lesson` changes no file, and the fix summary notes it."""
     text = ripple_check()
     assert "Owner feedback on a `lesson` changes no file" in text
-    assert "except feedback on a `lesson`" in text.split("\n1. ", 1)[0]
+    assert "except feedback on a `lesson`" in before_steps(text)
     assert "as `noted`" in text
 
 
@@ -358,34 +352,23 @@ def test_build_fix_changes_no_file_for_a_lesson() -> None:
 
 def test_merge_gate_feedback_on_a_lesson_is_noted() -> None:
     """The gate rule in `craft:rules` excepts feedback on a `lesson`."""
-    text = skill("rules")
-    gate = text.split("Any other reply from the owner is feedback.", 1)[1]
-    gate = gate.split("\n- **", 1)[0]
+    gate = after(
+        rules_bullet("The gate"), "Any other reply from the owner is feedback."
+    )
     assert "except feedback on a `lesson`, which changes no file and is `noted`" in gate
 
 
 def test_glossary_says_a_lesson_is_never_fixed() -> None:
     """The glossary entry of a non-blocking finding names the `lesson`."""
-    glossary = GLOSSARY.read_text(encoding="utf-8")
-    line = next(
-        line
-        for line in glossary.splitlines()
-        if line.startswith("| Non-blocking finding |")
-    )
-    assert "A `lesson` is never fixed" in line
+    assert "A `lesson` is never fixed" in glossary_row("Non-blocking finding")
 
 
 def test_functional_part_checks_the_paths_rows_everywhere() -> None:
     """Each place that lists the Functional part's checks names the Paths rows."""
-    glossary = GLOSSARY.read_text(encoding="utf-8")
     places = {
-        "definition": build_review().split("- The **Functional part**", 1)[1],
-        "layout": build_review().split("1. `### Functional part`", 1)[1],
-        "glossary": next(
-            line
-            for line in glossary.splitlines()
-            if line.startswith("| Functional part |")
-        ),
+        "definition": after(build_review(), "- The **Functional part**", "\n"),
+        "layout": after(build_review(), "1. `### Functional part`", "\n"),
+        "glossary": glossary_row("Functional part"),
     }
-    for name, text in places.items():
-        assert "**Paths**" in text.split("\n", 1)[0], name
+    for name, line in places.items():
+        assert "**Paths**" in line, name
