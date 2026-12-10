@@ -8,13 +8,13 @@ from tests.skill_text import (
     findings,
     follow_up_review,
     glossary_row,
+    numbered_step,
     plan_review_step,
     ripple_check,
     rules_bullet,
     section,
     skill,
     spec_one_shot_step,
-    step,
 )
 
 # The fixed escalation comment of a build step back that blames the spec.
@@ -213,7 +213,7 @@ def test_resume_moves_a_spec_approach_ticket_to_todo() -> None:
     """`craft:next` **Resume** sends it back to the spec lane."""
     assert (
         "A stale spec, a `spec approach` escalation, a spec review FAIL, or a "
-        "replan: move it to **Todo**." in step(skill("next"), "Resume.")
+        "replan: move it to **Todo**." in numbered_step(skill("next"), "Resume.")
     )
 
 
@@ -222,7 +222,7 @@ def test_resume_moves_a_spec_approach_ticket_to_todo() -> None:
 
 def test_spec_review_fix_steps_back() -> None:
     """`craft:spec` step 6."""
-    text = step(skill("spec"), "Spec review.")
+    text = numbered_step(skill("spec"), "Spec review.")
     assert f"From the third failed review on, {STEP_BACK_FIRST}" in text
 
 
@@ -274,8 +274,9 @@ def test_at_the_gate_gives_the_step_back_line() -> None:
 )
 def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
     """The spec gate, the plan gate, and the merge gate."""
-    assert "the step back lines that **At the gate** in `findings.md` lists" in step(
-        skill(name), gate
+    assert (
+        "the step back lines that **At the gate** in `findings.md` lists"
+        in numbered_step(skill(name), gate)
     )
 
 
@@ -359,7 +360,7 @@ def test_follow_up_review_excepts_the_review_after_the_escalation() -> None:
 
 def test_reviewer_gets_no_previous_review_after_the_escalation() -> None:
     """`craft:review` **Review in a fresh agent**."""
-    text = step(skill("review"), "Review in a fresh agent.")
+    text = numbered_step(skill("review"), "Review in a fresh agent.")
     assert (
         "The first review of the PR, and the first review after a "
         f"{SPEC_APPROACH}` comment, is a full review: give it no previous review."

@@ -20,7 +20,6 @@ from tests.skill_text import (
     skill,
     spec_one_shot_step,
     spec_review,
-    step,
     table_row,
 )
 
@@ -405,7 +404,7 @@ def test_spec_reads_the_plan_document_of_a_cleanup_plan() -> None:
     assert (
         "For a cleanup plan, the plan document is the one that **Cleanup plan** in "
         "`craft:rules` names."
-    ) in step(skill("spec"), "Grill.")
+    ) in numbered_step(skill("spec"), "Grill.")
 
 
 def test_the_spec_loop_takes_a_cleanup_plan_in_its_build_order() -> None:
@@ -432,7 +431,7 @@ NEVER_SPLIT = (
 
 def test_the_spec_gate_never_splits_a_cleanup_ticket() -> None:
     """Criterion 7 and decision 4: step 8 of `craft:spec`."""
-    assert NEVER_SPLIT in step(skill("spec"), "Gate.")
+    assert NEVER_SPLIT in numbered_step(skill("spec"), "Gate.")
 
 
 def test_the_one_shot_write_never_splits_a_cleanup_ticket() -> None:
@@ -446,7 +445,7 @@ def test_out_of_scope_lists_the_findings_not_fixed() -> None:
         "For a cleanup ticket, list each finding that the spec does not fix as "
         "`Not fixed: <finding> — <reason>`, or `Already fixed: <finding> — <PR "
         "link>` when an earlier PR fixed it."
-    ) in step(skill("spec"), "Write the spec")
+    ) in numbered_step(skill("spec"), "Write the spec")
 
 
 # Criterion 8: `craft:merge` files the Not fixed findings.
@@ -511,7 +510,7 @@ def test_merge_takes_the_sentence_from_the_codebase_review() -> None:
     assert (
         "with the sentence from the plan gate in `craft:plan`, or from the end "
         "message of a codebase review for a cleanup plan."
-    ) in step(skill("merge"), "Check the gate.")
+    ) in numbered_step(skill("merge"), "Check the gate.")
 
 
 # Domain docs.

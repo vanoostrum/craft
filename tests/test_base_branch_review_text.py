@@ -21,23 +21,23 @@ from tests.skill_text import (
     bullet_names,
     findings,
     glossary_row,
+    numbered_step,
     reviewer_task,
     rules_bullet,
     section,
     skill,
-    step,
     subsection,
 )
 
 
 def review_step() -> str:
     """Return the step **Review in a fresh agent.** of `craft:review`, task left out."""
-    return before_task(step(skill("review"), "Review in a fresh agent."))
+    return before_task(numbered_step(skill("review"), "Review in a fresh agent."))
 
 
 def copy_step() -> str:
     """Return the step **Copy the base rules.** of `craft:review`."""
-    return step(skill("review"), "Copy the base rules.")
+    return numbered_step(skill("review"), "Copy the base rules.")
 
 
 # Criterion 4: `craft:review` **Steps** and **Review in a fresh agent**.

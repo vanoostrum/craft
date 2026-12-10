@@ -12,6 +12,7 @@ from tests.skill_text import (
     follow_up_review,
     glossary_row,
     layout,
+    numbered_step,
     plan_review_step,
     reviewer_task,
     ripple_check,
@@ -19,7 +20,6 @@ from tests.skill_text import (
     skill,
     spec_one_shot_step,
     spec_review,
-    step,
 )
 
 # Criterion 1: the repo search and the sibling check in Full review.
@@ -166,7 +166,7 @@ def test_ripple_check_defines_the_gate_cycle_and_its_round() -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec step 6", lambda: step(skill("spec"), "Spec review.")),
+        ("spec step 6", lambda: numbered_step(skill("spec"), "Spec review.")),
         ("one-shot step 3", lambda: spec_one_shot_step("Write.")),
         ("plan step 9", plan_review_step),
     ],
@@ -180,7 +180,7 @@ def test_steps_run_one_round_per_gate_cycle(name: str, text: Callable[[], str]) 
 
 def test_spec_step_fixes_fix_findings_with_blocking_findings() -> None:
     """Step 6 fixes `fix` findings together with the blocking findings."""
-    text = step(skill("spec"), "Spec review.")
+    text = numbered_step(skill("spec"), "Spec review.")
     assert "Fix each `fix` finding with the blocking findings" in text
     assert "run one follow-up review, as **Ripple check** in `findings.md` says" in text
 
@@ -188,7 +188,7 @@ def test_spec_step_fixes_fix_findings_with_blocking_findings() -> None:
 def test_the_round_is_not_a_failed_attempt() -> None:
     """Decision 2: the round's follow-up review is a round, not a failed attempt."""
     for name, text in (
-        ("spec", step(skill("spec"), "Spec review.")),
+        ("spec", numbered_step(skill("spec"), "Spec review.")),
         ("plan", plan_review_step()),
     ):
         assert "The round's follow-up review is not a failed attempt" in text, name
@@ -205,7 +205,7 @@ def test_one_shot_writer_fixes_fix_findings() -> None:
 
 def test_spec_step_asks_ask_findings_before_the_gate() -> None:
     """Step 6 asks each `ask` finding in a grill round before the gate."""
-    text = step(skill("spec"), "Spec review.")
+    text = numbered_step(skill("spec"), "Spec review.")
     assert (
         "Ask each `ask` finding, and each blocking finding that needs the owner, "
         "in chat as a grill round before the gate" in text
@@ -252,7 +252,7 @@ def test_at_the_gate_lists_decide_and_fix_findings() -> None:
 )
 def test_gate_steps_list_the_answers(name: str, what: str) -> None:
     """Step 8 of `craft:spec` and step 10 of `craft:plan` take the answers."""
-    gate = step(skill(name), "Gate.")
+    gate = numbered_step(skill(name), "Gate.")
     assert (
         "the **Non-blocking findings** that **At the gate** in `findings.md` "
         "lists, each with its recommended answer" in gate
@@ -339,7 +339,7 @@ def test_stop_rule_does_not_touch_lessons_or_copied_items() -> None:
 
 def test_spec_writes_a_places_table_only_for_rule_text() -> None:
     """Review focus 5: only a spec that changes rule text has **Places**."""
-    write = step(skill("spec"), "Write the spec")
+    write = numbered_step(skill("spec"), "Write the spec")
     assert "**Places:** only if the spec adds or changes a rule, term, format" in write
     assert "Rule, File, and Sentence" in write
     assert "one row for each file that states it" in write
@@ -393,7 +393,7 @@ def test_spec_review_and_replan_step_take_cross_ticket_items() -> None:
     )
     assert (
         "Add each item under **For the replan check** of the latest spec review "
-        "to the proposals" in step(skill("spec"), "Replan check.")
+        "to the proposals" in numbered_step(skill("spec"), "Replan check.")
     )
 
 

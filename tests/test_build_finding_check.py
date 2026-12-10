@@ -10,16 +10,16 @@ from tests.skill_text import (
     glossary_row,
     item,
     layout,
+    numbered_step,
     reviewer_task,
     section,
     skill,
-    step,
 )
 
 
 def check_step() -> str:
     """Return the step **Check the findings.** of `craft:review`."""
-    return step(skill("review"), "Check the findings.")
+    return numbered_step(skill("review"), "Check the findings.")
 
 
 # Criterion 1: where the check runs, and the general `## Finding check`.
@@ -144,7 +144,7 @@ def test_build_review_verdict_counts_only_held_findings() -> None:
 
 def test_fail_and_pass_read_the_posted_verdict() -> None:
     """Criterion 4: **If FAIL** and **If PASS** read the posted verdict."""
-    fail = step(skill("review"), "If FAIL:")
+    fail = numbered_step(skill("review"), "If FAIL:")
     assert "the verdict line of the posted review" in fail
     assert (
         "A review whose blocking findings were all dropped is PASS, and goes to "

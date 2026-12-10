@@ -18,7 +18,6 @@ from tests.skill_text import (
     ripple_check,
     section,
     skill,
-    step,
 )
 
 DOC = "`Watched lens feedback`"
@@ -263,7 +262,7 @@ def test_at_the_gate_lists_proposed_rules() -> None:
 
 def test_merge_gate_step_posts_proposed_rules() -> None:
     """**If PASS** lists **Proposed rules** as **At the gate** says."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert "**Lessons**" not in text
     assert (
         "with the line of each proposed rule and the approve sentence from "
@@ -452,7 +451,7 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
-    report = step(skill("next"), "Done report.")
+    report = numbered_step(skill("next"), "Done report.")
     assert (
         "each `lesson` of each ticket's latest build review, one line each with its "
         "kind, the bold name, and the link to its rule change ticket, without the "

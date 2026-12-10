@@ -11,8 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import build_fix, rules_bullet, section, skill
-from tests.skill_text import step as skill_step
+from tests.skill_text import build_fix, numbered_step, rules_bullet, section, skill
 from tests.test_one_step_per_session import run_hook as run_step_hook
 from tests.test_require_bstack import skill_call
 from tests.test_upload_transcripts import timed, typed, uploaded_segments
@@ -124,7 +123,7 @@ def test_each_fix_round_gets_its_own_build_segment(
 
 def test_review_fail_loads_build_again_before_any_fix() -> None:
     """`craft:review` **If FAIL** loads `craft:build` again before it changes a file."""
-    text = skill_step(skill("review"), "If FAIL:")
+    text = numbered_step(skill("review"), "If FAIL:")
     assert RELOAD_BUILD in text
     assert "Before you change any file" in text
     assert "**Fix** in `craft:build`" in text

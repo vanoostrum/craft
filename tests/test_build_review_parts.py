@@ -17,12 +17,12 @@ from tests.skill_text import (
     glossary_row,
     in_order,
     layout,
+    numbered_step,
     plan_review_step,
     reviewer_task,
     ripple_check,
     section,
     skill,
-    step,
     table_row,
 )
 
@@ -216,13 +216,13 @@ def test_at_the_gate_explains_the_dropped_findings() -> None:
 
 def test_merge_gate_step_says_a_proposed_rule_is_no_code() -> None:
     """**If PASS** in `craft:review`; CRAFT-127 tests the five lists."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert "owner feedback on a proposed rule changes no file" in text
 
 
 def test_one_shot_comment_counts_lens_findings() -> None:
     """The one-shot review comment names the number of `lens` findings."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert (
         "`🤖 review: success — PASS — 0 blocking, <m> non-blocking (<k> lens), "
         "merging (one-shot)`" in text
@@ -301,7 +301,7 @@ def test_reviewer_task_runs_its_checks_in_order() -> None:
 
 def test_done_report_lists_lens_findings_per_ticket() -> None:
     """The one-shot done report lists each `lens` finding of each ticket."""
-    report = step(skill("next"), "Done report.")
+    report = numbered_step(skill("next"), "Done report.")
     assert (
         "each `lens` finding of each ticket's latest build review, one line each with "
         "its smell or principle and a link to the review, without the `gone` findings "
