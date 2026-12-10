@@ -39,7 +39,9 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from enum import Enum, auto
 from pathlib import Path
+from typing import NamedTuple
 
 LIMIT = 8000
 ROOT = "/"
@@ -47,7 +49,7 @@ FILES = " (files)"
 CONFIG = Path(".claude") / "craft.md"
 STACKS_ROW = re.compile(r"^\|[ \t]*Stacks[ \t]*\|(.*)\|[ \t]*$", re.MULTILINE)
 STACKS_PAIR = re.compile(r"`([^`]+)`\s*→\s*`([^`]+)`")
-PACKED = re.compile(r"^(.*) \(files (.+) to (.+)\)$")
+PACKED_NAME = re.compile(r"^(.*) \(files (.+) to (.+)\)$")
 # Lock files that tools write: no reviewer reads them.
 LOCK_FILES = frozenset(
     {
@@ -73,18 +75,86 @@ LOCK_FILES = frozenset(
 )
 
 
+class Kind(Enum):
+    """The kind of a part: a folder, own files, a range of own files, or a file."""
+
+    FOLDER = auto()
+    OWN = auto()
+    PACKED = auto()
+    FILE = auto()
+
+
+FOLDER, OWN, PACKED, FILE = Kind.FOLDER, Kind.OWN, Kind.PACKED, Kind.FILE
+
+
+class File(NamedTuple):
+    """A tracked text file and its line count."""
+
+    path: str
+    lines: int
+
+
+@dataclass(frozen=True)
+class Part:
+    """Where a module lies: a folder, the own files of a folder, or one file.
+
+    `folder` is the folder path, such as `src/`, or "" for the root. A `packed`
+    part holds the own files of `folder` whose names sort from `first` to
+    `last`. A `file` part holds the file `first`.
+    """
+
+    folder: str
+    kind: Kind
+    first: str = ""
+    last: str = ""
+
+    @property
+    def name(self) -> str:
+        """Return the module name that the script prints."""
+        shown = self.folder or ROOT
+        if self.kind == FOLDER:
+            return self.folder
+        if self.kind == OWN:
+            return shown + FILES
+        if self.kind == PACKED:
+            return f"{shown} (files {self.first} to {self.last})"
+        return self.first
+
+    @classmethod
+    def parse(cls, name: str) -> "Part":
+        """Return the part that a printed module name names."""
+        packed = PACKED_NAME.match(name)
+        if packed:
+            return cls(unshown(packed.group(1)), PACKED, packed[2], packed[3])
+        if name.endswith(FILES):
+            return cls(unshown(name.removesuffix(FILES)), OWN)
+        if name.endswith("/"):
+            return cls(name, FOLDER)
+        return cls(parent(name), FILE, name, name)
+
+
+def unshown(folder: str) -> str:
+    """Return the folder of a printed name: "" for the root `/`."""
+    return "" if folder == ROOT else folder
+
+
 @dataclass(frozen=True)
 class Module:
-    """One module: its name, its profile, and its files with their line counts."""
+    """One module: its part, its profile, and its files."""
 
-    name: str
+    part: Part
     profile: str
-    files: tuple[tuple[str, int], ...]
+    files: tuple[File, ...]
+
+    @property
+    def name(self) -> str:
+        """Return the module's printed name."""
+        return self.part.name
 
     @property
     def lines(self) -> int:
         """Return the line count of the module."""
-        return sum(count for _, count in self.files)
+        return sum(file.lines for file in self.files)
 
 
 def read_stacks() -> dict[str, str]:
@@ -98,7 +168,7 @@ def parse_stacks(config: str) -> dict[str, str]:
     return dict(STACKS_PAIR.findall(row.group(1))) if row else {}
 
 
-def text_files() -> list[tuple[str, int]]:
+def text_files() -> list[File]:
     """Return each tracked text file that is not a lock file, with its line count."""
     listed = subprocess.run(
         ["git", "ls-files", "-z"],  # noqa: S607 - git is on PATH in every session.
@@ -112,7 +182,7 @@ def text_files() -> list[tuple[str, int]]:
             continue
         data = path.read_bytes()
         if b"\0" not in data:
-            found.append((name, line_count(data)))
+            found.append(File(name, line_count(data)))
     return found
 
 
@@ -127,21 +197,19 @@ def stack_path(name: str, stacks: dict[str, str]) -> str:
     return max(holding, key=len, default=ROOT)
 
 
-def part(name: str, folder: str) -> str:
+def part(name: str, folder: str) -> Part:
     """Return the part of `folder` that holds file `name`: a subfolder or own files."""
     rest = name[len(folder) :]
     if "/" in rest:
-        return folder + rest.split("/", 1)[0] + "/"
-    return (folder or ROOT) + FILES
+        return Part(folder + rest.split("/", 1)[0] + "/", FOLDER)
+    return Part(folder, OWN)
 
 
-def group(
-    files: list[tuple[str, int]], folder: str
-) -> dict[str, list[tuple[str, int]]]:
+def group(files: list[File], folder: str) -> dict[Part, list[File]]:
     """Group files under `folder` into its parts."""
-    parts: dict[str, list[tuple[str, int]]] = {}
-    for name, count in files:
-        parts.setdefault(part(name, folder), []).append((name, count))
+    parts: dict[Part, list[File]] = {}
+    for file in files:
+        parts.setdefault(part(file.path, folder), []).append(file)
     return parts
 
 
@@ -149,13 +217,13 @@ def split(module: Module) -> list[Module]:
     """Split a module over LIMIT lines one level down, until each part fits."""
     if module.lines <= LIMIT or len(module.files) == 1:
         return [module]
-    if module.name.endswith(FILES):
+    if module.part.kind != FOLDER:
         return pack(module)
-    parts = group(list(module.files), module.name)
+    parts = group(list(module.files), module.part.folder)
     return [
         piece
-        for name, files in parts.items()
-        for piece in split(Module(name, module.profile, tuple(files)))
+        for each, files in parts.items()
+        for piece in split(Module(each, module.profile, tuple(files)))
     ]
 
 
@@ -166,36 +234,36 @@ def pack(module: Module) -> list[Module]:
     `F (files <first> to <last>)`: it holds the files directly in folder F
     whose names sort from <first> to <last>.
     """
-    runs: list[list[tuple[str, int]]] = []
+    runs: list[list[File]] = []
     for file in module.files:
-        if not runs or sum(count for _, count in runs[-1]) + file[1] > LIMIT:
+        if not runs or sum(f.lines for f in runs[-1]) + file.lines > LIMIT:
             runs.append([])
         runs[-1].append(file)
     return [
-        Module(part_name(module.name, run), module.profile, tuple(run)) for run in runs
+        Module(packed_part(module.part.folder, run), module.profile, tuple(run))
+        for run in runs
     ]
 
 
-def part_name(name: str, files: list[tuple[str, int]]) -> str:
-    """Return the name of a packed part of own files: its file, or its name range."""
+def packed_part(folder: str, files: list[File]) -> Part:
+    """Return the part of a run of own files: its one file, or its name range."""
     if len(files) == 1:
-        return files[0][0]
-    first, last = (Path(file).name for file, _ in (files[0], files[-1]))
-    return f"{name[: -len(FILES)]} (files {first} to {last})"
+        return Part(folder, FILE, files[0].path, files[0].path)
+    first, last = (Path(file.path).name for file in (files[0], files[-1]))
+    return Part(folder, PACKED, first, last)
 
 
-def modules(stacks: dict[str, str], files: list[tuple[str, int]]) -> list[Module]:
+def modules(stacks: dict[str, str], files: list[File]) -> list[Module]:
     """Return the modules of `files`, in path order."""
-    by_path: dict[str, list[tuple[str, int]]] = {}
-    for name, count in files:
-        by_path.setdefault(stack_path(name, stacks), []).append((name, count))
+    by_path: dict[str, list[File]] = {}
+    for file in files:
+        by_path.setdefault(stack_path(file.path, stacks), []).append(file)
     found = []
     for path, held in by_path.items():
         profile = stacks.get(path, "none")
-        folder = "" if path == ROOT else path
-        for name, members in group(held, folder).items():
-            found.extend(split(Module(name, profile, tuple(members))))
-    return sorted(found, key=lambda module: module.files[0][0])
+        for each, members in group(held, unshown(path)).items():
+            found.extend(split(Module(each, profile, tuple(members))))
+    return sorted(found, key=lambda module: module.files[0].path)
 
 
 def parent(name: str) -> str:
@@ -220,64 +288,63 @@ def holder(name: str, path: str, listed: list[str]) -> str | None:
     own = part(name, parent(name))
     base = Path(name).name
     for module in listed:
-        packed = PACKED.match(module)
+        listed_part = Part.parse(module)
         if module == name or (
-            packed
-            and packed.group(1) == own[: -len(FILES)]
-            and packed.group(2) <= base <= packed.group(3)
+            listed_part.kind == PACKED
+            and listed_part.folder == own.folder
+            and listed_part.first <= base <= listed_part.last
         ):
             return module
-    return next((m for m in [own, *folders(name, path)] if m in listed), None)
+    return next((m for m in [own.name, *folders(name, path)] if m in listed), None)
 
 
-def new_name(name: str, path: str, listed: list[str]) -> str:
+def new_part(name: str, path: str, listed: list[str]) -> Part:
     """Return the shallowest part of file `name` with no listed module in it."""
-    own = part(name, parent(name))
-    shallow = [*reversed(folders(name, path)), own]
+    shallow = [
+        *(Part(folder, FOLDER) for folder in reversed(folders(name, path))),
+        part(name, parent(name)),
+    ]
     return next(
         (piece for piece in shallow if not any(inside(m, piece) for m in listed)),
-        name,
+        Part.parse(name),
     )
 
 
-def inside(module: str, piece: str) -> bool:
+def inside(module: str, piece: Part) -> bool:
     """Return whether listed `module` lies in part `piece`: a folder or own files."""
-    if not piece.endswith(FILES):
-        return module.startswith(piece)
-    folder = piece[: -len(FILES)]
-    packed = PACKED.match(module)
-    if packed:
-        return folder == packed.group(1)
-    return not module.endswith("/") and (parent(module) or ROOT) == folder
+    if piece.kind != OWN:
+        return module.startswith(piece.name)
+    listed_part = Part.parse(module)
+    return listed_part.kind != FOLDER and listed_part.folder == piece.folder
 
 
 def compare(stacks: dict[str, str], listed: list[str]) -> list[tuple[str, Module]]:
     """Return each listed module as `kept` or `gone`, then the `new` modules."""
-    held: dict[str, list[tuple[str, int]]] = {module: [] for module in listed}
-    unheld: dict[str, list[tuple[str, int]]] = {}
-    for name, count in text_files():
-        path = stack_path(name, stacks)
-        module = holder(name, path, listed)
+    held: dict[str, list[File]] = {module: [] for module in listed}
+    unheld: dict[Part, list[File]] = {}
+    for file in text_files():
+        path = stack_path(file.path, stacks)
+        module = holder(file.path, path, listed)
         if module is None:
-            unheld.setdefault(new_name(name, path, listed), []).append((name, count))
+            unheld.setdefault(new_part(file.path, path, listed), []).append(file)
         else:
-            held[module].append((name, count))
+            held[module].append(file)
     found = [
         (
             "kept" if files else "gone",
-            Module(module, profile_of(files, stacks), tuple(files)),
+            Module(Part.parse(module), profile_of(files, stacks), tuple(files)),
         )
         for module, files in held.items()
     ]
-    for module, files in sorted(unheld.items()):
-        whole = Module(module, profile_of(files, stacks), tuple(files))
+    for each, files in sorted(unheld.items(), key=lambda item: item[0].name):
+        whole = Module(each, profile_of(files, stacks), tuple(files))
         found.extend(("new", piece) for piece in split(whole))
     return found
 
 
-def profile_of(files: list[tuple[str, int]], stacks: dict[str, str]) -> str:
+def profile_of(files: list[File], stacks: dict[str, str]) -> str:
     """Return the profile of the first of `files`, or `none`."""
-    return file_profile(files[0][0], stacks) if files else "none"
+    return file_profile(files[0].path, stacks) if files else "none"
 
 
 def file_profile(name: str, stacks: dict[str, str]) -> str:
@@ -293,7 +360,7 @@ def lines_of(module: Module, *, show_files: bool, status: str = "") -> list[str]
     count = f"{len(module.files)} files\t{module.lines} lines"
     out = [f"{prefix}{module.name}\t{module.profile}\t{count}"]
     if show_files:
-        out.extend(f"  {name}" for name, _ in module.files)
+        out.extend(f"  {file.path}" for file in module.files)
     return out
 
 
