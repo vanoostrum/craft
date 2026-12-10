@@ -313,6 +313,18 @@ def frontmatter(path: Path) -> dict[str, Any]:
     return yaml.safe_load(match.group(1))
 
 
+def limit_problems(meta: dict[str, Any]) -> list[str]:
+    """Return what breaks the limits of an eval case: one run, turns, and time."""
+    problems = [] if meta.get("runs") == 1 else ["runs is not 1"]
+    for key in ("max_turns", "timeout_seconds"):
+        value = meta.get(key)
+        if key not in meta:
+            problems.append(f"no {key}")
+        elif type(value) is not int or value <= 0:
+            problems.append(f"{key} is not a positive integer")
+    return problems
+
+
 def quoted_task(text: str) -> str:
     """Return the quoted task in `text`: its `>` lines, joined into one line."""
     lines = (line.strip() for line in text.splitlines())

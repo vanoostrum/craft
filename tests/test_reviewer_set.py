@@ -18,6 +18,7 @@ from tests.skill_text import (
     VERIFY_SKILL,
     after,
     frontmatter,
+    limit_problems,
     list_items,
     load_script,
     section,
@@ -54,12 +55,10 @@ def case_folders() -> list[Path]:
 
 def meta_problems(meta: dict[str, object]) -> list[str]:
     """Return what breaks the front matter of a case's `prompt.md`."""
-    problems = [] if meta.get("runs") == 1 else ["runs is not 1"]
+    problems = limit_problems(meta)
     if meta.get("allowed_tools") != ALLOWED_TOOLS:
         problems.append("allowed_tools is not [Read, Glob, Grep, Skill]")
-    return problems + [
-        f"no {key}" for key in ("max_turns", "timeout_seconds") if key not in meta
-    ]
+    return problems
 
 
 def grader_problems(graders: list[dict[str, object]]) -> list[str]:
@@ -224,6 +223,12 @@ def test_the_check_passes_a_case_in_the_format(tmp_path: Path) -> None:
             {"loads-review": LOADS_REVIEW},
             ROW,
             "no timeout_seconds",
+        ),
+        (
+            GOOD_META.replace("max_turns: 20", "max_turns: 0"),
+            {"loads-review": LOADS_REVIEW},
+            ROW,
+            "max_turns is not a positive integer",
         ),
         (
             GOOD_META,

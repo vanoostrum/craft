@@ -1,5 +1,7 @@
 # Engineering rules in three layers, loaded by each step
 
+Narrowed by `docs/adr/0016`: for a PR that changes the project rules, the review reads the base branch copy of `docs/engineering.md`.
+
 The engineering rules are the written rules that the code of a project must follow. They come in three layers:
 
 - the **shared rules**, in the craft plugin at `plugins/craft/skills/rules/engineering.md`, for every project;

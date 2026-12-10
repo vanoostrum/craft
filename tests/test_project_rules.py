@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.skill_text import CLAUDE_MD, ROOT, section, table_row
+from tests.skill_text import CLAUDE_MD, ROOT, adr, bullet, section, table_row
 
 PROJECT_RULES = ROOT / "docs" / "engineering.md"
 CRAFT_CONFIG = ROOT / ".claude" / "craft.md"
@@ -217,3 +217,47 @@ def test_project_rules_copy_no_sentence_of_claude_md() -> None:
         for sentence in SENTENCE_END.split(BOLD.sub("", line).strip(" -")):
             if len(sentence.split()) >= MIN_COPY_WORDS:
                 assert sentence not in rules, sentence
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "pointer"),
+    [
+        (
+            "0001",
+            "# The eval smoke suite is the app driver, and `evals` is a required check",
+            "Changed by `docs/adr/0014`: the `evals` job is off, and the `verify` "
+            "skill runs the smoke suite locally. The suite stays the app driver.",
+        ),
+        (
+            "0011",
+            "# Engineering rules in three layers, loaded by each step",
+            "Narrowed by `docs/adr/0016`: for a PR that changes the project rules, "
+            "the review reads the base branch copy of `docs/engineering.md`.",
+        ),
+    ],
+)
+def test_a_changed_adr_points_to_the_adr_that_changed_it(
+    name: str, title: str, pointer: str
+) -> None:
+    """The line after the unchanged title names the ADR that changed the decision."""
+    lines = adr(name).splitlines()
+    assert lines[0] == title
+    assert lines[2] == pointer
+
+
+def test_smoke_case_rule_states_the_budget() -> None:
+    """The smoke-case rule states the limits of a case and that local runs have no cap."""
+    hooks = section(project_rules(), "Hooks, scripts, and CI")
+    rule = bullet(hooks, "Keep smoke cases in the repo and in budget.")
+    for sentence in (
+        "A smoke case does not reach Linear or GitHub.",
+        "Each smoke case sets `runs: 1`, a low `max_turns`, and a `timeout_seconds`.",
+        "Local runs have no cost cap.",
+        "The `evals` job ran the suite within `--max-cost-usd 1`.",
+        "The cap comes back with the job.",
+    ):
+        assert sentence in rule
+    assert rule.endswith(
+        "Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`, "
+        "`docs/adr/0014-evals-job-is-off.md`."
+    )
