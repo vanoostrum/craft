@@ -42,7 +42,10 @@ def test_craft_source_is_the_local_path() -> None:
 
 
 def test_pstack_stays_pinned_to_its_tag() -> None:
-    """The pstack entry keeps its source, pinned to a vX.Y.Z tag in `ref`, the one place that holds the tag."""
+    """The pstack entry keeps its source, pinned to a vX.Y.Z tag in `ref`.
+
+    `ref` is the one place that holds the tag.
+    """
     source = entry("pstack")["source"]
     assert source["source"] == "git-subdir"
     assert source["url"] == "michael-denyer/pstack-claude"
@@ -60,11 +63,7 @@ def versions_in(text: str) -> list[str]:
     [
         ("pinned to tag `v0.9.102`", ["v0.9.102"]),
         ("version 0.9.102", ["0.9.102"]),
-        (
-            "| tdd | [a/b](https://github.com/a/b) "
-            "| `0123456789abcdef0123456789abcdef01234567` | MIT |",
-            [],
-        ),
+        ("| tdd | `0123456789abcdef0123456789abcdef01234567` | MIT |", []),
         ("Copyright (c) 2026", []),
     ],
 )
