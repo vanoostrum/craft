@@ -14,6 +14,7 @@ from tests.skill_text import (
     README,
     ROOT,
     frontmatter,
+    limit_problems,
     load_script,
     numbered_step,
     section,
@@ -110,6 +111,22 @@ def test_each_smoke_case_has_a_prompt_and_a_grader_and_no_bash() -> None:
         graders = list((EVALS / case / "graders").glob("*.md"))
         assert graders, f"{case} has no grader"
         assert sum(frontmatter(g)["type"] == "llm" for g in graders) <= 1
+
+
+def test_each_smoke_case_sets_its_budget() -> None:
+    """Each smoke case runs once, with a limit on its turns and its time."""
+    assert CASES
+    for case in CASES:
+        assert limit_problems(frontmatter(EVALS / case / "prompt.md")) == [], case
+
+
+def test_verify_states_the_cost_of_a_case() -> None:
+    """**Run the suite** gives the cost of a case and says local runs have no cap."""
+    run = section(repo_skill("verify"), "Run the suite")
+    assert "Each case costs about $0.20." in run
+    assert "Local runs have no cost cap." in run
+    assert "The cap comes back with the job (`docs/adr/0014`)." in run
+    assert "$0.10" not in run
 
 
 def test_the_results_folder_is_ignored() -> None:
