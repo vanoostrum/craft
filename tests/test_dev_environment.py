@@ -17,6 +17,7 @@ from tests.skill_text import (
     load_script,
     numbered_step,
     section,
+    table_row,
 )
 from tests.test_ci import check_steps
 
@@ -190,3 +191,19 @@ def test_readme_leaves_the_states_to_the_script() -> None:
     assert "`STATES` in `plugins/craft/skills/setup/scripts/linear_team.py`" in item
     states = [name for name, _, _ in load_script(LINEAR_TEAM).STATES]
     assert [name for name in states if re.search(rf"\b{name}\b", item)] == []
+
+
+# CRAFT-306 finding 3: the `CLAUDE.md` project map names the scripts and skills.
+
+
+def test_claude_md_maps_the_scripts_and_skills() -> None:
+    """The rows name each CI script, each repo skill, and jscpd."""
+    claude = CLAUDE_MD.read_text(encoding="utf-8")
+    scripts = ROOT / ".github" / "scripts"
+    files = sorted(p.name for p in scripts.glob("*.py") if p.name != "__init__.py")
+    named = re.findall(r"`(\w+\.py)`", table_row(claude, "`.github/scripts/`"))
+    assert sorted(set(named)) == files
+    what = table_row(claude, "`.claude/skills/`").split(" | ", 1)[1]
+    folders = sorted(p.name for p in REPO_SKILLS.iterdir() if p.is_dir())
+    assert sorted(re.findall(r"`([\w-]+)`", what)) == folders
+    assert "jscpd" in table_row(claude, "`package.json`")

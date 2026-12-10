@@ -38,11 +38,11 @@ Craft's project rules. The project rules win over the profile and the shared rul
 
 These rules are in `CLAUDE.md`. Each bullet links its line.
 
-- **Use uv.** [CLAUDE.md line 18](../CLAUDE.md?plain=1#L18)
-- **All checks pass.** [CLAUDE.md line 19](../CLAUDE.md?plain=1#L19)
-- **Run the checks with the skills.** [CLAUDE.md line 20](../CLAUDE.md?plain=1#L20)
-- **Tests first.** [CLAUDE.md line 21](../CLAUDE.md?plain=1#L21)
-- **Test seams.** [CLAUDE.md line 22](../CLAUDE.md?plain=1#L22)
-- **PRs target dev.** [CLAUDE.md line 23](../CLAUDE.md?plain=1#L23)
-- **Unknown skills.** [CLAUDE.md line 24](../CLAUDE.md?plain=1#L24)
-- **Every change through craft.** [CLAUDE.md line 32](../CLAUDE.md?plain=1#L32)
+- **Use uv.** [CLAUDE.md line 21](../CLAUDE.md?plain=1#L21)
+- **All checks pass.** [CLAUDE.md line 22](../CLAUDE.md?plain=1#L22)
+- **Run the checks with the skills.** [CLAUDE.md line 23](../CLAUDE.md?plain=1#L23)
+- **Tests first.** [CLAUDE.md line 24](../CLAUDE.md?plain=1#L24)
+- **Test seams.** [CLAUDE.md line 25](../CLAUDE.md?plain=1#L25)
+- **PRs target dev.** [CLAUDE.md line 26](../CLAUDE.md?plain=1#L26)
+- **Unknown skills.** [CLAUDE.md line 27](../CLAUDE.md?plain=1#L27)
+- **Every change through craft.** [CLAUDE.md line 35](../CLAUDE.md?plain=1#L35)
