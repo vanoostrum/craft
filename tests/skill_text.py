@@ -19,6 +19,7 @@ SHARED = RULES / "engineering.md"
 GLOSSARY = ROOT / "GLOSSARY.md"
 README = ROOT / "README.md"
 CLAUDE_MD = ROOT / "CLAUDE.md"
+PYPROJECT = ROOT / "pyproject.toml"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 # The stack profiles; a file whose name starts with `_` is a template.

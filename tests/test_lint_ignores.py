@@ -6,14 +6,13 @@ ignore covers one line and gives its reason, as `# noqa: <codes> - <reason>`.
 """
 
 import re
-import subprocess
 import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import ROOT
+from tests.skill_text import PYPROJECT, ROOT, git
 
 SCRIPTS = [
     ".claude/skills/project-verify/scripts/metric_report.py",
@@ -44,7 +43,6 @@ def test_each_noqa_gives_its_reason(script: str) -> None:
 
 # CRAFT-306: only `pyproject.toml` turns a rule off for more than one line.
 
-PYPROJECT = ROOT / "pyproject.toml"
 # The rules that conflict with the Ruff formatter or with another selected rule.
 CONFLICTS = {"COM812", "D203", "D213"}
 # pytest checks with `assert`, so `S101` is off in the tests only.
@@ -52,8 +50,12 @@ FOLDER_IGNORES = {"tests/**/*.py": ["S101"]}
 # Keys that turn rules off or drop files beyond `ignore` and `per-file-ignores`.
 WIDER_KEYS = {"extend", "extend-ignore", "extend-per-file-ignores"}
 EXCLUDE_KEYS = {"exclude", "extend-exclude"}
-# A file-level suppression comment. Built in parts, so this file does not match.
-FILE_NOQA = re.compile("^# *(?:ruff|flake8)" + r": *noqa\b", re.MULTILINE)
+# A file-level suppression comment, also indented and in any case, as Ruff reads
+# it. Built in parts, so this file does not match.
+FILE_NOQA = re.compile(
+    r"^[ \t]*#[ \t]*(?:ruff|flake8)" + r"[ \t]*:[ \t]*noqa\b",
+    re.MULTILINE | re.IGNORECASE,
+)
 
 
 def ruff_config() -> dict[str, Any]:
@@ -63,14 +65,7 @@ def ruff_config() -> dict[str, Any]:
 
 def tracked(*patterns: str) -> list[str]:
     """Return the tracked files that match the git pathspecs."""
-    out = subprocess.run(  # noqa: S603 - runs git on the repo.
-        ["git", "ls-files", "--", *patterns],  # noqa: S607 - git is on the PATH.
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    return out.splitlines()
+    return git(ROOT, "ls-files", "--", *patterns).splitlines()
 
 
 def test_ruff_ignores_only_formatter_and_rule_conflicts() -> None:
@@ -129,7 +124,13 @@ def test_no_file_turns_off_ruff() -> None:
     assert files == []
 
 
-def test_file_noqa_pattern_finds_both_forms() -> None:
-    """The pattern matches the Ruff and the flake8 form of a file-level `noqa`."""
-    for tool in ("ruff", "flake8"):
-        assert FILE_NOQA.search(f"import os\n# {tool}: noqa\n")
+@pytest.mark.parametrize(
+    "comment",
+    ["# ruff: noqa", "# flake8: noqa", "    # ruff: noqa", "# flake8: NOQA"],
+)
+def test_file_noqa_pattern_finds_each_form(comment: str) -> None:
+    """The pattern finds each form that Ruff reads as a file-level `noqa`.
+
+    Ruff reads it also indented inside a function, and the flake8 form in any case.
+    """
+    assert FILE_NOQA.search(f"import os\n\n\ndef f() -> None:\n{comment}\n")
