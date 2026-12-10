@@ -189,8 +189,7 @@ def main(argv: list[str]) -> int:
     if command == "gates" and len(args) == 3:  # noqa: PLR2004 - its inputs.
         sys.stdout.write(gates(read(args[0]), read(args[1]), args[2]))
         return 0
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
+    return usage(__doc__)
 
 
 if __name__ == "__main__":

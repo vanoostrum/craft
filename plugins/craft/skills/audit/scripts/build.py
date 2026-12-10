@@ -37,7 +37,7 @@ import statistics
 import sys
 from typing import Any
 
-from escapes import read, when
+from escapes import read, usage, when
 
 type Json = dict[str, Any]  # Parsed JSON of the input file.
 
@@ -112,8 +112,7 @@ COMMANDS = {"attempts": attempts, "speed": speed}
 def main(argv: list[str]) -> int:
     """Print the values, or the usage and exit 2."""
     if len(argv) != 3 or argv[1] not in COMMANDS:  # noqa: PLR2004 - command and file.
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     data = read(argv[2])
     values = COMMANDS[argv[1]](data)
     sys.stdout.write(json.dumps({"values": values}, ensure_ascii=False) + "\n")

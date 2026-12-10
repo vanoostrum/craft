@@ -41,7 +41,7 @@ import re
 import sys
 from collections.abc import Callable
 
-from escapes import read
+from escapes import read, usage
 from rounds import VERDICT, review_rounds, score, verdicts
 
 LABELS = (
@@ -141,8 +141,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], Counter]] = {
 def main(argv: list[str]) -> int:
     """Print the values of one command, or the usage and exit 2."""
     if len(argv) != 3 or argv[1] not in COMMANDS:  # noqa: PLR2004 - command and file.
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     names, count = COMMANDS[argv[1]]
     comments = read(argv[2])
     status = score(verdicts(comments))["status"]

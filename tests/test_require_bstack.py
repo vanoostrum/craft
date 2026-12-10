@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from tests.transcripts import call_result, tool_call
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "require_bstack.py"
 
@@ -24,19 +26,6 @@ def slash_command(name: str) -> dict[str, Any]:
     """Return a transcript entry in which the user types a slash command."""
     text = f"<command-name>/{name}</command-name>"
     return {"type": "user", "message": {"content": text}}
-
-
-def failed(entry: dict[str, Any]) -> dict[str, Any]:
-    """Return the user entry with the error result of the Skill call in `entry`."""
-    call_id = entry["message"]["content"][0]["id"]
-    result = {"type": "tool_result", "tool_use_id": call_id, "is_error": True}
-    return {"type": "user", "message": {"content": [result]}}
-
-
-def with_id(entry: dict[str, Any]) -> dict[str, Any]:
-    """Return a Skill call entry whose call has an id, as Claude Code writes it."""
-    block = {**entry["message"]["content"][0], "id": "call-1"}
-    return {**entry, "message": {"content": [block]}}
 
 
 def run_hook(tmp_path: Path, skill: str, entries: list[dict[str, Any]]) -> str:
@@ -111,8 +100,9 @@ def test_typed_command_without_a_slash_counts(tmp_path: Path) -> None:
 
 def test_failed_bstack_call_still_counts(tmp_path: Path) -> None:
     """A Skill call of craft:bstack that returned an error still lets pstack run."""
-    call = with_id(skill_call("craft:bstack"))
-    assert run_hook(tmp_path, "pstack:how", [call, failed(call)]) == ""
+    call = tool_call(1, "call-1", "Skill", {"skill": "craft:bstack"})
+    failed = call_result(2, "call-1", "Unknown skill", error=True)
+    assert run_hook(tmp_path, "pstack:how", [call, failed]) == ""
 
 
 @pytest.mark.parametrize(

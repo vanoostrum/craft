@@ -68,7 +68,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from escapes import read
+from escapes import read, usage
 from rubric import APPLIES_TO, RUBRICS, Item, Rubric, RubricError, find, parse, paths
 
 RESULTS = ("pass", "partial", "fail")
@@ -437,8 +437,7 @@ def main(argv: list[str]) -> int:
     if args[:1] == ["--rubrics"] and len(args) > 1:
         rubrics, args = Path(args[1]), args[2:]
     if len(args) not in (1, 2):
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     audit = read(args[0])
     previous = (
         previous_values(Path(args[1]).read_text(encoding="utf-8"))

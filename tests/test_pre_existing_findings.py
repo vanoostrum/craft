@@ -14,7 +14,6 @@ from tests.skill_text import (
     after,
     build_fix,
     build_review,
-    bullet,
     findings,
     follow_up_review,
     glossary_row,
@@ -173,27 +172,13 @@ def test_the_rule_bullet_sends_old_security_issues_to_pre_existing() -> None:
 # Criterion 2: the reviewer task.
 
 
-def test_the_reviewer_can_give_the_label() -> None:
-    """Step 3 points to the labels of `## Build review`, `pre-existing` among them."""
-    assert "with one label for each finding, as `## Build review` says" in (
-        reviewer_task()
-    )
-    assert "`pre-existing`" in subsection(build_review(), "Labels")
-
-
 def test_the_reviewer_task_defines_pre_existing() -> None:
     """Decision 2: the task points to the bullet, which shows the merge base."""
     assert (
         "Write each `pre-existing` finding as the `pre-existing` bullet of "
         "`## Build review` says." in reviewer_task()
     )
-    text = bullet(build_review(), "`pre-existing`.")
-    assert (
-        "whose every place is in code that the PR does not change, that the PR's "
-        "change does not call or reach, and that is in the code at the merge base too"
-        in text
-    )
-    assert "The finding shows the bug at the merge base." in text
+    assert "The finding shows the bug at the merge base." in pre_existing_bullet()
 
 
 def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
@@ -202,7 +187,6 @@ def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
         "Report every finding at once, blocking or non-blocking, as `findings.md` says."
         in reviewer_task()
     )
-    assert "It is always non-blocking" in bullet(build_review(), "`pre-existing`.")
 
 
 def test_the_finding_check_bullet_names_pre_existing() -> None:

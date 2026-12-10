@@ -62,7 +62,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from escapes import read
+from escapes import read, usage
 from scores import (
     ALL,
     DASH,
@@ -364,8 +364,7 @@ def main(argv: list[str]) -> int:
         now = rows(Path(args[4]).read_text(encoding="utf-8"))
         sys.stdout.write(moved(proposals, now, ran))
         return 0
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
+    return usage(__doc__)
 
 
 if __name__ == "__main__":

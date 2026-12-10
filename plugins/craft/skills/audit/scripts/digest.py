@@ -26,7 +26,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from escapes import when
+from escapes import usage, when
 
 INPUT_CAP = 500
 RESULT_CAP = 300
@@ -91,8 +91,7 @@ def main(argv: list[str]) -> int:
     if args[:1] == ["--result-cap"] and len(args) > 1 and args[1].isdigit():
         result_cap, args = int(args[1]), args[2:]
     if len(args) not in (1, 3):
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     with gzip.open(Path(args[0]), "rt", encoding="utf-8") as transcript:
         for raw in transcript:
             line = json.loads(raw) if raw.strip() else {}

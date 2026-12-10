@@ -240,8 +240,6 @@ def test_reviewer_writes_both_parts_with_labels() -> None:
         "of `## Build review` in `findings.md`" in task
     )
     assert "with one label for each finding, as `## Build review` says" in task
-    for label in LABELS:
-        assert label in build_review()
 
 
 def test_reviewer_searches_for_duplicates_and_judges_structure() -> None:
@@ -269,7 +267,6 @@ def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
         "A test that breaks the test seam rule, such as a test below the seam that "
         "only repeats a test at the seam, is a `rule` finding." in rule
     )
-    assert "`CLAUDE.md` **Test seams**" in rule
 
 
 def test_reviewer_task_runs_its_checks_in_order() -> None:

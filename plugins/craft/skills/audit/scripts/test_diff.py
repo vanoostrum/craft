@@ -21,7 +21,7 @@ import sys
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from escapes import read
+from escapes import read, usage
 
 LIMIT = 40_000
 TEST_FOLDERS = ("tests", "test", "e2e", "__tests__")
@@ -57,8 +57,7 @@ def diff(files: list[dict[str, object]]) -> str:
 def main(argv: list[str]) -> int:
     """Print the diff, or the usage and exit 2."""
     if len(argv) != 2:  # noqa: PLR2004 - the script and the files file.
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     files = read(argv[1])
     sys.stdout.write(diff(files))
     return 0

@@ -312,7 +312,8 @@ def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
 def test_technical_layout_lists_the_metric_report_line() -> None:
     """The Technical part names the metric report that it judged."""
     assert (
-        "the `Metric report:` line with the `Head:` of the report it judged" in layout()
+        "the `Metric report:` line with the `Head:` of the report it judged, or "
+        "`Metric report: none` when the **Metrics** section says `None`" in layout()
     )
 
 
@@ -339,13 +340,6 @@ def test_build_review_takes_thresholds_and_does_not_measure() -> None:
     assert "The reviewer does not measure" in text
     assert "takes each threshold from the rule files it read, in the layer order" in (
         text
-    )
-
-
-def test_layout_names_the_report_or_none() -> None:
-    """The Technical part names the report or `Metric report: none`."""
-    assert (
-        "or `Metric report: none` when the **Metrics** section says `None`" in layout()
     )
 
 

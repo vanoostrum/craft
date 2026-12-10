@@ -292,6 +292,28 @@ def test_slash_command_starts_a_segment(
     assert segments[1]["tokens"] == tokens(SONNET, 20, 1)
 
 
+def test_slash_command_in_text_blocks_starts_a_segment(
+    tmp_path: Path, project: Path, outside: Path
+) -> None:
+    """A typed step in a list of text blocks counts, after blocks that are no object."""
+    typed = slash_command(2, "craft:build", "CRAFT-12")
+    text = {"type": "text", "text": typed["message"]["content"]}
+    typed["message"]["content"] = ["not an object", 7, text]
+    session = tmp_path / "local.jsonl"
+    write_jsonl(
+        session,
+        [
+            in_dir(project, typed),
+            reply(3, "m2", SONNET, 20, {"type": "text", "text": "Building."}),
+        ],
+    )
+    run_hook(configured_env(tmp_path), session, outside)
+    wait_for_uploads(tmp_path, 1)
+
+    segments = metadata(tmp_path)["segments"]
+    assert [(s["step"], s["ticket"]) for s in segments] == [("build", "CRAFT-12")]
+
+
 def test_other_slash_commands_are_no_step(tmp_path: Path, project: Path) -> None:
     """A slash command that is not a craft step, such as `/craft:rules`, is no step."""
     session = tmp_path / "local.jsonl"
