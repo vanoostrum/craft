@@ -30,6 +30,7 @@ in the span. It prints each span with feedback, after a line
 import json
 import re
 import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -43,6 +44,20 @@ CRAFT = "🤖"
 APPROVE = re.compile(r"\A\s*approve[.!]?\s*\Z", re.IGNORECASE)
 
 type Json = dict[str, Any]  # Parsed JSON from GitHub, Linear, or the audit.
+
+
+def usage(doc: str | None) -> int:
+    """Print `doc`, the usage of a script, and exit 2."""
+    sys.stderr.write(f"{doc}\n")
+    return 2
+
+
+def run_command(
+    commands: Mapping[str, Callable[[list[str]], int]], argv: list[str], doc: str | None
+) -> int:
+    """Run the command that `argv[1]` names, or print the usage `doc` and exit 2."""
+    command = commands.get(argv[1]) if len(argv) > 1 else None
+    return command(argv[2:]) if command else usage(doc)
 
 
 def when(text: str) -> datetime:

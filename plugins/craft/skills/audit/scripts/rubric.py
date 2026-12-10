@@ -18,6 +18,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from escapes import run_command, usage
+
 RUBRICS = Path(__file__).resolve().parents[1] / "rubrics"
 KINDS = ("Check", "Measure", "Escape")
 APPLIES_TO = "tickets with a spec"
@@ -176,7 +178,7 @@ def find(name: str, rubrics: Path = RUBRICS) -> Path:
 def names(args: list[str]) -> int:
     """Print the rubrics a run judges, one per line."""
     if len(args) > 1:
-        return usage()
+        return usage(__doc__)
     for path in paths(*map(Path, args)):
         sys.stdout.write(f"{path.stem}\n")
     return 0
@@ -185,7 +187,7 @@ def names(args: list[str]) -> int:
 def find_command(args: list[str]) -> int:
     """Print the path of one rubric, or an error and exit 2."""
     if len(args) not in (1, 2):
-        return usage()
+        return usage(__doc__)
     try:
         sys.stdout.write(f"{find(args[0], *map(Path, args[1:]))}\n")
     except RubricError as error:
@@ -197,7 +199,7 @@ def find_command(args: list[str]) -> int:
 def check(args: list[str]) -> int:
     """Check each file; print each error, and exit 1 when one fails."""
     if not args:
-        return usage()
+        return usage(__doc__)
     failed = 0
     for arg in args:
         try:
@@ -208,19 +210,12 @@ def check(args: list[str]) -> int:
     return failed
 
 
-def usage() -> int:
-    """Print the usage and exit 2."""
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
-
-
 COMMANDS = {"names": names, "find": find_command, "check": check}
 
 
 def main(argv: list[str]) -> int:
     """Run one command, or print the usage and exit 2."""
-    command = COMMANDS.get(argv[1]) if len(argv) > 1 else None
-    return command(argv[2:]) if command else usage()
+    return run_command(COMMANDS, argv, __doc__)
 
 
 if __name__ == "__main__":
