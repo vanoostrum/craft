@@ -253,6 +253,35 @@ def at_or_after(version: str, release: str) -> bool:
     return max((version, release), key=version_order) == version
 
 
+def per_version_value(per_version: list[Row], released: object) -> str:
+    """Return the newest per-version value, at or after the release when released."""
+    if released is not None:
+        release = release_version(released)
+        per_version = [
+            row for row in per_version if at_or_after(row.craft_version, release)
+        ]
+        if not per_version:
+            return f"{NO_DATA} (no result since release)"
+    newest = max(per_version, key=lambda row: version_order(row.craft_version))
+    return newest.value
+
+
+def version_rows(now: list[Row], rubric: str, version: str) -> list[Row] | None:
+    """Return the rows of a rubric version, or None when the rubric changed version."""
+    of_rubric = [row for row in now if row.rubric == rubric]
+    same = [row for row in of_rubric if row.rubric_version == version]
+    return None if of_rubric and not same else same
+
+
+def item_value(matching: list[Row], released: object) -> str:
+    """Return the value of an item's rows: per craft version, else audit-wide."""
+    per_version = [row for row in matching if row.per_version]
+    if per_version:
+        return per_version_value(per_version, released)
+    audit_wide = [row for row in matching if row.craft_version == ALL]
+    return audit_wide[0].value if audit_wide else NO_DATA
+
+
 def value_now(proposal: dict[str, object], now: list[Row], ran: set[str]) -> str:
     """Return the Value now of one earlier proposal."""
     rubric, version, item = (
@@ -262,25 +291,10 @@ def value_now(proposal: dict[str, object], now: list[Row], ran: set[str]) -> str
     )
     if rubric != NO_RUBRIC and rubric not in ran:
         return "no data (rubric not run)"
-    of_rubric = [row for row in now if row.rubric == rubric]
-    same = [row for row in of_rubric if row.rubric_version == version]
-    if of_rubric and not same:
+    same = version_rows(now, rubric, version)
+    if same is None:
         return "no data (rubric version changed)"
-    matching = [row for row in same if row.item == item]
-    per_version = [row for row in matching if row.per_version]
-    if per_version:
-        released = proposal["released"]
-        if released is not None:
-            release = release_version(released)
-            per_version = [
-                row for row in per_version if at_or_after(row.craft_version, release)
-            ]
-            if not per_version:
-                return f"{NO_DATA} (no result since release)"
-        newest = max(per_version, key=lambda row: version_order(row.craft_version))
-        return newest.value
-    audit_wide = [row for row in matching if row.craft_version == ALL]
-    return audit_wide[0].value if audit_wide else NO_DATA
+    return item_value([row for row in same if row.item == item], proposal["released"])
 
 
 def moved_value(before: object, now: str, *, check: bool) -> str:

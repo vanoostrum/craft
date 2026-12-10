@@ -126,24 +126,33 @@ def span_end(rest: list[Comment], gate: str, merged: Comment) -> Comment:
     return merged
 
 
+def span_lines(ordered: list[Comment], index: int, merged: Comment) -> list[str]:
+    """Return the lines of the gate span that starts at `ordered[index]`.
+
+    Return none when the comment opens no span, or the span has no feedback.
+    """
+    comment = ordered[index]
+    gate = GATE.match(comment.body) if comment.source == "Linear" else None
+    if gate is None or comment.at >= merged.at:
+        return []
+    rest = ordered[index + 1 :]
+    end = span_end(rest, gate.group(1), merged)
+    feedback = [c for c in rest if c.at < end.at and c is not end and is_feedback(c)]
+    if not feedback:
+        return []
+    head = f"== {gate.group(1)} gate: {comment.time} to {end.time} ==\n"
+    return [head, *(f"-- {c.time} {c.source} --\n{c.body}\n" for c in feedback)]
+
+
 def gates(linear: list[Json], github: list[Json], merged_at: str) -> str:
     """Return each gate span with feedback, and its comments."""
     merged = Comment(when(merged_at), merged_at, "merge", "")
     ordered = comments(linear, github)
-    out = []
-    for index, comment in enumerate(ordered):
-        gate = GATE.match(comment.body) if comment.source == "Linear" else None
-        if gate is None or comment.at >= merged.at:
-            continue
-        rest = ordered[index + 1 :]
-        end = span_end(rest, gate.group(1), merged)
-        inside = [c for c in rest if c.at < end.at and c is not end]
-        feedback = [c for c in inside if is_feedback(c)]
-        if not feedback:
-            continue
-        out.append(f"== {gate.group(1)} gate: {comment.time} to {end.time} ==\n")
-        out.extend(f"-- {c.time} {c.source} --\n{c.body}\n" for c in feedback)
-    return "".join(out)
+    return "".join(
+        line
+        for index in range(len(ordered))
+        for line in span_lines(ordered, index, merged)
+    )
 
 
 def read(path: str | Path) -> Any:  # noqa: ANN401 - any JSON value.
