@@ -7,7 +7,6 @@ values are made up.
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ import pytest
 from tests.skill_text import (
     AUDIT_SCRIPTS,
     CRAFT_CONFIG,
+    run_python,
     table,
 )
 
@@ -36,12 +36,7 @@ type Json = dict[str, Any]
 
 def run(*args: str | Path) -> subprocess.CompletedProcess[str]:
     """Run `stacks.py` with arguments."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, *map(str, args))
 
 
 def output(*args: str | Path) -> str:

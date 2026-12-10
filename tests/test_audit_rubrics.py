@@ -7,12 +7,17 @@ made up.
 
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import AUDIT, AUDIT_SCRIPTS, subsection
+from tests.skill_text import (
+    AUDIT,
+    AUDIT_SCRIPTS,
+    run_python,
+    subsection,
+    write_file,
+)
 from tests.skill_text import review_rubric as review
 
 RUBRICS = AUDIT / "rubrics"
@@ -62,25 +67,12 @@ Score: The count per ticket.
 
 def run(*args: str | Path) -> subprocess.CompletedProcess[str]:
     """Run `rubric.py` with arguments."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, *map(str, args))
 
 
 def rubric_files() -> list[Path]:
     """Return every rubric file in the plugin, templates too."""
     return sorted(RUBRICS.glob("*.md")) + sorted((RUBRICS / "custom").glob("*.md"))
-
-
-def write(tmp_path: Path, name: str, text: str) -> Path:
-    """Write a rubric file and return its path."""
-    path = tmp_path / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
 
 
 # Criterion 4: the rubric file format.
@@ -102,12 +94,12 @@ def test_the_example_is_a_custom_rubric() -> None:
 
 def test_an_empty_file_fails(tmp_path: Path) -> None:
     """A file with no rubric in it is not a rubric."""
-    assert run("check", write(tmp_path, "empty.md", "")).returncode == 1
+    assert run("check", write_file(tmp_path, "empty.md", "")).returncode == 1
 
 
 def test_a_rubric_with_all_kinds_passes(tmp_path: Path) -> None:
     """The format accepts every kind."""
-    result = run("check", write(tmp_path, "speed.md", GOOD))
+    result = run("check", write_file(tmp_path, "speed.md", GOOD))
     assert result.returncode == 0, result.stdout
 
 
@@ -118,7 +110,7 @@ def test_an_aggregate_line_on_a_measure_passes(tmp_path: Path) -> None:
         "prints Rounds until PASS and Blocking per round.\n"
         "Aggregate: Rounds until PASS mean, Blocking per round mean",
     )
-    result = run("check", write(tmp_path, "speed.md", text))
+    result = run("check", write_file(tmp_path, "speed.md", text))
     assert result.returncode == 0, result.stdout
 
 
@@ -184,7 +176,7 @@ def test_a_broken_rubric_fails_with_its_error(
 ) -> None:
     """Each required line is checked, and the error names it."""
     old, new = change
-    result = run("check", write(tmp_path, "speed.md", GOOD.replace(old, new, 1)))
+    result = run("check", write_file(tmp_path, "speed.md", GOOD.replace(old, new, 1)))
     assert result.returncode == 1
     assert error in result.stdout
 
@@ -194,9 +186,9 @@ def test_a_broken_rubric_fails_with_its_error(
 
 def test_the_names_are_every_rubric_without_an_underscore(tmp_path: Path) -> None:
     """Phase rubrics first, then custom rubrics; `_` files are templates."""
-    write(tmp_path, "review.md", GOOD)
-    write(tmp_path, "custom/speed.md", GOOD)
-    write(tmp_path, "custom/_example.md", GOOD)
+    write_file(tmp_path, "review.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "custom/_example.md", GOOD)
     result = run("names", tmp_path)
     assert result.returncode == 0
     assert result.stdout.split() == ["review", "speed"]
@@ -211,7 +203,7 @@ def test_the_plugin_runs_the_review_rubric_and_skips_the_example() -> None:
 
 def test_find_looks_in_rubrics_then_custom(tmp_path: Path) -> None:
     """A custom rubric without `_` is found by its name."""
-    write(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
     result = run("find", "speed", tmp_path)
     assert result.returncode == 0
     assert result.stdout.strip() == str(tmp_path / "custom" / "speed.md")
@@ -219,8 +211,8 @@ def test_find_looks_in_rubrics_then_custom(tmp_path: Path) -> None:
 
 def test_an_unknown_name_lists_the_rubric_names(tmp_path: Path) -> None:
     """Review focus 3: the audit stops with this list."""
-    write(tmp_path, "review.md", GOOD)
-    write(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "review.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
     result = run("find", "reveiw", tmp_path)
     assert result.returncode == 2  # noqa: PLR2004 - the usage error code.
     assert "unknown rubric 'reveiw'" in result.stderr
@@ -229,7 +221,7 @@ def test_an_unknown_name_lists_the_rubric_names(tmp_path: Path) -> None:
 
 def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
     """`rubric=_example` is an unknown name."""
-    write(tmp_path, "custom/_example.md", GOOD)
+    write_file(tmp_path, "custom/_example.md", GOOD)
     assert run("find", "_example", tmp_path).returncode == 2  # noqa: PLR2004
 
 

@@ -10,7 +10,10 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import ROOT
+from tests.skill_text import (
+    ROOT,
+    run_python,
+)
 from tests.transcripts import call_result, tool_call
 
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "require_bstack.py"
@@ -120,14 +123,8 @@ def test_hook_runs_from_a_copied_plugin(tmp_path: Path, hook: str) -> None:
     transcript = work / "session.jsonl"
     transcript.write_text(json.dumps(skill_call("craft:spec")) + "\n", "utf-8")
     call = {"tool_input": {"skill": "pstack:how"}, "transcript_path": str(transcript)}
-    result = subprocess.run(  # noqa: S603 - runs the copied hook under test.
-        [sys.executable, str(hooks / hook)],
-        input=json.dumps(call),
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=work,
-        env={"PATH": "/usr/bin:/bin"},
+    result = run_python(
+        hooks / hook, input=json.dumps(call), cwd=work, env={"PATH": "/usr/bin:/bin"}
     )
     assert (result.returncode, result.stderr) == (0, "")
 

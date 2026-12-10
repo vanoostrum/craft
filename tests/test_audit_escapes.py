@@ -7,10 +7,12 @@ the PRs, paths, tickets, and comments are made up (`docs/adr/0009`).
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 
-from tests.skill_text import AUDIT_SCRIPTS
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    run_python,
+)
 
 SCRIPT = AUDIT_SCRIPTS / "escapes.py"
 START = "2026-03-10T00:00:00Z"
@@ -31,13 +33,7 @@ def pr(number: int, merged_at: str, *files: str, title: str = "") -> Json:
 
 def run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run `escapes.py` with arguments."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=tmp_path,
-    )
+    return run_python(SCRIPT, *args, cwd=tmp_path)
 
 
 def candidates(

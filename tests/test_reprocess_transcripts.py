@@ -8,14 +8,16 @@ tags at set commit times.
 
 import gzip
 import json
-import os
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.skill_text import (
+    git,
+    run_python,
+)
 from tests.transcripts import (
     HOOKS,
     OPUS,
@@ -45,19 +47,6 @@ KEPT = ("repo", "branch", "session_id", "event", "uploaded_at")
 OLD_UPLOAD = "2026-11-02T10:30:00+00:00"
 
 
-def git(cwd: Path, *args: str, date: str | None = None) -> None:
-    """Run git in `cwd`, with a set commit time when `date` is given."""
-    env = dict(os.environ)
-    if date is not None:
-        env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
-    subprocess.run(  # noqa: S603
-        ["git", "-C", str(cwd), *args],  # noqa: S607
-        check=True,
-        capture_output=True,
-        env=env,
-    )
-
-
 def craft_checkout(tmp_path: Path, tags: dict[str, str]) -> Path:
     """Return a git repo with one commit per tag, at the tag's commit time.
 
@@ -85,15 +74,7 @@ def run_command(
     env: dict[str, str], cwd: Path, *args: str
 ) -> subprocess.CompletedProcess[str]:
     """Run the re-process command as the owner does, from a craft checkout."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(COMMAND), *args],
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
+    return run_python(COMMAND, *args, cwd=cwd, env=env, timeout=60)
 
 
 def bucket(tmp_path: Path) -> Path:

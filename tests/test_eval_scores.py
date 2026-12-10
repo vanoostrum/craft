@@ -2,11 +2,12 @@
 """The `evals` job prints each case's score and each failed grader to its log."""
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
-from tests.skill_text import ROOT
+from tests.skill_text import (
+    ROOT,
+    run_python,
+)
 
 SCRIPT = ROOT / ".github" / "scripts" / "eval_scores.py"
 
@@ -20,12 +21,7 @@ def run_script(tmp_path: Path, result: object) -> str:
     """Write `result` to a file, run the script on it, and return its output."""
     path = tmp_path / "result.json"
     path.write_text(json.dumps(result), encoding="utf-8")
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    return run_python(SCRIPT, str(path), check=True).stdout
 
 
 def one_run(trace_path: str | None) -> dict[str, object]:

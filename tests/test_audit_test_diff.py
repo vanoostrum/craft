@@ -5,13 +5,14 @@ The script runs as a command, as the audit runs it. The PR files are made up.
 """
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import AUDIT_SCRIPTS
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    run_python,
+)
 
 SCRIPT = AUDIT_SCRIPTS / "test_diff.py"
 LIMIT = 40_000
@@ -31,12 +32,7 @@ def run_diff(tmp_path: Path, files: list[dict[str, object]]) -> str:
     """Write the PR files, run `test_diff.py` on them, and return its output."""
     path = tmp_path / "files.json"
     path.write_text(json.dumps(files), encoding="utf-8")
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = run_python(SCRIPT, str(path), check=True)
     return done.stdout
 
 

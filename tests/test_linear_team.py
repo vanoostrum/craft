@@ -8,7 +8,6 @@ states, and labels in memory, so the tests can read what the script made.
 import json
 import os
 import subprocess
-import sys
 import threading
 from collections.abc import Iterator
 from http import HTTPStatus
@@ -23,6 +22,7 @@ from tests.skill_text import (
     SKILLS,
     numbered_step,
     rules_bullet,
+    run_python,
     skill,
 )
 
@@ -197,13 +197,7 @@ def run(
     env["LINEAR_API_URL"] = url
     if key is not None:
         env["LINEAR_API_KEY"] = key
-    return subprocess.run(  # noqa: S603 - runs our own script.
-        [sys.executable, str(LINEAR_TEAM), *args],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+    return run_python(LINEAR_TEAM, *args, env=env)
 
 
 def craft_team(fake: FakeLinear, key: str) -> dict[str, Any]:

@@ -7,14 +7,15 @@ the roles have the shape of real ones but are not copied from transcripts
 """
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import AUDIT_SCRIPTS
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    run_python,
+)
 
 type Json = dict[str, object]
 
@@ -88,12 +89,7 @@ def build(
         ),
         encoding="utf-8",
     )
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), command, str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = run_python(SCRIPT, command, str(path), check=True)
     return json.loads(done.stdout)["values"]
 
 
@@ -221,11 +217,6 @@ def test_speed_with_no_runs_is_no_data(tmp_path: Path) -> None:
 
 def test_a_wrong_command_prints_the_usage(tmp_path: Path) -> None:
     """Exit 2 with the usage."""
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), "rounds", str(tmp_path / "input.json")],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = run_python(SCRIPT, "rounds", str(tmp_path / "input.json"))
     assert done.returncode == 2  # noqa: PLR2004
     assert "Usage: build.py" in done.stderr

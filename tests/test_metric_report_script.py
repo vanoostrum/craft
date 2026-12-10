@@ -11,13 +11,17 @@ import json
 import os
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, commit_files, git, write_files
+from tests.skill_text import (
+    ROOT,
+    commit_files,
+    git,
+    run_python,
+    write_files,
+)
 
 SCRIPT = ROOT / ".claude" / "skills" / "project-verify" / "scripts" / "metric_report.py"
 PYTEST_SETTINGS = """\
@@ -208,14 +212,7 @@ def run(
 
     It checks that the script exits 0.
     """
-    result = subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(script), *args],
-        cwd=repo,
-        env={**os.environ, **(env or {})},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_python(script, *args, cwd=repo, env={**os.environ, **(env or {})})
     assert result.returncode == 0, result.stderr
     return result.stdout
 

@@ -7,10 +7,16 @@ the checked-out PR branch holds a weakened copy.
 """
 
 import subprocess
-import sys
 from pathlib import Path
 
-from tests.skill_text import SKILLS, commit_files, git, origin_clone, write_files
+from tests.skill_text import (
+    SKILLS,
+    commit_files,
+    git,
+    origin_clone,
+    run_python,
+    write_files,
+)
 
 SCRIPT = SKILLS / "review" / "scripts" / "base_rules.py"
 BASE = "dev"
@@ -42,13 +48,7 @@ def run_script(
     repo: Path, out: Path, base: str = BASE
 ) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as **Review in a fresh agent** does."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), base, str(out)],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, base, str(out), cwd=repo)
 
 
 def test_the_copies_hold_the_base_text_not_the_pr_branch_text(tmp_path: Path) -> None:
@@ -144,12 +144,6 @@ def test_a_failed_fetch_exits_1_with_no_copies(tmp_path: Path) -> None:
 
 def test_a_call_without_both_arguments_prints_the_usage(tmp_path: Path) -> None:
     """The script needs the base branch and the output folder."""
-    result = subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), BASE],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_python(SCRIPT, BASE, cwd=tmp_path)
     assert result.returncode == USAGE_ERROR
     assert "Usage: base_rules.py BASE OUT" in result.stderr

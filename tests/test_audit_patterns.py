@@ -6,26 +6,21 @@ the rubrics' rows, tickets, and values are made up (`docs/adr/0009`).
 """
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import AUDIT_SCRIPTS
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    ROUNDS,
+    SCORES,
+    load_script,
+    run_python,
+    table,
+)
 
 SCRIPT = AUDIT_SCRIPTS / "patterns.py"
-HEADER = (
-    "Rubric",
-    "Rubric version",
-    "Craft version",
-    "Item",
-    "Judged",
-    "Value",
-    "Pass/partial/fail",
-    "At last audit",
-)
-ROUNDS = "Findings rounds: Rounds until PASS"
+HEADER = load_script(SCORES).HEADER
 DESIGN = "Design and maintainability"
 LOGIC = "Process logic"
 
@@ -77,12 +72,12 @@ def find(tmp_path: Path, now: str, previous: str | None = None) -> list[list[str
     """Run `patterns.py find`, check that it passed, and return its lines as cells."""
     current = tmp_path / "scores.md"
     current.write_text(now, encoding="utf-8")
-    args = [sys.executable, str(SCRIPT), "find", str(current)]
+    args = ["find", str(current)]
     if previous is not None:
         old = tmp_path / "previous.md"
         old.write_text(f"# Audit: 2026-11-18\n\n## Summary\n\nText.\n\n{previous}")
         args.append(str(old))
-    result = subprocess.run(args, capture_output=True, text=True, check=False)  # noqa: S603
+    result = run_python(SCRIPT, *args)
     assert result.returncode == 0, result.stderr
     return [line.split(" | ") for line in result.stdout.splitlines()]
 
@@ -402,6 +397,19 @@ def proposal(  # noqa: PLR0913 - each argument is one field.
     }
 
 
+# The columns of the table that `patterns.py moved` prints.
+MOVED_COLUMNS = [
+    "Ticket",
+    "Title",
+    "State",
+    "Released in",
+    "Measure",
+    "Value at proposal",
+    "Value now",
+    "Moved",
+]
+
+
 def moved(
     tmp_path: Path,
     proposals: list[dict[str, object]],
@@ -413,33 +421,11 @@ def moved(
     found.write_text(json.dumps(proposals), encoding="utf-8")
     current = tmp_path / "scores.md"
     current.write_text(now, encoding="utf-8")
-    args = [
-        sys.executable,
-        str(SCRIPT),
-        "moved",
-        "--ran",
-        ran,
-        str(found),
-        str(current),
-    ]
-    result = subprocess.run(args, capture_output=True, text=True, check=False)  # noqa: S603
+    result = run_python(SCRIPT, "moved", "--ran", ran, str(found), str(current))
     assert result.returncode == 0, result.stderr
-    lines = [line for line in result.stdout.splitlines() if line.startswith("|")]
-    names = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    assert names == [
-        "Ticket",
-        "Title",
-        "State",
-        "Released in",
-        "Measure",
-        "Value at proposal",
-        "Value now",
-        "Moved",
-    ]
-    return [
-        dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
-        for line in lines[2:]
-    ]
+    rows = table(result.stdout)
+    assert [list(row) for row in rows] == [MOVED_COLUMNS] * len(rows)
+    return rows
 
 
 def test_moved_prints_one_row_per_proposal(tmp_path: Path) -> None:
@@ -639,24 +625,14 @@ def test_no_earlier_proposal_prints_no_row(tmp_path: Path) -> None:
 
 def test_a_wrong_command_fails() -> None:
     """The usage text, and exit 2."""
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), "guess"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_python(SCRIPT, "guess")
     assert result.returncode == 2  # noqa: PLR2004 - the error code.
     assert "Usage" in result.stderr
 
 
 def test_the_usage_text_says_the_rules_of_craft_99() -> None:
     """CRAFT-99 criterion 10: one line per item, results since the release, `v`."""
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_python(SCRIPT)
     usage = " ".join(result.stderr.split())
     assert "It gives one line per rubric, rubric version, and item" in usage
     assert "only craft versions at or after `released` count, by version order" in usage
@@ -713,12 +689,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    printed = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT.with_name("scores.py")), str(audit)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    printed = run_python(SCRIPT.with_name("scores.py"), str(audit))
     assert printed.returncode == 0, printed.stderr
     lines = find(tmp_path, printed.stdout)
     assert lines == [
