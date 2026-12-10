@@ -11,14 +11,13 @@ from pathlib import Path
 
 from tests.skill_text import (
     AUDIT_SCRIPTS,
+    Json,
     run_python,
 )
 
 SCRIPT = AUDIT_SCRIPTS / "escapes.py"
 START = "2026-03-10T00:00:00Z"
 END = "2026-03-17T00:00:00Z"
-
-type Json = dict[str, object]
 
 
 def pr(number: int, merged_at: str, *files: str, title: str = "") -> Json:

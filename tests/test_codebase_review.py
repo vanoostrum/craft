@@ -9,7 +9,6 @@ from tests.skill_text import (
     EVALS,
     GLOSSARY,
     ROOT,
-    RULES,
     SHARED,
     SKILLS,
     VERIFY_SKILL,
@@ -134,7 +133,7 @@ def test_codebase_scope_runs_the_module_script() -> None:
     """Criterion 4: the step prints the modules with `codebase_modules.py`."""
     text = codebase_scope_step("Modules.")
     assert "python3 <review>/scripts/codebase_modules.py --files" in text
-    assert (RULES.parent / "review" / "scripts" / "codebase_modules.py").is_file()
+    assert (SKILLS / "review" / "scripts" / "codebase_modules.py").is_file()
 
 
 # Criterion 8: one fresh reviewer per module, with the rule files and the report.

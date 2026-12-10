@@ -56,8 +56,6 @@ def craft_checkout(tmp_path: Path, tags: dict[str, str]) -> Path:
     checkout = tmp_path / "craft"
     checkout.mkdir()
     git(checkout, "init", "-q", "-b", "main")
-    git(checkout, "config", "user.email", "craft@example.com")
-    git(checkout, "config", "user.name", "craft")
     for tag, date in tags.items():
         git(checkout, "commit", "-q", "--allow-empty", "-m", tag, date=date)
         if tag == "v2.8.0":

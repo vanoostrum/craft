@@ -14,10 +14,9 @@ import pytest
 
 from tests.skill_text import (
     AUDIT_SCRIPTS,
+    Json,
     run_python,
 )
-
-type Json = dict[str, object]
 
 SCRIPT = AUDIT_SCRIPTS / "build.py"
 REQUIRED = ["checks", "evals"]

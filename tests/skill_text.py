@@ -180,12 +180,12 @@ def adr(name: str) -> str:
 
 def review_rubric() -> str:
     """Return the text of the audit's Review rubric."""
-    return (SKILLS / "audit" / "rubrics" / "review.md").read_text(encoding="utf-8")
+    return (AUDIT / "rubrics" / "review.md").read_text(encoding="utf-8")
 
 
 def unjudged() -> tuple[str, ...]:
     """Return `UNJUDGED` of the audit's `patterns.py`: the values with no trend."""
-    script = load_script(SKILLS / "audit" / "scripts" / "patterns.py")
+    script = load_script(AUDIT_SCRIPTS / "patterns.py")
     return tuple(str(name) for name in script.UNJUDGED)
 
 
