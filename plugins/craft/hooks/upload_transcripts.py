@@ -168,8 +168,8 @@ def setting(name: str) -> str:
 
 def git(cwd: str, *args: str) -> str:
     """Return the output of a git command, or "" when it fails."""
-    result = subprocess.run(  # noqa: S603
-        ["git", "-C", cwd, *args],  # noqa: S607
+    result = subprocess.run(  # noqa: S603 - runs git with fixed commands.
+        ["git", "-C", cwd, *args],  # noqa: S607 - git is on PATH in every session.
         capture_output=True,
         text=True,
         check=False,
@@ -828,8 +828,8 @@ def gcloud(config: Path, *args: str, keep_token: bool) -> bytes:
         if keep_token or name != TOKEN_ENV
     }
     env["CLOUDSDK_CONFIG"] = str(config)
-    return subprocess.run(  # noqa: S603
-        ["gcloud", *args, "--quiet"],  # noqa: S607
+    return subprocess.run(  # noqa: S603 - runs gcloud with fixed commands.
+        ["gcloud", *args, "--quiet"],  # noqa: S607 - gcloud is found on PATH.
         env=env,
         check=True,
         capture_output=True,
@@ -937,7 +937,7 @@ def main() -> None:
     session = str(event.get("session_id") or "unknown-session")
     if event.get("hook_event_name") == "Stop" and recently_uploaded(session):
         return
-    subprocess.Popen(  # noqa: S603
+    subprocess.Popen(  # noqa: S603 - starts this hook again in the background.
         [sys.executable, __file__, UPLOAD_FLAG, json.dumps(event)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

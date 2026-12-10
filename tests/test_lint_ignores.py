@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Each `# noqa` in the release and CI scripts gives its reason.
+"""Each `# noqa` in the release and CI scripts and in the plugin gives its reason.
 
 `docs/engineering.md` **Fix the lint, do not ignore it.** says that a needed
 ignore covers one line and gives its reason, as `# noqa: <codes> - <reason>`.
@@ -25,11 +25,20 @@ SCRIPTS = [
     ".github/scripts/reviewer_cases.py",
     ".github/scripts/reviewer_section.py",
 ]
+
+
+def tracked(*patterns: str) -> list[str]:
+    """Return the tracked files that match the git pathspecs."""
+    return git(ROOT, "ls-files", "--", *patterns).splitlines()
+
+
+# CRAFT-308: the plugin's Python files follow the same rule.
+CHECKED = [*SCRIPTS, *tracked("plugins/**/*.py")]
 NOQA = re.compile(r"# noqa\b(?P<rest>.*)$")
 WITH_REASON = re.compile(r": [A-Z]+\d+(?:, ?[A-Z]+\d+)* - \S")
 
 
-@pytest.mark.parametrize("script", SCRIPTS)
+@pytest.mark.parametrize("script", CHECKED)
 def test_each_noqa_gives_its_reason(script: str) -> None:
     """A `# noqa` without ` - <reason>` after its codes fails, with its line."""
     lines = (ROOT / script).read_text(encoding="utf-8").splitlines()
@@ -61,11 +70,6 @@ FILE_NOQA = re.compile(
 def ruff_config() -> dict[str, Any]:
     """Return the `[tool.ruff]` table of `pyproject.toml`."""
     return tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["ruff"]
-
-
-def tracked(*patterns: str) -> list[str]:
-    """Return the tracked files that match the git pathspecs."""
-    return git(ROOT, "ls-files", "--", *patterns).splitlines()
 
 
 def test_ruff_ignores_only_formatter_and_rule_conflicts() -> None:

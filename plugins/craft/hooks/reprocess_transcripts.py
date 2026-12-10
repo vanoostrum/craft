@@ -275,7 +275,7 @@ def main(args: list[str]) -> int:
                 continue
             counts[outcome] += 1
             print(f"{session}: {outcome}")  # noqa: T201 - the report.
-    print(", ".join(f"{count} {name}" for name, count in counts.items()))  # noqa: T201
+    print(", ".join(f"{count} {name}" for name, count in counts.items()))  # noqa: T201 - the summary.
     return 1 if counts["failed"] else 0
 
 
