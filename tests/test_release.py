@@ -55,7 +55,7 @@ def test_pstack_stays_pinned_to_its_tag() -> None:
 
 def versions_in(text: str) -> list[str]:
     """Return the version numbers in `text`, with or without a leading `v`."""
-    return VERSION.findall(text)
+    return [match.group() for match in VERSION.finditer(text)]
 
 
 @pytest.mark.parametrize(
