@@ -269,7 +269,9 @@ def test_the_review_rubric_item_kinds(
     """The item has its kind and its `Per:` value, and names its script."""
     text = subsection(review(), name)
     assert line(text, "Kind") == kind
-    assert re.findall(r"^Per: (.+)$", text, re.MULTILINE) == ([per] if per else [])
+    assert re.findall(r"^Per: (.+)$", text, re.MULTILINE) == (
+        [] if per is None else [per]
+    )
     assert script is None or script in text
 
 
