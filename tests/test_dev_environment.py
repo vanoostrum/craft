@@ -6,11 +6,16 @@ import re
 from pathlib import Path
 
 from tests.skill_text import (
+    CLAUDE_MD,
     EVALS,
     FRONTMATTER,
+    LINEAR_TEAM,
     METRIC_REPORT,
+    README,
     ROOT,
     frontmatter,
+    load_script,
+    numbered_step,
     section,
 )
 from tests.test_ci import check_steps
@@ -129,10 +134,8 @@ def test_craft_config_has_the_final_values() -> None:
 
 def test_claude_md_and_readme_point_to_the_skills() -> None:
     """`CLAUDE.md` and the README Development section name the two skills."""
-    claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    development = section(
-        (ROOT / "README.md").read_text(encoding="utf-8"), "Development"
-    )
+    claude = CLAUDE_MD.read_text(encoding="utf-8")
+    development = section(README.read_text(encoding="utf-8"), "Development")
     for name in ("project-verify", "verify"):
         assert f"`{name}`" in claude
         assert f"`{name}`" in development
@@ -167,3 +170,23 @@ def test_project_verify_returns_the_report_text() -> None:
     report = section(repo_skill("project-verify"), "Report")
     assert "metric report" in report
     assert "with the pass or fail" in report
+
+
+# CRAFT-306 finding 2: the README points to the facts instead of copying them.
+
+
+def test_readme_terms_point_to_the_rules() -> None:
+    """The `## Terms` section has no table, and names the rules skill."""
+    terms = section(README.read_text(encoding="utf-8"), "Terms")
+    assert [line for line in terms.splitlines() if line.startswith("|")] == []
+    assert "`plugins/craft/skills/rules/SKILL.md`" in terms
+
+
+def test_readme_leaves_the_states_to_the_script() -> None:
+    """Item 6 names `STATES` in `linear_team.py`, and no state of its own."""
+    item = numbered_step(
+        README.read_text(encoding="utf-8"), "A Linear team and a Linear project."
+    )
+    assert "`STATES` in `plugins/craft/skills/setup/scripts/linear_team.py`" in item
+    states = [name for name, _, _ in load_script(LINEAR_TEAM).STATES]
+    assert [name for name in states if re.search(rf"\b{name}\b", item)] == []

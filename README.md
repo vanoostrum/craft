@@ -8,14 +8,7 @@ Before the tickets, craft can brainstorm an idea with the owner into a brief (`c
 
 ## Terms
 
-| Term | Meaning |
-|---|---|
-| craft | This plugin. It runs the work for the owner. |
-| the project | A repository that installs craft. |
-| the owner | The human who owns the project. |
-| gate | A point where a ticket stops for the owner's approval: the plan gate, the spec gate, and the merge gate. |
-| retry | Another try after a step fails. |
-| note | A `note=` argument on a ticket. |
+The terms that craft uses, such as the project, the owner, and gate, are in **Terms** in `plugins/craft/skills/rules/SKILL.md`.
 
 The steps keep plain names: `craft:brainstorm`, `craft:setup`, `craft:plan`, `craft:spec`, `craft:design`, `craft:build`, `craft:review`, `craft:merge`, and `craft:next`. `craft:rules` holds the rules that every step loads first.
 
@@ -69,7 +62,7 @@ When it is done, a project gives craft these things:
    > Every code change goes through craft. Start with `craft:spec` for a single ticket, or `craft:plan` for bigger work. Never edit code outside a craft step.
 
 5. **Fixed paths:** `GLOSSARY.md`, `docs/adr/`, and the design gallery in `design/`. `craft:design` creates the gallery on its first run.
-6. **A Linear team and a Linear project.** One team holds all of the owner's projects; each project is a Linear project in it, with the briefs and plans as documents and the tickets as its backlog. The team has the states Todo, Specifying, Ready to build, Building, In Review, Done, and Needs human, and the label `ui`. `craft:setup` creates the team, or completes an existing team, and creates the project, with `plugins/craft/skills/setup/scripts/linear_team.py`. The script needs a Linear personal API key that can create teams. In the cloud environment, allow the host `api.linear.app` and add a network secret for it: header `Authorization`, the key as the value, without `Bearer`. In a terminal, set `LINEAR_API_KEY`. Linear's Free plan allows two teams.
+6. **A Linear team and a Linear project.** One team holds all of the owner's projects; each project is a Linear project in it, with the briefs and plans as documents and the tickets as its backlog. The team has the states that `STATES` in `plugins/craft/skills/setup/scripts/linear_team.py` lists, and the label `ui`. `craft:setup` creates the team, or completes an existing team, and creates the project, with `plugins/craft/skills/setup/scripts/linear_team.py`. The script needs a Linear personal API key that can create teams. In the cloud environment, allow the host `api.linear.app` and add a network secret for it: header `Authorization`, the key as the value, without `Bearer`. In a terminal, set `LINEAR_API_KEY`. Linear's Free plan allows two teams.
 7. **A GitHub repository** with the required checks on the base branch and "Automatically delete head branches" on.
 
 ## Upgrade to 2.3
