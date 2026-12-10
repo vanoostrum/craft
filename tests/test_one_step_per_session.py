@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from tests.skill_text import rules_bullet, section, skill
-from tests.test_require_bstack import skill_call, slash_command
+from tests.test_require_bstack import failed, skill_call, slash_command, with_id
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "one_step_per_session.py"
@@ -143,6 +143,20 @@ def test_slash_command_in_text_blocks_counts(tmp_path: Path) -> None:
     block = {"type": "text", "text": "<command-name>/craft:spec</command-name>"}
     entry = {"type": "user", "message": {"content": [block]}}
     assert_denied(run_hook(tmp_path, "craft:build", [entry]))
+
+
+TYPED_SPEC = "<command-name>craft:spec</command-name>"
+
+
+def test_failed_spec_call_still_makes_a_spec_session(tmp_path: Path) -> None:
+    """A Skill call of craft:spec that returned an error still makes a spec session."""
+    call = with_id(skill_call("craft:spec"))
+    assert_denied(run_hook(tmp_path, "craft:build", [call, failed(call)]))
+
+
+def test_typed_command_without_a_slash_counts(tmp_path: Path) -> None:
+    """A command tag without a leading `/` names the step too."""
+    assert_denied(run_hook(tmp_path, "craft:build", [user_text(TYPED_SPEC)]))
 
 
 def test_plugin_runs_the_hook_before_each_skill() -> None:
