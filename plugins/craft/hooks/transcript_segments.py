@@ -435,23 +435,24 @@ def add_replies(segments: list[Segment], transcript: Path) -> None:
         segment.add_reply(stamp, model)
 
 
+def time_span(path: Path) -> tuple[str | None, str | None]:
+    """Return the first and the last timestamp of a transcript, or None for each."""
+    stamps = sorted(str(e["timestamp"]) for e in entries(path) if e.get("timestamp"))
+    return (stamps[0], stamps[-1]) if stamps else (None, None)
+
+
 def add_subagent(segments: list[Segment], path: Path, links: dict[str, str]) -> None:
     """Add a subagent transcript to the segment whose `Agent` call started it.
 
     Without a link, it goes to the segment that was running at its first line.
     """
     agent_id = path.stem.removeprefix("agent-")
-    stamps = sorted(s for s in (e.get("timestamp") for e in entries(path)) if s)
-    first = stamps[0] if stamps else None
+    first, last = time_span(path)
     call = links.get(agent_id)
     owner = next((s for s in segments if call in s.agent_calls), None)
     owner = owner or segment_at(segments, first)
-    subagent = Subagent(
-        agent_id=agent_id,
-        role=owner.agent_calls.get(call) if call is not None else None,
-        started_at=first,
-        ended_at=stamps[-1] if stamps else None,
-    )
+    role = owner.agent_calls.get(call) if call is not None else None
+    subagent = Subagent(agent_id, role, started_at=first, ended_at=last)
     for _, model, usage in usage_by_reply(path).values():
         add_usage(subagent.tokens, model, usage)
     owner.subagents.append(subagent)
