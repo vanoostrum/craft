@@ -94,7 +94,7 @@ def test_a_quoted_verdict_line_is_not_a_round(tmp_path: Path) -> None:
         "> FAIL — 1 blocking, 0 non-blocking\n\nFixed.",
         review("PASS — 0 blocking, 0 non-blocking (follow-up review)"),
     )
-    assert out["values"]["Rounds until PASS"] == 2  # noqa: PLR2004
+    assert out["values"]["Rounds until PASS"] == 2  # noqa: PLR2004 - FAIL, then PASS.
 
 
 def test_one_comment_counts_once(tmp_path: Path) -> None:

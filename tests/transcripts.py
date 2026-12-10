@@ -157,7 +157,7 @@ def run_hook(
         "cwd": str(cwd),
         "hook_event_name": event,
     }
-    subprocess.run(  # noqa: S603
+    subprocess.run(  # noqa: S603 - runs the hook under test.
         [sys.executable, str(hook)],
         input=json.dumps(payload),
         text=True,

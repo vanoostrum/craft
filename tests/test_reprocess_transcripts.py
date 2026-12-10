@@ -98,7 +98,7 @@ def gcloud_calls(tmp_path: Path) -> list[str]:
     return log.read_text("utf-8").splitlines() if log.exists() else []
 
 
-def make_old(data: dict[str, Any], **changes: Any) -> dict[str, Any]:  # noqa: ANN401
+def make_old(data: dict[str, Any], **changes: Any) -> dict[str, Any]:  # noqa: ANN401 - any metadata value.
     """Return metadata as a hook before CRAFT-72 wrote it: without the new fields."""
     segments = [
         {key: value for key, value in segment.items() if key not in NEW_FIELDS}

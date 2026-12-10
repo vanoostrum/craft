@@ -224,7 +224,7 @@ def test_an_unknown_name_lists_the_rubric_names(tmp_path: Path) -> None:
 def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
     """`rubric=_example` is an unknown name."""
     write_file(tmp_path, "custom/_example.md", GOOD)
-    assert run("find", "_example", tmp_path).returncode == 2  # noqa: PLR2004
+    assert run("find", "_example", tmp_path).returncode == 2  # noqa: PLR2004 - the usage exit code.
 
 
 # Criterion 5: the Review rubric.

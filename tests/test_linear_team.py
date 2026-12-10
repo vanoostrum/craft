@@ -98,12 +98,12 @@ class FakeLinear:
             return {"errors": [{"message": f"unknown operation {operation}"}]}
         return handler(variables)
 
-    def op_Teams(self, _: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_Teams(self, _: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """List the teams."""
         nodes = [{"id": t["id"], "key": t["key"]} for t in self.teams.values()]
         return {"data": {"teams": {"nodes": nodes}}}
 
-    def op_CreateTeam(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateTeam(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Create a team with Linear's default states, within the plan limit."""
         if len(self.teams) >= self.team_limit:
             message = "You have reached the limit of teams allowed in your plan."
@@ -112,7 +112,7 @@ class FakeLinear:
         team = self.add_team(variables["input"]["key"], LINEAR_DEFAULT_STATES)
         return {"data": {"teamCreate": {"team": {"id": team["id"]}}}}
 
-    def op_TeamSetup(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_TeamSetup(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Return a team's states and labels."""
         team = self.teams[variables["id"]]
         labels = [{"name": n} for n in team["labels"]]
@@ -124,14 +124,14 @@ class FakeLinear:
         }
         return {"data": {"team": data}}
 
-    def op_UpdateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_UpdateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Change a state; Linear refuses changes to its reserved states."""
         if self.state(variables["id"])["type"] in {"duplicate", "triage"}:
             return {"errors": [{"message": "unable to update reserved state"}]}
         self.state(variables["id"]).update(variables["input"])
         return {"data": {"workflowStateUpdate": {"success": True}}}
 
-    def op_CreateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a state to a team."""
         given = variables["input"]
         self.teams[given["teamId"]]["states"].append(
@@ -144,14 +144,14 @@ class FakeLinear:
         )
         return {"data": {"workflowStateCreate": {"success": True}}}
 
-    def op_CreateProject(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateProject(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a project to the given teams."""
         given = variables["input"]
         for team_id in given["teamIds"]:
             self.teams[team_id]["projects"].append(given["name"])
         return {"data": {"projectCreate": {"success": True}}}
 
-    def op_CreateLabel(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateLabel(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a label to a team."""
         given = variables["input"]
         self.teams[given["teamId"]]["labels"].append(given["name"])
