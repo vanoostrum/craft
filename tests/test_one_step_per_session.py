@@ -12,6 +12,7 @@ import pytest
 
 from tests.skill_text import rules_bullet, section, skill
 from tests.test_require_bstack import skill_call, slash_command
+from tests.transcripts import call_result, tool_call
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "one_step_per_session.py"
@@ -138,11 +139,29 @@ def test_broken_lines_are_skipped(tmp_path: Path) -> None:
     assert_denied(run_call(call))
 
 
-def test_slash_command_in_text_blocks_counts(tmp_path: Path) -> None:
-    """A typed command counts when the user message holds a list of text blocks."""
+@pytest.mark.parametrize(
+    "before", [[], ["not an object", 7]], ids=["text block", "non-objects first"]
+)
+def test_slash_command_in_text_blocks_counts(tmp_path: Path, before: list[Any]) -> None:
+    """A typed command counts in text blocks, also after blocks that are no object."""
     block = {"type": "text", "text": "<command-name>/craft:spec</command-name>"}
-    entry = {"type": "user", "message": {"content": [block]}}
+    entry = {"type": "user", "message": {"content": [*before, block]}}
     assert_denied(run_hook(tmp_path, "craft:build", [entry]))
+
+
+TYPED_SPEC = "<command-name>craft:spec</command-name>"
+
+
+def test_failed_spec_call_still_makes_a_spec_session(tmp_path: Path) -> None:
+    """A Skill call of craft:spec that returned an error still makes a spec session."""
+    call = tool_call(1, "call-1", "Skill", {"skill": "craft:spec"})
+    failed = call_result(2, "call-1", "Unknown skill", error=True)
+    assert_denied(run_hook(tmp_path, "craft:build", [call, failed]))
+
+
+def test_typed_command_without_a_slash_counts(tmp_path: Path) -> None:
+    """A command tag without a leading `/` names the step too."""
+    assert_denied(run_hook(tmp_path, "craft:build", [user_text(TYPED_SPEC)]))
 
 
 def test_plugin_runs_the_hook_before_each_skill() -> None:

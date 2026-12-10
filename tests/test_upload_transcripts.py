@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from tests.skill_text import flow_steps, load_script
 from tests.transcripts import (
     HOOK,
     HOOKS,
@@ -236,32 +237,25 @@ def test_session_without_a_step_uploads_nothing(
     assert_skipped(tmp_path)
 
 
-@pytest.mark.parametrize(
-    "step",
-    [
-        "brainstorm",
-        "setup",
-        "plan",
-        "spec",
-        "design",
-        "build",
-        "review",
-        "merge",
-        "next",
-    ],
-)
+@pytest.mark.parametrize("step", flow_steps())
 def test_each_step_skill_starts_a_segment(
     tmp_path: Path, project: Path, step: str
 ) -> None:
-    """Each of the nine craft steps starts a segment with its step name."""
+    """Each step of the **Flow** table starts a segment with its step name."""
     session = tmp_path / "step.jsonl"
-    write_jsonl(
-        session, [in_dir(project, reply(1, "m1", OPUS, 9, skill(f"craft:{step}")))]
-    )
+    write_jsonl(session, [in_dir(project, reply(1, "m1", OPUS, 9, skill(step)))])
     run_hook(configured_env(tmp_path), session, project)
     wait_for_uploads(tmp_path, 1)
 
-    assert [s["step"] for s in metadata(tmp_path)["segments"]] == [step]
+    assert [s["step"] for s in metadata(tmp_path)["segments"]] == [
+        step.removeprefix("craft:")
+    ]
+
+
+def test_hooks_list_the_steps_of_the_flow_table() -> None:
+    """`STEPS`, the hooks' one list of step skills, names the **Flow** table's steps."""
+    lines = load_script(HOOKS / "transcript_lines.py")
+    assert set(lines.STEPS) == set(flow_steps())
 
 
 @pytest.mark.parametrize("name", ["sous:build", "factory-build", "factory:build"])
@@ -296,6 +290,28 @@ def test_slash_command_starts_a_segment(
         ("build", "CRAFT-12"),
     ]
     assert segments[1]["tokens"] == tokens(SONNET, 20, 1)
+
+
+def test_slash_command_in_text_blocks_starts_a_segment(
+    tmp_path: Path, project: Path, outside: Path
+) -> None:
+    """A typed step in a list of text blocks counts, after blocks that are no object."""
+    typed = slash_command(2, "craft:build", "CRAFT-12")
+    text = {"type": "text", "text": typed["message"]["content"]}
+    typed["message"]["content"] = ["not an object", 7, text]
+    session = tmp_path / "local.jsonl"
+    write_jsonl(
+        session,
+        [
+            in_dir(project, typed),
+            reply(3, "m2", SONNET, 20, {"type": "text", "text": "Building."}),
+        ],
+    )
+    run_hook(configured_env(tmp_path), session, outside)
+    wait_for_uploads(tmp_path, 1)
+
+    segments = metadata(tmp_path)["segments"]
+    assert [(s["step"], s["ticket"]) for s in segments] == [("build", "CRAFT-12")]
 
 
 def test_other_slash_commands_are_no_step(tmp_path: Path, project: Path) -> None:
@@ -776,14 +792,15 @@ def test_lines_out_of_order_give_no_negative_gap(tmp_path: Path, project: Path) 
 
 
 def plugin_copy(tmp_path: Path, manifest: str | None) -> Path:
-    """Copy the hook into a plugin folder whose `plugin.json` holds `manifest`.
+    """Copy the hooks into a plugin folder whose `plugin.json` holds `manifest`.
 
     With None, the plugin has no `plugin.json`. Return the copied hook.
     """
     root = tmp_path / "plugin"
     (root / "hooks").mkdir(parents=True, exist_ok=True)
+    for module in HOOKS.glob("*.py"):
+        (root / "hooks" / module.name).write_bytes(module.read_bytes())
     hook = root / "hooks" / HOOK.name
-    hook.write_bytes(HOOK.read_bytes())
     set_manifest(hook, manifest)
     return hook
 

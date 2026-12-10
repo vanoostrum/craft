@@ -14,23 +14,18 @@ Without a readable transcript the hook cannot tell, so it allows the call.
 """
 
 import json
-import re
 import sys
 from pathlib import Path
-from typing import Any
 
-SPEC_STEP = "craft:spec"
-BUILD_STEPS = ("craft:build", "craft:review", "craft:merge")
-STEPS = (
-    "craft:brainstorm",
-    "craft:setup",
-    "craft:plan",
+from transcript_lines import (
+    BUILD_STEPS,
     SPEC_STEP,
-    "craft:design",
-    *BUILD_STEPS,
-    "craft:next",
+    deny,
+    entries,
+    first_step_call,
+    typed_commands,
 )
-SLASH_COMMAND = re.compile(r"<command-name>/([^<]+)</command-name>")
+
 REASON = (
     "This session ran craft:spec, so it does not run craft:build, craft:review, "
     "or craft:merge. Run craft:next instead: it starts the build in a new "
@@ -38,56 +33,24 @@ REASON = (
 )
 
 
-def typed_step(entry: dict[str, Any]) -> str | None:
-    """Return the step skill that a user entry types as a slash command."""
-    content = (entry.get("message") or {}).get("content")
-    if isinstance(content, str):
-        texts = [content]
-    else:
-        texts = [
-            block.get("text") or ""
-            for block in content or []
-            if isinstance(block, dict) and block.get("type") == "text"
-        ]
-    for text in texts:
-        for name in SLASH_COMMAND.findall(text):
-            if name in STEPS:
-                return str(name)
-    return None
+def typed_build_step(transcript: Path) -> bool:
+    """Return whether the owner typed a build step anywhere in the session."""
+    return any(
+        name in BUILD_STEPS
+        for entry in entries(transcript)
+        for name, _ in typed_commands(entry)
+    )
 
 
-def called_steps(entry: dict[str, Any]) -> list[str]:
-    """Return the step skills that an assistant entry loads with the Skill tool."""
-    content = (entry.get("message") or {}).get("content")
-    if not isinstance(content, list):
-        return []
-    return [
-        name
-        for block in content
-        if isinstance(block, dict)
-        and block.get("type") == "tool_use"
-        and block.get("name") == "Skill"
-        and (name := (block.get("input") or {}).get("skill")) in STEPS
-    ]
+def spec_session(transcript: Path) -> bool:
+    """Return whether the session's step is `craft:spec`.
 
-
-def session_step(transcript: Path) -> str | None:
-    """Return the session's step: its first step skill, or a typed build step."""
-    step = None
-    for line in transcript.read_text(encoding="utf-8").splitlines():
-        try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("type") == "user":
-            typed = typed_step(entry)
-            if typed is not None and (step is None or typed in BUILD_STEPS):
-                step = typed
-        elif entry.get("type") == "assistant" and step is None:
-            step = next(iter(called_steps(entry)), None)
-    return step
+    Its step is its first step call, unless the owner typed a build step.
+    """
+    first = first_step_call(transcript)
+    return (
+        first is not None and first[0] == SPEC_STEP and not typed_build_step(transcript)
+    )
 
 
 def main() -> None:
@@ -97,16 +60,8 @@ def main() -> None:
     if skill not in BUILD_STEPS:
         return
     transcript = Path(call.get("transcript_path") or "")
-    if not transcript.is_file() or session_step(transcript) != SPEC_STEP:
-        return
-    decision = {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": REASON,
-        },
-    }
-    sys.stdout.write(json.dumps(decision) + "\n")
+    if transcript.is_file() and spec_session(transcript):
+        deny(REASON)
 
 
 if __name__ == "__main__":

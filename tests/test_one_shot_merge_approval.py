@@ -66,29 +66,38 @@ def test_sentence_names_the_plan_pr() -> None:
 
 # Criterion 2 and Review focus 1: recording, and the bare "approve".
 def test_plan_records_the_merge_approval() -> None:
-    """The plan ticket gets the approval comment with the message id."""
+    """The plan records the sentence as **The gate** in `craft:rules` says."""
     text = plan_merge_approval()
-    assert RECORDED in text
-    assert "id of the owner's message" in text
+    assert "the plan gate is approved. Record it as **The gate** in" in text
 
 
-def test_rf1_bare_approve_asks_once_and_waits() -> None:
-    """RF1: a bare approve or 👍 asks once for the sentence, and waits for it."""
+def test_rf1_bare_approve_approves_the_plan_and_waits() -> None:
+    """RF1: a bare approve or 👍 approves the plan, asks for the sentence, and waits."""
     text = plan_merge_approval()
-    assert 'bare "approve" or 👍' in text
-    assert "ask once" in text
-    assert ASKED in text
-    assert "Do not ask again" in text
+    assert 'bare "approve" or 👍, the plan is approved' in text
+    assert "ask for the sentence as **The gate** in `craft:rules` says" in text
     assert "Wait for the sentence before **After approval**" in text
 
 
-def test_rules_gate_names_the_merge_approval() -> None:
-    """The gate rule says a one-shot plan gate is approved by the sentence too."""
+def test_rules_gate_holds_the_merge_approval() -> None:
+    """**The gate** holds the merge approval handling once, for both kinds of plan."""
     gate = rules_bullet("The gate")
-    assert RECORDED in gate
     assert (
-        "as **Merge approval** in `craft:plan` says, or as step 8 of **Codebase "
-        "scope** in `craft:review` says for a cleanup plan."
+        "At a one-shot plan gate, and after the end message of a codebase review "
+        "for a cleanup plan, the owner's reply with the merge approval sentence is "
+        "the merge approval."
+    ) in gate
+    assert RECORDED in gate
+    assert "id of the owner's message" in gate
+    assert "At a plan gate, it approves the gate too." in gate
+    assert 'bare "approve" or 👍 instead, ask once' in gate
+    assert ASKED in gate
+    assert "Do not ask again" in gate
+    assert "say what differs, and wait for the right one" in gate
+    assert (
+        "What each step does next is in **Merge approval** in `craft:plan`, step 8 "
+        "of **Codebase scope** in `craft:review`, and **A missing merge approval** "
+        "in `craft:next`."
     ) in gate
 
 
@@ -212,14 +221,15 @@ def test_notice_ends_with_merge_for_an_escalated_merge() -> None:
     assert "does not move an escalated merge on" in notice
 
 
-def test_rules_and_readme_say_only_merge_moves_an_escalated_merge() -> None:
-    """Rules item 5 and the README name "merge" in the build thread, not "fixed"."""
-    item = rules_one_shot().split("5. **Needs human notice.**", 1)[1].split("\n6. ")[0]
+def test_readme_says_only_merge_moves_an_escalated_merge() -> None:
+    """The README names "merge" in the build thread, not "fixed".
+
+    Step 4 of `craft:next` holds the rule, as the test above checks.
+    """
     readme = section((ROOT / "README.md").read_text(encoding="utf-8"), "One-shot mode")
-    for text in (item, readme):
-        assert '"merge" in its build thread' in text
-        assert COMMAND in text
-        assert 'not with "fixed" or a change in Linear' in text
+    assert '"merge" in its build thread' in readme
+    assert COMMAND in readme
+    assert 'not with "fixed" or a change in Linear' in readme
 
 
 # Criterion 8: rules say which approval, and where it comes from.
@@ -253,7 +263,10 @@ def test_missing_merge_approval_is_asked_once_in_the_notice() -> None:
 def test_recorded_approval_resumes_waiting_merges() -> None:
     """Once recorded, craft:next sends waiting merges back to In Review."""
     resume = next_item("Resume")
-    assert "gets the merge approval sentence from the owner posts" in resume
+    assert (
+        "gets the merge approval sentence from the owner records it as **The gate** "
+        "in `craft:rules` says"
+    ) in resume
     assert "**In Review**" in resume
     assert "`Run craft:merge on <key>.`" in resume
 

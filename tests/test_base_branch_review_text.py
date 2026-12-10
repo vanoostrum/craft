@@ -35,6 +35,11 @@ def review_step() -> str:
     return before_task(step(skill("review"), "Review in a fresh agent."))
 
 
+def copy_step() -> str:
+    """Return the step **Copy the base rules.** of `craft:review`."""
+    return step(skill("review"), "Copy the base rules.")
+
+
 # Criterion 4: `craft:review` **Steps** and **Review in a fresh agent**.
 
 
@@ -61,11 +66,14 @@ def test_the_rule_files_are_the_base_branch_copies() -> None:
 def test_the_step_runs_the_script_and_gives_its_paths() -> None:
     """Criterion 4: the step runs `base_rules.py`, never the PR branch copies."""
     assert (
-        "First run `python3 <review>/scripts/base_rules.py <base branch> "
-        "<scratch>/base`: it writes `docs/engineering.md` and `CLAUDE.md` of the "
-        "latest commit of the base branch, and prints the path of each copy or its "
-        "skip. Give the reviewer the paths it prints, also the path of the base copy "
-        "of `CLAUDE.md`, and never the PR branch copies." in review_step()
+        "Run `python3 <review>/scripts/base_rules.py <base branch> <scratch>/base`. "
+        "It writes `docs/engineering.md` and `CLAUDE.md` of the latest commit of the "
+        "base branch, and prints the path of each copy or its skip." in copy_step()
+    )
+    assert (
+        "Give the reviewer the paths that **Copy the base rules** printed, also the "
+        "path of the base copy of `CLAUDE.md`, and never the PR branch copies."
+        in review_step()
     )
 
 
@@ -76,11 +84,11 @@ def test_a_script_failure_runs_it_once_more_then_stops() -> None:
         "`🤖 review: failed — could not read the base branch rules: <reason>` on "
         "the ticket, tell the owner in chat, and stop. The ticket stays in "
         '**In Review**, and the owner\'s "review" loads `craft:review` again.'
-        in review_step()
+        in copy_step()
     )
     assert (
         "Do not read the PR branch copies instead. This is not a failed attempt."
-        in review_step()
+        in copy_step()
     )
 
 
@@ -195,7 +203,7 @@ def test_read_the_rules_names_the_base_branch_copy() -> None:
         "`craft:review` gives the fresh reviewer the absolute path of each of these "
         "files, with `<rules>` written out as the base directory of `craft:rules`, "
         "because the subagent does not know `<rules>`, and with `docs/engineering.md` "
-        "as the base branch holds it, as **Review in a fresh agent** in "
+        "as the base branch holds it, as **Copy the base rules** in "
         "`craft:review` says." in text
     )
 
@@ -274,5 +282,5 @@ def test_a_one_shot_script_failure_moves_the_ticket_to_needs_human() -> None:
     assert (
         "For `mode=one-shot`, move the ticket to **Needs human** instead, send the "
         "Needs human notice from `craft:next` in place of the chat message, and run "
-        "`craft:next`." in review_step()
+        "`craft:next`." in copy_step()
     )

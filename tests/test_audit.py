@@ -821,12 +821,10 @@ def test_the_proposal_ticket() -> None:
     assert "`Measure: <rubric> | <rubric version> | <item>`" in text
     assert "`Value at proposal: <value> (<Judged> judged)`" in text
     assert (
-        '"note: The acceptance criteria name no findings. The examples stay in the '
-        "`## Evidence` section of this ticket, which links the audit report. The PR "
-        "(its title, its body, every comment, and every commit), the branch name, and "
-        "every repo file, tests and fixtures too, quote only craft's skill text and "
-        'summary numbers."'
+        "`## Steering`: the same lines as the `## Steering` of a **Reviewer case "
+        "ticket** in **Escapes**, with the same note from `docs/adr/0009`."
     ) in text
+    assert REVIEWER_CASE_NOTE not in text
 
 
 def test_proposals_stay_in_linear_and_change_only_craft() -> None:

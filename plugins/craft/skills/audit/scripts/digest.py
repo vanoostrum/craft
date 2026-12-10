@@ -23,9 +23,10 @@ import gzip
 import json
 import sys
 from collections.abc import Iterator
-from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from escapes import usage, when
 
 INPUT_CAP = 500
 RESULT_CAP = 300
@@ -78,9 +79,9 @@ def in_span(line: dict[str, Any], span: list[str]) -> bool:
     """Return whether a line falls in the span, or there is no span."""
     if not span:
         return True
-    start, end = (datetime.fromisoformat(stamp) for stamp in span)
+    start, end = (when(stamp) for stamp in span)
     stamp = line.get("timestamp")
-    return stamp is not None and start <= datetime.fromisoformat(stamp) <= end
+    return stamp is not None and start <= when(stamp) <= end
 
 
 def main(argv: list[str]) -> int:
@@ -90,8 +91,7 @@ def main(argv: list[str]) -> int:
     if args[:1] == ["--result-cap"] and len(args) > 1 and args[1].isdigit():
         result_cap, args = int(args[1]), args[2:]
     if len(args) not in (1, 3):
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
+        return usage(__doc__)
     with gzip.open(Path(args[0]), "rt", encoding="utf-8") as transcript:
         for raw in transcript:
             line = json.loads(raw) if raw.strip() else {}

@@ -57,18 +57,17 @@ and fail is worse than partial, partial worse than pass), or `no data` when a
 value is not a number or a result, or does not judge the craft process.
 """
 
-import json
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from escapes import read, usage
 from scores import (
     ALL,
     DASH,
     NO_RUBRIC,
-    SEPARATOR,
-    cells,
+    score_rows,
     table_header,
     table_row,
     version_order,
@@ -131,19 +130,8 @@ class Row:
 
 def rows(text: str) -> list[Row]:
     """Return the rows of the `## Scores` table in `text`, in table order."""
-    if "\n## Scores\n" in f"\n{text}":
-        text = f"\n{text}".split("\n## Scores\n", 1)[1].split("\n## ", 1)[0]
     found: list[Row] = []
-    names: list[str] | None = None
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line.startswith("|") or SEPARATOR.match(line):
-            continue
-        values = cells(line)
-        if names is None:
-            names = values
-            continue
-        row = dict(zip(names, values, strict=False))
+    for row in score_rows(text):
         try:
             found.append(
                 Row(
@@ -265,6 +253,35 @@ def at_or_after(version: str, release: str) -> bool:
     return max((version, release), key=version_order) == version
 
 
+def per_version_value(per_version: list[Row], released: object) -> str:
+    """Return the newest per-version value, at or after the release when released."""
+    if released is not None:
+        release = release_version(released)
+        per_version = [
+            row for row in per_version if at_or_after(row.craft_version, release)
+        ]
+        if not per_version:
+            return f"{NO_DATA} (no result since release)"
+    newest = max(per_version, key=lambda row: version_order(row.craft_version))
+    return newest.value
+
+
+def version_rows(now: list[Row], rubric: str, version: str) -> list[Row] | None:
+    """Return the rows of a rubric version, or None when the rubric changed version."""
+    of_rubric = [row for row in now if row.rubric == rubric]
+    same = [row for row in of_rubric if row.rubric_version == version]
+    return None if of_rubric and not same else same
+
+
+def item_value(matching: list[Row], released: object) -> str:
+    """Return the value of an item's rows: per craft version, else audit-wide."""
+    per_version = [row for row in matching if row.per_version]
+    if per_version:
+        return per_version_value(per_version, released)
+    audit_wide = [row for row in matching if row.craft_version == ALL]
+    return audit_wide[0].value if audit_wide else NO_DATA
+
+
 def value_now(proposal: dict[str, object], now: list[Row], ran: set[str]) -> str:
     """Return the Value now of one earlier proposal."""
     rubric, version, item = (
@@ -274,25 +291,10 @@ def value_now(proposal: dict[str, object], now: list[Row], ran: set[str]) -> str
     )
     if rubric != NO_RUBRIC and rubric not in ran:
         return "no data (rubric not run)"
-    of_rubric = [row for row in now if row.rubric == rubric]
-    same = [row for row in of_rubric if row.rubric_version == version]
-    if of_rubric and not same:
+    same = version_rows(now, rubric, version)
+    if same is None:
         return "no data (rubric version changed)"
-    matching = [row for row in same if row.item == item]
-    per_version = [row for row in matching if row.per_version]
-    if per_version:
-        released = proposal["released"]
-        if released is not None:
-            release = release_version(released)
-            per_version = [
-                row for row in per_version if at_or_after(row.craft_version, release)
-            ]
-            if not per_version:
-                return f"{NO_DATA} (no result since release)"
-        newest = max(per_version, key=lambda row: version_order(row.craft_version))
-        return newest.value
-    audit_wide = [row for row in matching if row.craft_version == ALL]
-    return audit_wide[0].value if audit_wide else NO_DATA
+    return item_value([row for row in same if row.item == item], proposal["released"])
 
 
 def moved_value(before: object, now: str, *, check: bool) -> str:
@@ -358,12 +360,11 @@ def main(argv: list[str]) -> int:
         return 0
     if args[:2] == ["moved", "--ran"] and len(args) == 5:  # noqa: PLR2004 - the usage.
         ran = {name.strip() for name in args[2].split(",") if name.strip()}
-        proposals = json.loads(Path(args[3]).read_text(encoding="utf-8"))
+        proposals = read(args[3])
         now = rows(Path(args[4]).read_text(encoding="utf-8"))
         sys.stdout.write(moved(proposals, now, ran))
         return 0
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
+    return usage(__doc__)
 
 
 if __name__ == "__main__":

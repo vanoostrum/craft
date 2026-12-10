@@ -51,6 +51,7 @@ def test_check_the_findings_sits_between_review_and_post() -> None:
     """Criterion 2: the steps run in this order in `craft:review`."""
     steps = section(skill("review"), "Steps")
     order = [
+        "**Copy the base rules.**",
         "**Review in a fresh agent.**",
         "**Check the findings.**",
         "**Post the review**",
@@ -60,7 +61,7 @@ def test_check_the_findings_sits_between_review_and_post() -> None:
     positions = [steps.index(name) for name in order]
     assert positions == sorted(positions)
     numbers = [re.search(rf"\n(\d+)\. {re.escape(name)}", steps) for name in order]
-    assert [int(m.group(1)) for m in numbers if m] == [2, 3, 5, 6, 7]
+    assert [int(m.group(1)) for m in numbers if m] == [2, 3, 4, 6, 7, 8]
 
 
 def test_check_the_findings_starts_one_checker_with_its_inputs() -> None:
@@ -105,7 +106,7 @@ def test_post_the_review_posts_the_checked_review() -> None:
     """Criterion 2: **Post the review** posts the review that the check wrote."""
     text = section(skill("review"), "Steps")
     assert (
-        "5. **Post the review** that **Check the findings** and **File pre-existing "
+        "6. **Post the review** that **Check the findings** and **File pre-existing "
         "findings** wrote as a PR comment." in text
     )
 

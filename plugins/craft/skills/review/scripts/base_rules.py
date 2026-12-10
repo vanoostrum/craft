@@ -31,7 +31,7 @@ class GitError(Exception):
 def git(*args: str) -> str:
     """Run git in the current folder and return its output."""
     result = subprocess.run(  # noqa: S603 - runs git with fixed commands.
-        ["git", *args],  # noqa: S607
+        ["git", *args],  # noqa: S607 - git is on PATH in every session.
         capture_output=True,
         text=True,
         check=False,

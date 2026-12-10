@@ -18,6 +18,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from escapes import run_command, usage
+
 RUBRICS = Path(__file__).resolve().parents[1] / "rubrics"
 KINDS = ("Check", "Measure", "Escape")
 APPLIES_TO = "tickets with a spec"
@@ -60,31 +62,32 @@ def fields(text: str) -> dict[str, str]:
     return {key: value.strip() for key, value in FIELD.findall(text)}
 
 
+def require(ok: object, message: str) -> None:
+    """Raise `RubricError` with `message` unless `ok`."""
+    if not ok:
+        raise RubricError(message)
+
+
 def parse_item(block: str) -> Item:
     """Return one item from its `### <name>` block."""
     name, _, body = block.partition("\n")
     name = name.strip()
     lines = fields(body)
-    kind = lines.get("Kind")
-    if kind not in KINDS:
-        message = f"item {name!r}: Kind must be one of {', '.join(KINDS)}"
-        raise RubricError(message)
+    kind = lines.get("Kind", "")
+    require(kind in KINDS, f"item {name!r}: Kind must be one of {', '.join(KINDS)}")
     for key in ("Reads", "Score"):
-        if key not in lines:
-            message = f"item {name!r}: no {key}: line"
-            raise RubricError(message)
+        require(key in lines, f"item {name!r}: no {key}: line")
     per = lines.get("Per")
-    if per is not None and (kind != "Check" or per != PER_VERSION):
-        message = f"item {name!r}: Per: {PER_VERSION} is only for a Check"
-        raise RubricError(message)
-    if kind == "Check":
-        for key in CHECK_LINES:
-            if key not in lines:
-                message = f"item {name!r}: a Check needs a {key}: line"
-                raise RubricError(message)
-    if kind == "Measure" and not SCRIPT.search(lines["Score"]):
-        message = f"item {name!r}: a Measure names its script in Score:"
-        raise RubricError(message)
+    require(
+        per is None or (kind == "Check" and per == PER_VERSION),
+        f"item {name!r}: Per: {PER_VERSION} is only for a Check",
+    )
+    for key in CHECK_LINES if kind == "Check" else ():
+        require(key in lines, f"item {name!r}: a Check needs a {key}: line")
+    require(
+        kind != "Measure" or SCRIPT.search(lines["Score"]),
+        f"item {name!r}: a Measure names its script in Score:",
+    )
     means = parse_aggregate(name, kind, lines)
     return Item(name, kind, per_version=per is not None, means=means)
 
@@ -110,6 +113,23 @@ def parse_aggregate(name: str, kind: str, lines: dict[str, str]) -> tuple[str, .
     return tuple(means)
 
 
+def parse_items(items: str, phase: str) -> tuple[Item, ...]:
+    """Return the items of the `## Items` section, with at most one Escape."""
+    blocks = items.split("\n## ", 1)[0].split("\n### ")[1:]
+    require(blocks, "no items under `## Items`")
+    parsed = tuple(parse_item(block) for block in blocks)
+    escapes = [item.name for item in parsed if item.kind == "Escape"]
+    require(
+        len(escapes) <= 1,
+        f"a rubric has at most one Escape item, not {', '.join(escapes)}",
+    )
+    require(
+        not (escapes and phase == "custom"),
+        "a custom rubric has no Escape item: an escape traces to a phase",
+    )
+    return parsed
+
+
 def parse(path: Path) -> Rubric:
     """Return the rubric in a file, or raise `RubricError`."""
     text = path.read_text(encoding="utf-8")
@@ -118,41 +138,24 @@ def parse(path: Path) -> Rubric:
         message = "no title line `# <Name> rubric`"
         raise RubricError(message)
     head, found, items = text.partition("\n## Items\n")
-    if not found:
-        message = "no `## Items` section"
-        raise RubricError(message)
+    require(found, "no `## Items` section")
     lines = fields(head)
     version = lines.get("Rubric version", "")
-    if not version.isdigit():
-        message = "no Rubric version: line with a whole number"
-        raise RubricError(message)
+    require(version.isdigit(), "no Rubric version: line with a whole number")
     phase = lines.get("Phase", "")
-    if not re.fullmatch(r"[a-z]+", phase):
-        message = "no Phase: line with a phase, such as review, or custom"
-        raise RubricError(message)
+    require(
+        re.fullmatch(r"[a-z]+", phase),
+        "no Phase: line with a phase, such as review, or custom",
+    )
     applies_to = lines.get("Applies to")
-    if applies_to not in (None, APPLIES_TO):
-        message = f"Applies to: can only be {APPLIES_TO!r}"
-        raise RubricError(message)
-    blocks = items.split("\n## ", 1)[0].split("\n### ")[1:]
-    if not blocks:
-        message = "no items under `## Items`"
-        raise RubricError(message)
-    parsed = tuple(parse_item(block) for block in blocks)
-    escapes = [item.name for item in parsed if item.kind == "Escape"]
-    if len(escapes) > 1:
-        message = f"a rubric has at most one Escape item, not {', '.join(escapes)}"
-        raise RubricError(message)
-    if escapes and phase == "custom":
-        message = "a custom rubric has no Escape item: an escape traces to a phase"
-        raise RubricError(message)
+    require(applies_to in (None, APPLIES_TO), f"Applies to: can only be {APPLIES_TO!r}")
     return Rubric(
         name=path.stem,
         title=title.group(1),
         version=version,
         phase=phase,
         applies_to=applies_to,
-        items=parsed,
+        items=parse_items(items, phase),
     )
 
 
@@ -172,31 +175,47 @@ def find(name: str, rubrics: Path = RUBRICS) -> Path:
     raise RubricError(message)
 
 
-def main(argv: list[str]) -> int:
-    """Run one command."""
-    command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
-    if command == "names" and len(args) <= 1:
-        for path in paths(*map(Path, args)):
-            sys.stdout.write(f"{path.stem}\n")
-        return 0
-    if command == "find" and len(args) in (1, 2):
+def names(args: list[str]) -> int:
+    """Print the rubrics a run judges, one per line."""
+    if len(args) > 1:
+        return usage(__doc__)
+    for path in paths(*map(Path, args)):
+        sys.stdout.write(f"{path.stem}\n")
+    return 0
+
+
+def find_command(args: list[str]) -> int:
+    """Print the path of one rubric, or an error and exit 2."""
+    if len(args) not in (1, 2):
+        return usage(__doc__)
+    try:
+        sys.stdout.write(f"{find(args[0], *map(Path, args[1:]))}\n")
+    except RubricError as error:
+        sys.stderr.write(f"rubric.py: {error}\n")
+        return 2
+    return 0
+
+
+def check(args: list[str]) -> int:
+    """Check each file; print each error, and exit 1 when one fails."""
+    if not args:
+        return usage(__doc__)
+    failed = 0
+    for arg in args:
         try:
-            sys.stdout.write(f"{find(args[0], *map(Path, args[1:]))}\n")
+            parse(Path(arg))
         except RubricError as error:
-            sys.stderr.write(f"rubric.py: {error}\n")
-            return 2
-        return 0
-    if command == "check" and args:
-        failed = 0
-        for arg in args:
-            try:
-                parse(Path(arg))
-            except RubricError as error:
-                sys.stdout.write(f"{arg}: {error}\n")
-                failed = 1
-        return failed
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
+            sys.stdout.write(f"{arg}: {error}\n")
+            failed = 1
+    return failed
+
+
+COMMANDS = {"names": names, "find": find_command, "check": check}
+
+
+def main(argv: list[str]) -> int:
+    """Run one command, or print the usage and exit 2."""
+    return run_command(COMMANDS, argv, __doc__)
 
 
 if __name__ == "__main__":

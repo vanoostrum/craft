@@ -12,6 +12,7 @@ from tests.skill_text import (
     has_profile_sections,
     item,
     reviewer_task,
+    rules_bullet,
     section,
     shared_rule_names,
     skill,
@@ -244,14 +245,15 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
     task = reviewer_task()
     assert "Read in full each engineering rule file whose path you got" in task
     assert "list it under **Files read**" in task
-    assert "a blocking finding that names the file and the rule" in task
-    assert "`(exception: <rule name>)`" in task
-    assert "its break is no finding" in task
+    assert (
+        "Report each break of a rule as the `rule` bullet of `## Build review` says."
+        in task
+    )
 
 
 def test_review_names_each_skip_in_its_step_comment() -> None:
     """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = before_task(item(skill("review"), "Review in a fresh agent."))
+    paths = item(skill("review"), "Copy the base rules.")
     assert "name each skip in the step comment" in paths
     assert "**Skips** in `craft:rules`" in paths
     assert "and also `no CLAUDE.md` when the script prints it" in paths
@@ -296,30 +298,48 @@ def test_no_skill_puts_the_engineering_rules_in_claude_md() -> None:
 # Criterion 13: the rule change ticket.
 
 
-def test_rule_change_ticket_goes_to_the_craft_project() -> None:
-    """The grill files it in **Backlog** of the Craft project, with its title."""
+def test_spec_files_a_rule_change_ticket() -> None:
+    """The grill files it as `craft:rules` says, with its reason and its link."""
     ticket = item(skill("spec"), "Rule change ticket.")
-    assert "the Linear project `Craft`, in **Backlog**" in ticket
+    assert "file a rule change ticket, as **Rule change ticket** in `craft:rules`" in (
+        ticket
+    )
     assert "also when this ticket is in another project" in ticket
-    assert "`Change <file> rule **<name>**`" in ticket
-    for part in ("proposed wording", "reason from the grill", "link to this ticket"):
-        assert part in ticket
+    assert "reason from the grill" in ticket
+    assert "a link to this ticket" in ticket
+
+
+def test_rule_change_ticket_goes_to_the_craft_project() -> None:
+    """**Rule change ticket** in `craft:rules`: Backlog, its title, its project."""
+    ticket = rules_bullet("Rule change ticket")
+    assert "in **Backlog**, titled `Change <file> rule **<name>**`" in ticket
+    assert "`engineering.md`, `profiles/<stack>.md`, or `docs/engineering.md`" in ticket
+    assert "A shared or profile rule's ticket goes into the Linear project `Craft`" in (
+        ticket
+    )
+    assert "a project rule's ticket into the project's own Linear project" in ticket
+    assert "the proposed wording" in ticket
 
 
 def test_rule_change_ticket_labels_a_profile_rule() -> None:
     """A profile rule gets the label `profile`, created when missing."""
-    ticket = item(skill("spec"), "Rule change ticket.")
-    assert "add the label `profile`" in ticket
-    assert "create the label" in ticket
-    assert "A shared rule gets no label" in ticket
+    ticket = rules_bullet("Rule change ticket")
+    assert "A profile rule's ticket has the label `profile`" in ticket
+    assert "create the label in the team when it is missing" in ticket
+    assert "Another rule's ticket has no label" in ticket
 
 
 def test_rule_change_ticket_adds_evidence_to_an_open_ticket() -> None:
-    """The rule's file and bold name are the dedupe key: no second ticket."""
-    ticket = item(skill("spec"), "Rule change ticket.")
-    assert "its file and its bold name, is the dedupe key" in ticket
-    assert "add a link to this ticket there as evidence" in ticket
-    assert "file no second ticket" in ticket
+    """Review focus 1 of CRAFT-109: one ticket per rule; no repeat on a retry."""
+    ticket = rules_bullet("Rule change ticket")
+    assert "The rule's file and bold name are the dedupe key" in ticket
+    assert "search the open tickets of the Linear project where the ticket goes" in (
+        ticket
+    )
+    assert "add a comment with the link as evidence, and file no second ticket" in (
+        ticket
+    )
+    assert "If that ticket already has the link, add nothing" in ticket
 
 
 def test_rule_tickets_live_in_the_craft_project() -> None:
