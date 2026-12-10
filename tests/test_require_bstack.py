@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
+from tests.skill_text import ROOT
 from tests.transcripts import call_result, tool_call
 
-ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "require_bstack.py"
 
 

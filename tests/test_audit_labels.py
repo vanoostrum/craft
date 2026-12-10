@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import SKILLS
+from tests.skill_text import AUDIT_SCRIPTS
 
-SCRIPT = SKILLS / "audit" / "scripts" / "labels.py"
+SCRIPT = AUDIT_SCRIPTS / "labels.py"
 LABELS = (
     "spec",
     "rule",

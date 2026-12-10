@@ -13,9 +13,13 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import SKILLS, table
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    CRAFT_CONFIG,
+    table,
+)
 
-SCRIPT = SKILLS / "audit" / "scripts" / "stacks.py"
+SCRIPT = AUDIT_SCRIPTS / "stacks.py"
 CONFIG = """# Craft config
 
 | Key | Value |
@@ -96,7 +100,7 @@ def test_stacks_none_or_missing_is_none(tmp_path: Path, config: str) -> None:
 
 def test_craft_itself_has_stacks_none(tmp_path: Path) -> None:
     """The repo's own `.claude/craft.md` gives `none` for every file."""
-    config = (SKILLS.parents[2] / ".claude" / "craft.md").read_text(encoding="utf-8")
+    config = CRAFT_CONFIG.read_text(encoding="utf-8")
     assert stacks(tmp_path, config, ["plugins/craft/skills/audit/SKILL.md"]) == ["none"]
 
 

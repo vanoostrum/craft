@@ -12,6 +12,7 @@ from tests.skill_text import (
     findings,
     follow_up_review,
     glossary_row,
+    in_order,
     item,
     numbered_step,
     reviewer_task,
@@ -121,8 +122,7 @@ def test_project_rules_format_allows_a_lesson_source_and_orders_sections() -> No
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "`Source: lesson, <PR URL>` for a rule from a lesson" in text
     order = ["`## <topic>`", "`## Lessons`", "`## Metrics`", "`## In CLAUDE.md`"]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 # Criterion 2: **Fix** in `craft:build` adds an entry.
@@ -318,8 +318,7 @@ def test_write_step_sits_between_the_gate_and_ci() -> None:
         "4. **Merge.**",
         "5. **File the lessons.**",
     ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 def test_write_step_writes_each_rule_that_is_not_gone() -> None:

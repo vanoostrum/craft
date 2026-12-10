@@ -7,8 +7,8 @@ audit, the glossary, ADR 0012, and the reviewer case format.
 """
 
 from tests.skill_text import (
+    AUDIT_SCRIPTS,
     ROOT,
-    SKILLS,
     VERIFY_SKILL,
     adr,
     after,
@@ -540,7 +540,7 @@ def test_a_reviewer_case_files_no_ticket() -> None:
 
 def script_labels() -> tuple[str, ...]:
     """Return `LABELS` of `labels.py`."""
-    labels = load_script(SKILLS / "audit" / "scripts" / "labels.py").LABELS
+    labels = load_script(AUDIT_SCRIPTS / "labels.py").LABELS
     return tuple(str(label) for label in labels)
 
 

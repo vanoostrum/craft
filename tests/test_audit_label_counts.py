@@ -6,13 +6,13 @@ The outcome words and the copied `spec` findings in `findings.md`, the
 """
 
 from tests.skill_text import (
-    RULES,
     follow_up_review,
     glossary_row,
     layout,
     numbered_step,
     section,
     skill,
+    spec_review,
 )
 
 
@@ -68,8 +68,8 @@ def test_the_layout_puts_earlier_findings_before_blocking() -> None:
 
 def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
     """Decision 3: no outcome word outside the build review."""
-    spec_review = (RULES / "spec-review.md").read_text(encoding="utf-8")
-    for text in (skill("plan"), spec_review):
+    review = spec_review()
+    for text in (skill("plan"), review):
         assert "Earlier blocking findings" not in text
 
 

@@ -13,12 +13,11 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import table
+from tests.skill_text import AUDIT_SCRIPTS, table
 
 type Json = dict[str, object]
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "scores.py"
+SCRIPT = AUDIT_SCRIPTS / "scores.py"
 HEADER = (
     "Rubric",
     "Rubric version",

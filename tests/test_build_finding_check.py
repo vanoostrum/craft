@@ -8,6 +8,7 @@ from tests.skill_text import (
     finding_check,
     follow_up_review,
     glossary_row,
+    in_order,
     item,
     layout,
     numbered_step,
@@ -58,8 +59,7 @@ def test_check_the_findings_sits_between_review_and_post() -> None:
         "**If FAIL:**",
         "**If PASS:**",
     ]
-    positions = [steps.index(name) for name in order]
-    assert positions == sorted(positions)
+    assert in_order(steps, order)
     numbers = [re.search(rf"\n(\d+)\. {re.escape(name)}", steps) for name in order]
     assert [int(m.group(1)) for m in numbers if m] == [2, 3, 4, 6, 7, 8]
 

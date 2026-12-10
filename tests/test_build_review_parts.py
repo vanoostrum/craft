@@ -6,8 +6,7 @@ from collections.abc import Callable
 import pytest
 
 from tests.skill_text import (
-    ROOT,
-    RULES,
+    GLOSSARY,
     adr,
     build_fix,
     build_review,
@@ -23,6 +22,7 @@ from tests.skill_text import (
     ripple_check,
     section,
     skill,
+    spec_review,
     table_row,
 )
 
@@ -51,7 +51,7 @@ def test_spec_and_plan_reviews_have_no_parts_and_no_labels() -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec-review.md", lambda: (RULES / "spec-review.md").read_text("utf-8")),
+        ("spec-review.md", spec_review),
         ("plan review", plan_review_step),
     ],
 )
@@ -141,8 +141,7 @@ def test_layout_lists_the_parts_in_order() -> None:
         "\n8. **Files read**",
         "\n9. The verdict line",
     ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
     assert "numbered across both lists" in text
     assert (
         "its label, its number and a link to the review that holds it, and the reason"
@@ -315,7 +314,7 @@ def test_done_report_lists_lens_findings_per_ticket() -> None:
 
 def test_glossary_defines_the_parts_and_new_duplicate() -> None:
     """The glossary has the changed terms and **New duplicate**."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    glossary = GLOSSARY.read_text(encoding="utf-8")
     assert "| New duplicate |" in glossary
     label = glossary_row("Finding label")
     assert (
@@ -367,7 +366,7 @@ def test_merge_gate_feedback_on_a_lesson_is_noted() -> None:
 
 def test_glossary_says_a_lesson_is_never_fixed() -> None:
     """The glossary entry of a non-blocking finding names the `lesson`."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    glossary = GLOSSARY.read_text(encoding="utf-8")
     line = next(
         line
         for line in glossary.splitlines()
@@ -378,7 +377,7 @@ def test_glossary_says_a_lesson_is_never_fixed() -> None:
 
 def test_functional_part_checks_the_paths_rows_everywhere() -> None:
     """Each place that lists the Functional part's checks names the Paths rows."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    glossary = GLOSSARY.read_text(encoding="utf-8")
     places = {
         "definition": build_review().split("- The **Functional part**", 1)[1],
         "layout": build_review().split("1. `### Functional part`", 1)[1],

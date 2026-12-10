@@ -17,14 +17,19 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import flow_steps, load_script
+from tests.skill_text import (
+    CI,
+    ROOT,
+    VERIFY_SKILL,
+    flow_steps,
+    load_script,
+)
 from tests.transcripts import (
     HOOK,
     HOOKS,
     KEY,
     OPUS,
     PLAN,
-    ROOT,
     SECRET,
     SESSION,
     SONNET,
@@ -553,8 +558,8 @@ def test_plugin_runs_the_hook(event: str) -> None:
     "path",
     [
         HOOK,
-        ROOT / ".github" / "workflows" / "ci.yml",
-        ROOT / ".claude" / "skills" / "verify" / "SKILL.md",
+        CI,
+        ROOT / VERIFY_SKILL,
     ],
 )
 def test_old_names_are_gone(path: Path) -> None:

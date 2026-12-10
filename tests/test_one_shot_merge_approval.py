@@ -1,11 +1,14 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A one-shot build thread merges on the owner's merge approval, or escalates."""
 
-from pathlib import Path
-
-from tests.skill_text import one_shot, rules_bullet, rules_one_shot, section, skill
-
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import (
+    ROOT,
+    one_shot,
+    rules_bullet,
+    rules_one_shot,
+    section,
+    skill,
+)
 
 SENTENCE = (
     "`Standing approval: craft may squash-merge the plan PR and each pull request"

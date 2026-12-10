@@ -18,7 +18,6 @@ import pytest
 from tests.skill_text import PLUGIN_JSON, git, origin_clone
 from tests.skill_text import RELEASE_PREP as SCRIPT
 
-ROOT = Path(__file__).resolve().parents[1]
 IDENTITY = {
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@example.invalid",

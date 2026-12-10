@@ -2,15 +2,19 @@
 """The CI workflow runs the checks, and skips the eval smoke suite, as agreed."""
 
 import re
-from pathlib import Path
 from typing import Any
 
 import yaml
 
-from tests.skill_text import CLAUDE_MD, METRIC_REPORT, table_row
+from tests.skill_text import (
+    CI,
+    CLAUDE_MD,
+    CRAFT_CONFIG,
+    METRIC_REPORT,
+    RELEASE_YML,
+    table_row,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
-CI = ROOT / ".github" / "workflows" / "ci.yml"
 EVAL_COMMAND = (
     "claude plugin eval plugins/craft --trust-plugin --no-publish "
     "--ablation none --runs 1 --max-cost-usd 1"
@@ -288,13 +292,13 @@ def test_reviewer_cases_prints_the_section_to_the_log_and_the_summary() -> None:
 
 def test_reviewer_cases_is_not_a_required_check() -> None:
     """`Required CI checks` in `.claude/craft.md` stays `checks` (docs/adr/0015)."""
-    config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
+    config = CRAFT_CONFIG.read_text(encoding="utf-8")
     assert "| Required CI checks | `checks` |" in config
 
 
 # CRAFT-305 criterion 4: every action and image is pinned.
 
-WORKFLOWS = (CI, ROOT / ".github" / "workflows" / "release.yml")
+WORKFLOWS = (CI, RELEASE_YML)
 EXACT_TAG = re.compile(r"@v\d+\.\d+\.\d+$")
 IMAGE = "ubuntu-24.04"
 

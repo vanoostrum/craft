@@ -6,7 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import ROOT
+
 SCRIPT = ROOT / ".github" / "scripts" / "eval_scores.py"
 
 

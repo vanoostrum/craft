@@ -20,6 +20,7 @@ import pytest
 
 from tests.skill_text import (
     PYPROJECT,
+    ROOT,
     commit_all,
     commit_files,
     git,
@@ -28,7 +29,6 @@ from tests.skill_text import (
 )
 from tests.transcripts import fake_env
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_metrics.py"
 BUCKET = "factory-logs"
 PREFIX = Path("vanoostrum") / "craft" / "releases"

@@ -14,10 +14,11 @@ from typing import Any
 
 import pytest
 
+from tests.skill_text import AUDIT_SCRIPTS
+
 type Json = dict[str, object]
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "build.py"
+SCRIPT = AUDIT_SCRIPTS / "build.py"
 REQUIRED = ["checks", "evals"]
 
 

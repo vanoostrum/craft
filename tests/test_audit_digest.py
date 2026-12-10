@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "digest.py"
+from tests.skill_text import AUDIT_SCRIPTS
+
+SCRIPT = AUDIT_SCRIPTS / "digest.py"
 
 
 def assistant(*content: dict[str, Any]) -> dict[str, Any]:

@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "patterns.py"
+from tests.skill_text import AUDIT_SCRIPTS
+
+SCRIPT = AUDIT_SCRIPTS / "patterns.py"
 HEADER = (
     "Rubric",
     "Rubric version",

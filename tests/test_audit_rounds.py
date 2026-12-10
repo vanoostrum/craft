@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "rounds.py"
+from tests.skill_text import AUDIT_SCRIPTS
+
+SCRIPT = AUDIT_SCRIPTS / "rounds.py"
 VALUES = (
     "Rounds until PASS",
     "Blocking per round",

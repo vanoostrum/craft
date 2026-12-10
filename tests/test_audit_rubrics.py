@@ -12,13 +12,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import AUDIT, AUDIT_SCRIPTS, subsection
 from tests.skill_text import review_rubric as review
-from tests.skill_text import subsection
 
-ROOT = Path(__file__).resolve().parents[1]
-AUDIT = ROOT / "plugins" / "craft" / "skills" / "audit"
 RUBRICS = AUDIT / "rubrics"
-SCRIPT = AUDIT / "scripts" / "rubric.py"
+SCRIPT = AUDIT_SCRIPTS / "rubric.py"
 REVIEW_ITEMS = (
     "Read in context",
     "Criteria evidence",

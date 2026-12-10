@@ -11,6 +11,8 @@ from tests.skill_text import (
     ROOT,
     RULES,
     SHARED,
+    SKILLS,
+    VERIFY_SKILL,
     after,
     build_review,
     codebase_review,
@@ -23,6 +25,7 @@ from tests.skill_text import (
     grader_passes,
     intro,
     item,
+    models,
     numbered_step,
     quoted_task,
     section,
@@ -52,7 +55,7 @@ def test_review_input_names_the_codebase_scope() -> None:
 
 def test_review_description_names_the_codebase_scope() -> None:
     """Criterion 1: the skill description says when to run the codebase scope."""
-    description = frontmatter(RULES.parent / "review" / "SKILL.md")["description"]
+    description = frontmatter(SKILLS / "review" / "SKILL.md")["description"]
     assert "scope=codebase" in description
     assert "Run craft:review scope=codebase" in description
 
@@ -579,16 +582,16 @@ def test_findings_intro_limits_the_finding_check() -> None:
 
 def test_models_has_a_finding_checker_row() -> None:
     """Criterion 23 and Places: `finding checker`, `craft:review`, `opus`."""
-    models = (RULES / "models.md").read_text(encoding="utf-8")
-    assert table_row(models, "finding checker") == (
+    text = models()
+    assert table_row(text, "finding checker") == (
         "| finding checker | `craft:review` | opus |"
     )
 
 
 def test_verify_row_names_the_codebase_scope() -> None:
     """Places: the verify subagent also runs in the codebase review."""
-    models = (RULES / "models.md").read_text(encoding="utf-8")
-    assert table_row(models, "verify") == (
+    text = models()
+    assert table_row(text, "verify") == (
         "| verify | `craft:build`, `craft:review` (codebase scope) | sonnet |"
     )
 
@@ -734,7 +737,7 @@ def test_graders_fail_a_review_without_the_finding() -> None:
 
 def test_feature_map_names_the_smoke_case() -> None:
     """Criterion 21: the verify skill's feature map has the case."""
-    verify = (ROOT / ".claude" / "skills" / "verify" / "SKILL.md").read_text("utf-8")
+    verify = (ROOT / VERIFY_SKILL).read_text("utf-8")
     row = table_row(section(verify, "Feature map"), f"`{CASE}`")
     assert "`craft:review scope=codebase`" in row
     assert "no verdict line, and no `lesson`" in row

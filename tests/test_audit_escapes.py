@@ -10,8 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "escapes.py"
+from tests.skill_text import AUDIT_SCRIPTS
+
+SCRIPT = AUDIT_SCRIPTS / "escapes.py"
 START = "2026-03-10T00:00:00Z"
 END = "2026-03-17T00:00:00Z"
 

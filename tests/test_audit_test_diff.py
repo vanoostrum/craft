@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "test_diff.py"
+from tests.skill_text import AUDIT_SCRIPTS
+
+SCRIPT = AUDIT_SCRIPTS / "test_diff.py"
 LIMIT = 40_000
 
 

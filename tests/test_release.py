@@ -3,25 +3,25 @@
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
 from tests.skill_text import (
+    CI,
+    CRAFT_CONFIG,
     RELEASE_PREP,
+    ROOT,
     glossary_row,
+    in_order,
     load_script,
     numbered_step,
     section,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
 README = ROOT / "README.md"
-CRAFT_CONFIG = ROOT / ".claude" / "craft.md"
-CI = ROOT / ".github" / "workflows" / "ci.yml"
 ADR_0003 = ROOT / "docs" / "adr" / "0003-pin-craft-to-a-release-tag.md"
 ADR_0004 = ROOT / "docs" / "adr" / "0004-main-is-the-release-branch.md"
 ADR_0005 = ROOT / "docs" / "adr" / "0005-release-from-the-owners-message.md"
@@ -146,9 +146,7 @@ def test_readme_release_steps_are_in_order() -> None:
         "release_metrics.py publish",
         "new thread",
     ]
-    places = [release.find(mark) for mark in marks]
-    assert -1 not in places, dict(zip(marks, places, strict=True))
-    assert places == sorted(places)
+    assert in_order(release, marks), marks
     assert "pyproject.toml" in release
     assert "merge commit" in release
     assert "release note" in release
@@ -219,9 +217,7 @@ def test_release_skill_steps_are_in_order() -> None:
         "**Release metrics.**",
         "**Reply.**",
     ]
-    places = [text.find(mark) for mark in marks]
-    assert -1 not in places, dict(zip(marks, places, strict=True))
-    assert places == sorted(places)
+    assert in_order(text, marks), marks
 
 
 def step(heading: str) -> str:

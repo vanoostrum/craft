@@ -13,11 +13,10 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import PLUGIN_JSON, git, origin_clone
+from tests.skill_text import PLUGIN_JSON, RELEASE_YML, ROOT, git, origin_clone
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+WORKFLOW = RELEASE_YML
 
 
 def commit_version(repo: Path, version: str) -> str:

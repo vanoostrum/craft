@@ -6,10 +6,9 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.skill_text import CLAUDE_MD, ROOT, adr, section, table_row
+from tests.skill_text import CLAUDE_MD, CRAFT_CONFIG, ROOT, adr, section, table_row
 
 PROJECT_RULES = ROOT / "docs" / "engineering.md"
-CRAFT_CONFIG = ROOT / ".claude" / "craft.md"
 RULE_SECTIONS = {
     "Skill text": [
         "One word for a concept.",

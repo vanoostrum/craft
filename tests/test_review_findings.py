@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
-    ROOT,
+    GLOSSARY,
     SKILLS,
     findings,
     follow_up_review,
@@ -342,7 +342,7 @@ def test_split_proposal_above_ten_criteria() -> None:
 
 def test_glossary_has_the_review_terms() -> None:
     """`GLOSSARY.md` names the new terms."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    glossary = GLOSSARY.read_text(encoding="utf-8")
     for term in (
         "| Finding |",
         "| Blocking finding |",

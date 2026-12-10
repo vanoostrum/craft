@@ -7,10 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import GALLERY, section, table
+from tests.skill_text import GALLERY, RULES, section, table
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "rules" / "scripts" / "gallery-shot"
+SCRIPT = RULES / "scripts" / "gallery-shot"
 
 
 # A browser that writes the screenshot and records its window size.

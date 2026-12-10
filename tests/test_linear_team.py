@@ -13,14 +13,19 @@ import threading
 from collections.abc import Iterator
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
 from typing import Any, override
 
 import pytest
 
-from tests.skill_text import LINEAR_TEAM, SKILLS, numbered_step, rules_bullet, skill
+from tests.skill_text import (
+    LINEAR_TEAM,
+    ROOT,
+    SKILLS,
+    numbered_step,
+    rules_bullet,
+    skill,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
 CRAFT_STATES = {
     "Backlog": "backlog",
     "Todo": "unstarted",

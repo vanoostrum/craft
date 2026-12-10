@@ -15,7 +15,8 @@ from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import ROOT
+
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
 HOOK = HOOKS / "upload_transcripts.py"
 SESSION = "0b1c2d3e-session"
