@@ -40,7 +40,7 @@ The step `Metric report` prints the metric report, as **Metric report** in `craf
 
 - Formatting: `uv run ruff format .`.
 - Safe lint fixes: `uv run ruff check --fix .`.
-- Ruff runs with `select = ["ALL"]`. Fix the code rather than adding an ignore. If an ignore is truly needed, scope it to one line, with a reason.
+- Ruff runs with `select = ["ALL"]`. Fix the code rather than adding an ignore. A needed ignore covers one line and gives its reason. Only `pyproject.toml` may ignore a rule for more than one line. It gives the reason in a comment. It ignores a rule that conflicts with the Ruff formatter or with another selected rule, for the whole repo. It ignores `S101` in `tests/`, because pytest checks with `assert`.
 - shellcheck comes from the `shellcheck-py` dev dependency, so no system shellcheck is needed.
 - Add dependencies with `uv add` or `uv add --dev`. Commit `uv.lock`.
 - jscpd is the one Node dev dependency, at an exact version in `package.json`. Change it with `npm install --save-dev --save-exact jscpd@<version>`. Commit `package-lock.json`.

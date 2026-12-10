@@ -19,7 +19,7 @@ Craft's project rules. The project rules win over the profile and the shared rul
 ## Hooks, scripts, and CI
 
 - **Test a hook as Claude Code runs it.** A test runs a hook as a subprocess, with its JSON on stdin, as `hooks.json` starts it. Source: `tests/test_require_bstack.py`, `pyproject.toml`.
-- **Fix the lint, do not ignore it.** Fix the code that Ruff flags. A needed ignore covers one line and gives its reason. Source: `.claude/skills/project-verify/SKILL.md`.
+- **Fix the lint, do not ignore it.** Fix the code that Ruff flags. A needed ignore covers one line and gives its reason. Only `pyproject.toml` may ignore a rule for more than one line. It gives the reason in a comment. It ignores a rule that conflicts with the Ruff formatter or with another selected rule, for the whole repo. It ignores `S101` in `tests/`, because pytest checks with `assert`. Source: `.claude/skills/project-verify/SKILL.md`.
 - **No extra tokens.** Workflows and scripts use the built-in `GITHUB_TOKEN` or the session's GitHub connection. No bot user, and no extra token. Source: `docs/adr/0005-release-from-the-owners-message.md`.
 - **Keep smoke cases in the repo and in budget.** A smoke case does not reach Linear or GitHub. The suite runs one run per case within `--max-cost-usd 1`. Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`.
 - **Keep reviewer cases in the repo.** A reviewer case does not reach Linear or GitHub, holds only synthetic code or craft's own text, and uses only free graders. Source: `docs/adr/0015-reviewer-cases-run-before-a-release.md`.
