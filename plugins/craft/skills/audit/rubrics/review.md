@@ -1,6 +1,6 @@
 # Review rubric
 
-Rubric version: 4
+Rubric version: 5
 Phase: review
 Applies to: tickets with a spec
 
@@ -60,7 +60,7 @@ Aggregate: Fixed mean, Dropped mean, Kept mean, Still open mean
 
 Kind: Check
 Per: craft version
-Reads: At the release tag `v<version>` of `vanoostrum/craft`: the hooks `plugins/craft/hooks/one_step_per_session.py` and `plugins/craft/hooks/require_bstack.py`, and the rules `plugins/craft/skills/review/SKILL.md`, `plugins/craft/skills/rules/findings.md`, and `plugins/craft/skills/rules/SKILL.md`.
+Reads: At the release tag `v<version>` of `vanoostrum/craft`: the hooks `plugins/craft/hooks/one_step_per_session.py` and `plugins/craft/hooks/require_bstack.py`, with the module `plugins/craft/hooks/transcript_lines.py` that they import, and the rules `plugins/craft/skills/review/SKILL.md`, `plugins/craft/skills/rules/findings.md`, and `plugins/craft/skills/rules/SKILL.md`.
 Score: Judged once per craft version, and shown next to the phase score, not in it. The question is: do the hooks that gate a review session do what the review rules say? A hook rule is a rule in these files that names a hook, or says that craft blocks or denies something. Behavior in a case that the rule does not name does not change the result: another way to load the same skill, a stricter reset, a command that the owner typed, or an allow when the hook cannot read its input, such as a missing transcript. `hooks/upload_transcripts.py` also runs in a review session, but it records metrics and carries no review rule, so it is not in this check. The review skill has no scripts.
 Pass: Each hook rule has a hook that enforces it in every case the rule names, and no hook blocks what a rule asks for.
 Partial: Each hook rule has a hook, and no hook blocks what a rule asks for, but at least one hook lets through a case that its rule names.

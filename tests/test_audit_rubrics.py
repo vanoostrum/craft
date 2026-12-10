@@ -239,11 +239,11 @@ def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
 
 
 def test_the_review_rubric_header() -> None:
-    """Version 4 since CRAFT-127, the review phase, tickets with a spec only."""
+    """Version 5 since CRAFT-308, the review phase, tickets with a spec only."""
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
-        "Rubric version: 4",
+        "Rubric version: 5",
         "Phase: review",
         "Applies to: tickets with a spec",
     ):
@@ -307,6 +307,7 @@ def test_process_logic_names_the_review_hooks_and_rules() -> None:
     for path in (
         "hooks/one_step_per_session.py",
         "hooks/require_bstack.py",
+        "the module `plugins/craft/hooks/transcript_lines.py` that they import",
         "skills/review/SKILL.md",
         "skills/rules/findings.md",
         "skills/rules/SKILL.md",
@@ -365,11 +366,11 @@ def line(text: str, key: str) -> str:
 
 
 def test_the_build_rubric_header() -> None:
-    """Version 1, the build phase, tickets with a spec only."""
+    """Version 2 since CRAFT-308, the build phase, tickets with a spec only."""
     text = build()
     assert text.startswith("# Build rubric\n")
     for header in (
-        "Rubric version: 1",
+        "Rubric version: 2",
         "Phase: build",
         "Applies to: tickets with a spec",
     ):
@@ -473,6 +474,7 @@ def test_build_process_logic_names_the_hooks_and_the_script() -> None:
     for path in (
         "hooks/one_step_per_session.py",
         "hooks/require_bstack.py",
+        "the module `plugins/craft/hooks/transcript_lines.py` that they import",
         "skills/rules/scripts/gallery-shot",
         "skills/build/SKILL.md",
         "skills/rules/SKILL.md",

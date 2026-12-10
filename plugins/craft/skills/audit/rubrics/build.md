@@ -1,6 +1,6 @@
 # Build rubric
 
-Rubric version: 1
+Rubric version: 2
 Phase: build
 Applies to: tickets with a spec
 
@@ -69,7 +69,7 @@ Score: `scripts/build.py` speed prints two values, each a median per craft versi
 
 Kind: Check
 Per: craft version
-Reads: At the release tag `v<version>` of `vanoostrum/craft`: the hooks `plugins/craft/hooks/one_step_per_session.py` and `plugins/craft/hooks/require_bstack.py`, the script `plugins/craft/skills/rules/scripts/gallery-shot`, and the rules `plugins/craft/skills/build/SKILL.md`, `plugins/craft/skills/rules/SKILL.md`, and `plugins/craft/skills/rules/gallery.md`.
+Reads: At the release tag `v<version>` of `vanoostrum/craft`: the hooks `plugins/craft/hooks/one_step_per_session.py` and `plugins/craft/hooks/require_bstack.py`, with the module `plugins/craft/hooks/transcript_lines.py` that they import, the script `plugins/craft/skills/rules/scripts/gallery-shot`, and the rules `plugins/craft/skills/build/SKILL.md`, `plugins/craft/skills/rules/SKILL.md`, and `plugins/craft/skills/rules/gallery.md`.
 Score: Judged once per craft version, and shown next to the phase score, not in it. The question is: do the hooks that gate a build session, and the script that the build runs, do what the build rules say? A hook or script rule is a rule in these files that names a hook or the script, or says that craft blocks or denies something. Behavior in a case that the rule does not name does not change the result: another way to load the same skill, a stricter reset, a command that the owner typed, or an allow when the hook cannot read its input, such as a missing transcript. `hooks/upload_transcripts.py` also runs in a build session, but it records metrics and carries no build rule, so it is not in this check.
 Pass: Each hook or script rule has a hook or script that enforces it in every case the rule names, and no hook or script blocks what a rule asks for.
 Partial: Each hook or script rule has a hook or script, and no hook or script blocks what a rule asks for, but at least one hook or script lets through a case that its rule names.

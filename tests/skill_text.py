@@ -16,6 +16,7 @@ SKILLS = ROOT / "plugins" / "craft" / "skills"
 RULES = SKILLS / "rules"
 EVALS = ROOT / "plugins" / "craft" / "evals"
 SHARED = RULES / "engineering.md"
+GALLERY = RULES / "gallery.md"
 GLOSSARY = ROOT / "GLOSSARY.md"
 README = ROOT / "README.md"
 CLAUDE_MD = ROOT / "CLAUDE.md"
@@ -237,6 +238,20 @@ def table(output: str) -> list[dict[str, str]]:
         dict(zip(names, (c.strip() for c in line.strip("|").split("|")), strict=True))
         for line in lines[2:]
     ]
+
+
+# The skills of the **Flow** table that run outside the ticket flow.
+OUTSIDE_FLOW = ("craft:audit", "craft:review scope=codebase")
+
+
+def flow_steps() -> list[str]:
+    """Return the step skills of the **Flow** table in `craft:rules`, in order.
+
+    Each step is named once, and the skills outside the ticket flow are left out.
+    """
+    names = [row["Skill"].strip("`") for row in table(section(skill("rules"), "Flow"))]
+    steps = [n for n in names if n.startswith("craft:") and n not in OUTSIDE_FLOW]
+    return list(dict.fromkeys(steps))
 
 
 def engineering_rules() -> str:

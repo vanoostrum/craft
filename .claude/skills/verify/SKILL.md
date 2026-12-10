@@ -50,6 +50,7 @@ Not covered by a smoke case:
 - `require_bstack.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_require_bstack.py`.
 - `one_step_per_session.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_one_step_per_session.py`.
 - `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`. The suite runs with it off.
+- `transcript_lines.py` and `transcript_segments.py` (modules that the hooks import, with no hook entry of their own): pytest covers them through the hooks, in `tests/test_require_bstack.py`, `tests/test_one_step_per_session.py`, `tests/test_upload_transcripts.py`, and `tests/test_reprocess_transcripts.py`.
 - `reprocess_transcripts.py` (the re-process command, run by hand): pytest covers it in `tests/test_reprocess_transcripts.py`, with a fake `gcloud` and a local bucket.
 - `craft:audit` and its scripts `rubric.py`, `digest.py`, `rounds.py`, `scores.py`, and `patterns.py`: the audit needs Linear and the bucket. pytest covers the skill text, the rubric files, and the scripts in `tests/test_audit*.py`, and a real audit run proves a change to it.
 - `plugins/craft/skills/review/scripts/base_rules.py` (run by **Review in a fresh agent** in `craft:review`): a case cannot run Bash. pytest covers it in `tests/test_base_rules.py`, with a bare `origin` in a temporary folder. Run it by hand from the repo root with `python3 plugins/craft/skills/review/scripts/base_rules.py dev "$(mktemp -d)/base"`.

@@ -13,11 +13,11 @@ A session is a folder `<path>/sessions/<id>/` in the bucket. The command
 rebuilds the `metadata.json` of each session that has a segment without one of
 the ADR 0005 fields: `craft_version`, `model`, `work_seconds`, `wait_seconds`,
 and `brief`. It leaves the other sessions alone, so a second run writes
-nothing. The rebuild uses the upload hook's own code on the session's
-transcripts in the bucket, so the hook and the command compute the same
-segments. It keeps `repo`, `branch`, `session_id`, `event`, and `uploaded_at`
-of the old `metadata.json`, and takes the branch's ticket from that branch. It
-writes only `metadata.json`.
+nothing. The rebuild runs the upload hook's segment code,
+`transcript_segments.py`, on the session's transcripts in the bucket, so the
+hook and the command compute the same segments. It keeps `repo`, `branch`,
+`session_id`, `event`, and `uploaded_at` of the old `metadata.json`, and takes
+the branch's ticket from that branch. It writes only `metadata.json`.
 
 A new segment keeps the `craft_version` of the old segment with the same step
 and start, when that is a string. Otherwise it gets the version of the latest
@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 import upload_transcripts as hook
+from transcript_segments import craft_segments, metadata_json, moment, timed_lines
 
 DRY_RUN = "--dry-run"
 NEW_FIELDS = ("craft_version", "model", "work_seconds", "wait_seconds", "brief")
@@ -79,16 +80,6 @@ def releases(cwd: str) -> list[Release]:
                 Release(match.group(1), datetime.fromtimestamp(int(seconds), UTC))
             )
     return found
-
-
-def moment(stamp: object) -> datetime | None:
-    """Return a transcript timestamp as a time, or None when it is none."""
-    if not isinstance(stamp, str):
-        return None
-    try:
-        return datetime.fromisoformat(stamp)
-    except ValueError:
-        return None
 
 
 def release_version(
@@ -171,14 +162,8 @@ class Run:
             raise SessionFailedError(message)
         return old
 
-    def rebuild(self, session: str, names: set[str], work: Path) -> str:
-        """Rebuild one session's `metadata.json`; return `rebuilt` or `up to date`."""
-        if METADATA not in names:
-            message = f"no {METADATA}"
-            raise SessionFailedError(message)
-        old = self.old_metadata(session)
-        if up_to_date(old):
-            return "up to date"
+    def download(self, session: str, names: set[str], work: Path) -> Path:
+        """Download and unpack the session's transcripts; return the main one."""
         if MAIN not in names:
             message = f"no {MAIN}"
             raise SessionFailedError(message)
@@ -196,13 +181,33 @@ class Run:
             raise SessionFailedError(message) from error
         transcript = work / "session.jsonl"
         unpack(download, names, transcript)
+        return transcript
+
+    def write(self, session: str, text: str, work: Path) -> None:
+        """Write the new `metadata.json` to the bucket, unless it is a dry run."""
+        if self.dry_run:
+            return
+        target = work / METADATA
+        target.write_text(text, encoding="utf-8")
+        self.gcloud(
+            "storage", "cp", str(target), f"gs://{self.bucket}/{session}/{METADATA}"
+        )
+
+    def rebuild(self, session: str, names: set[str], work: Path) -> str:
+        """Rebuild one session's `metadata.json`; return `rebuilt` or `up to date`."""
+        if METADATA not in names:
+            message = f"no {METADATA}"
+            raise SessionFailedError(message)
+        old = self.old_metadata(session)
+        if up_to_date(old):
+            return "up to date"
+        transcript = self.download(session, names, work)
         branch = old.get("branch")
-        branch = branch if isinstance(branch, str) else ""
-        segments = hook.craft_segments(transcript, branch)
+        segments = craft_segments(transcript, branch if isinstance(branch, str) else "")
         if segments is None:
             message = "no craft step"
             raise SessionFailedError(message)
-        lines = hook.timed_lines(transcript)
+        lines = timed_lines(transcript)
         start = lines[0][0] if lines else None
         recorded = recorded_versions(old)
         for segment in segments:
@@ -210,7 +215,7 @@ class Run:
             segment.craft_version = kept or release_version(
                 self.known, start, moment(segment.ended_at)
             )
-        text = hook.metadata_json(
+        text = metadata_json(
             repo=old.get("repo"),
             branch=old.get("branch"),
             session=old.get("session_id"),
@@ -218,12 +223,7 @@ class Run:
             event=old.get("event"),
             uploaded_at=old.get("uploaded_at"),
         )
-        if not self.dry_run:
-            target = work / METADATA
-            target.write_text(text, encoding="utf-8")
-            self.gcloud(
-                "storage", "cp", str(target), f"gs://{self.bucket}/{session}/{METADATA}"
-            )
+        self.write(session, text, work)
         return "rebuilt"
 
 
