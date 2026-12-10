@@ -34,8 +34,10 @@ PROFILE_SECTIONS = [
 ]
 # The reviewer set and the `verify` skill, relative to a repo root (docs/adr/0015).
 REVIEWER_EVALS = Path("plugins") / "craft" / "reviewer-evals"
+PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
 VERIFY_SKILL = Path(".claude") / "skills" / "verify" / "SKILL.md"
 REVIEWER_CASES = ROOT / ".github" / "scripts" / "reviewer_cases.py"
+RELEASE_PREP = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
 # The command of the `Metric report` step, in `project-verify` and in CI.
 METRIC_REPORT = "uv run python .claude/skills/project-verify/scripts/metric_report.py"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)

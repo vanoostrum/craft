@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import PLUGIN_JSON, commit_all, git, origin_clone, write_file
 from tests.skill_text import REVIEWER_CASES as SCRIPT
 from tests.skill_text import REVIEWER_EVALS as CASES
 from tests.skill_text import VERIFY_SKILL as VERIFY
-from tests.skill_text import commit_all, git, origin_clone, write_file
 
 KEY = "ANTHROPIC_API_KEY"
 # A watched path of Decision 1 that is not a case folder.
@@ -476,16 +476,31 @@ def section(*lines: str, escape: str, clean: str) -> str:
     )
 
 
+# The version in `plugin.json` while `compare` runs, and the release before it.
+CURRENT_VERSION = "2.12.0"
+PREVIOUS_VERSION = "2.11.0"
+NOTES = "notes"
+
+
+def write_note(root: Path, version: str, text: str) -> None:
+    """Write the release note of `version` into the notes folder of `root`."""
+    write_file(root, Path(NOTES) / f"craft-v{version}.md", text)
+
+
 def compare(
     root: Path, current: str, previous: str | None
 ) -> subprocess.CompletedProcess[str]:
-    """Write the two sections, and run `compare` in `root`."""
+    """Write the current section and the previous note, and run `compare` in `root`.
+
+    `plugin.json` is at `CURRENT_VERSION`, and `previous` is the release note of
+    `PREVIOUS_VERSION`. Without `previous`, the notes folder holds only the
+    notes that the test wrote.
+    """
+    write_file(root, PLUGIN_JSON, json.dumps({"version": CURRENT_VERSION}))
     write_file(root, "current.md", current)
-    args = ["compare", "current.md"]
     if previous is not None:
-        write_file(root, "previous.md", previous)
-        args.append("previous.md")
-    return run(root, *args)
+        write_note(root, PREVIOUS_VERSION, previous)
+    return run(root, "compare", "current.md", "--notes", NOTES)
 
 
 @pytest.fixture
@@ -596,6 +611,57 @@ def test_compare_still_stops_on_an_error_at_the_first_release(
     result = compare(cases_root, current, None)
     assert result.returncode == 1
     assert "Error: escape-one\n" in result.stdout
+
+
+def scored_note(version: str, escape_one: str) -> str:
+    """Return a release note whose section scores `escape-one` as `escape_one`."""
+    return (
+        f"# Craft {version}\n\n## Reviewer cases\n\n- escape-one: {escape_one}\n\n"
+        "Escape cases caught: 0 of 1 (last: —)\n"
+    )
+
+
+MISSED_NOW = section("- escape-one: missed", escape="0 of 1", clean="0 of 0")
+
+
+def test_compare_takes_the_highest_scored_version_not_the_name_order(
+    cases_root: Path,
+) -> None:
+    """Review focus 1: 2.11.0 is the last scored release, not 2.9.0."""
+    write_note(cases_root, "2.9.0", scored_note("2.9.0", "missed"))
+    write_note(cases_root, "2.11.0", scored_note("2.11.0", "caught"))
+    result = compare(cases_root, MISSED_NOW, None)
+    assert result.returncode == 1
+    assert "Regression: escape-one\n" in result.stdout
+
+
+def test_compare_skips_the_note_of_the_current_release(cases_root: Path) -> None:
+    """Review focus 2: the note at the `plugin.json` version is not the last one."""
+    write_note(cases_root, CURRENT_VERSION, scored_note(CURRENT_VERSION, "caught"))
+    write_note(cases_root, "2.11.0", scored_note("2.11.0", "missed"))
+    result = compare(cases_root, MISSED_NOW, None)
+    assert result.returncode == 0, result.stdout
+    assert "Regression" not in result.stdout
+
+
+def test_compare_skips_a_newer_note_without_case_lines(cases_root: Path) -> None:
+    """Review focus 3: a `not run` note is passed over for the older scored one."""
+    write_note(cases_root, "2.9.0", scored_note("2.9.0", "caught"))
+    not_run = "# Craft 2.11.0\n\nReviewer cases: not run — no reviewer change\n"
+    write_note(cases_root, "2.11.0", not_run)
+    result = compare(cases_root, MISSED_NOW, None)
+    assert result.returncode == 1
+    assert "Regression: escape-one\n" in result.stdout
+
+
+def test_compare_without_a_notes_folder_has_no_last(cases_root: Path) -> None:
+    """Review focus 4: a missing notes folder counts as empty."""
+    current = section("- escape-one: error", escape="0 of 1", clean="0 of 0")
+    result = compare(cases_root, current, None)
+    assert not (cases_root / NOTES).exists()
+    assert result.returncode == 1
+    assert "Error: escape-one\n" in result.stdout
+    assert "Escape cases caught: 0 of 1 (last: —)\n" in result.stdout
 
 
 def test_compare_output_reads_back_as_a_previous_section(cases_root: Path) -> None:

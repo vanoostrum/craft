@@ -13,12 +13,11 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import git, origin_clone
+from tests.skill_text import PLUGIN_JSON, git, origin_clone
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
-PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
 
 
 def commit_version(repo: Path, version: str) -> str:
@@ -37,10 +36,10 @@ def clone(tmp_path: Path) -> tuple[Path, Path]:
     return origin_clone(tmp_path, "main")
 
 
-def run_script(repo: Path) -> subprocess.CompletedProcess[str]:
-    """Run the script in `repo`, as the workflow step does."""
+def run_script(repo: Path, *flags: str) -> subprocess.CompletedProcess[str]:
+    """Run the script in `repo`, as the workflow step does, with Python `flags`."""
     return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, *flags, str(SCRIPT)],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -61,6 +60,19 @@ def test_a_new_version_tags_main_and_pushes_the_tag(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert remote_tag(origin, "v2.7.0") == head
     assert "v2.7.0" in result.stdout
+
+
+def test_a_new_version_tags_main_without_site_packages(tmp_path: Path) -> None:
+    """The workflow's plain `python3` has no dev dependencies: the tag still comes.
+
+    `-S` drops site-packages, so a third-party import at module level in
+    `release_tag.py` or a script that it imports fails this test.
+    """
+    origin, repo = clone(tmp_path)
+    head = commit_version(repo, "2.7.0")
+    result = run_script(repo, "-S")
+    assert result.returncode == 0, result.stderr
+    assert remote_tag(origin, "v2.7.0") == head
 
 
 def test_a_push_without_a_bump_keeps_the_tag(tmp_path: Path) -> None:

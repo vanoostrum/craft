@@ -52,6 +52,17 @@ def test_verify_runs_the_suite_without_uploads() -> None:
     assert "plugins/craft/evals/results/" in text
 
 
+def test_verify_reads_the_scores_with_the_eval_scores_script() -> None:
+    """**Evidence** runs `eval_scores.py`, with no inline program and no exit claim."""
+    evidence = section(repo_skill("verify"), "Evidence")
+    assert (
+        "python3 .github/scripts/eval_scores.py "
+        "plugins/craft/evals/results/<timestamp>/aggregate-result.json"
+    ) in evidence
+    assert "python3 -c" not in evidence
+    assert "exits non-zero" not in evidence
+
+
 def test_verify_maps_every_case_and_every_uncovered_hook() -> None:
     """The feature map names each smoke case, and lists the hooks no case covers."""
     feature_map = section(repo_skill("verify"), "Feature map")

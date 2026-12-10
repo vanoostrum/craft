@@ -15,11 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import git, origin_clone
+from tests.skill_text import PLUGIN_JSON, git, origin_clone
+from tests.skill_text import RELEASE_PREP as SCRIPT
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
-PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
 IDENTITY = {
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -226,6 +225,15 @@ def test_wait_tag_gives_up_at_its_limit(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert time.monotonic() - start < 5  # noqa: PLR2004 - "within a few seconds".
     assert "v2.9.0" in output(result)
+
+
+def test_wait_tag_stops_on_a_version_that_is_not_semver(tmp_path: Path) -> None:
+    """`wait-tag 2.7` stops at once with a message, and no traceback."""
+    _, repo = released(tmp_path)
+    result = run_prep(repo, "wait-tag", "2.7", "--timeout", "1", "--interval", "0.2")
+    assert result.returncode == 1
+    assert "'2.7' is not X.Y.Z." in output(result)
+    assert "Traceback" not in output(result)
 
 
 def test_wait_tag_help_names_the_defaults(tmp_path: Path) -> None:

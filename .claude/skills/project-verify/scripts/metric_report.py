@@ -89,15 +89,15 @@ class Change:
     lines: frozenset[int]
 
 
-def git(cwd: Path, *args: str) -> str:
-    """Run git in `cwd` and return its output."""
+def git(*args: str, cwd: Path | None = None) -> str:
+    """Run git in `cwd`, or in the current folder, and return its stripped output."""
     return subprocess.run(  # noqa: S603 - fixed git commands on the checkout.
-        ["git", *args],  # noqa: S607
+        ["git", *args],  # noqa: S607 - git from PATH, as in a shell.
         cwd=cwd,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout
+    ).stdout.strip()
 
 
 def version(package: str) -> str | None:
@@ -125,15 +125,14 @@ def tools() -> Tools:
 
 def python_files(root: Path) -> list[str]:
     """Return the tracked `*.py` files of `root` that exist in the working tree."""
-    names = git(root, "ls-files", "-z", "--", "*.py").split("\0")
+    names = git("ls-files", "-z", "--", "*.py", cwd=root).split("\0")
     return sorted(name for name in names if name and (root / name).is_file())
 
 
 def functions_of(source: str) -> list[Function]:
     """Return each function, method, and closure of `source`, with radon."""
-    # radon may be missing: then the report says so, and does not call this.
-    from radon import visitors  # noqa: PLC0415
-    from radon.complexity import cc_visit  # noqa: PLC0415
+    from radon import visitors  # noqa: PLC0415 - radon may be missing.
+    from radon.complexity import cc_visit  # noqa: PLC0415 - radon may be missing.
 
     found: list[Function] = []
     for block in cc_visit(source):
@@ -172,11 +171,14 @@ def crap(function: Function, executed: set[int], missing: set[int]) -> float:
     return function.complexity**2 * (1 - coverage) ** 3 + function.complexity
 
 
+def env_without_coverage() -> dict[str, str]:
+    """Return the environment without the `COVERAGE_*` variables of an outer run."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("COVERAGE_")}
+
+
 def child_env(data_file: Path) -> dict[str, str]:
     """Return the environment of a coverage run, free of an outer coverage run."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("COVERAGE_")}
-    env["COVERAGE_FILE"] = str(data_file)
-    return env
+    return {**env_without_coverage(), "COVERAGE_FILE": str(data_file)}
 
 
 def coverage(cmd: list[str], root: Path, rcfile: list[str], env: dict[str, str]) -> int:
@@ -312,7 +314,7 @@ def measure_duplication(root: Path, files: list[str], tree: Tree) -> None:
 
 def changes(root: Path, base: str) -> list[Change]:
     """Return the Python files that the working tree adds or changes since `base`."""
-    status = git(root, "diff", "--find-renames", "--name-status", "-z", base).split(
+    status = git("diff", "--find-renames", "--name-status", "-z", base, cwd=root).split(
         "\0"
     )
     paths: dict[str, str | None] = {}
@@ -325,7 +327,7 @@ def changes(root: Path, base: str) -> list[Change]:
         if kind != "D" and new.endswith(".py"):
             paths[new] = None if kind == "A" else old
     changed = changed_lines(
-        git(root, "diff", "--find-renames", "-U0", "--no-color", base)
+        git("diff", "--find-renames", "-U0", "--no-color", base, cwd=root)
     )
     return [
         Change(path, old, frozenset(changed.get(path, ())))
@@ -353,12 +355,12 @@ def changed_lines(diff: str) -> dict[str, set[int]]:
 
 def is_dirty(root: Path) -> bool:
     """Return whether tracked files have uncommitted changes."""
-    return bool(git(root, "status", "--porcelain", "--untracked-files=no").strip())
+    return bool(git("status", "--porcelain", "--untracked-files=no", cwd=root))
 
 
 def head_line(root: Path) -> str:
     """Return the `Head:` line."""
-    head = git(root, "rev-parse", "HEAD").strip()
+    head = git("rev-parse", "HEAD", cwd=root)
     return f"Head: {head}-dirty" if is_dirty(root) else f"Head: {head}"
 
 
@@ -485,18 +487,18 @@ def worktree(root: Path, commit: str) -> Generator[Path]:
     """
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "base"
-        git(root, "worktree", "add", "--detach", "--quiet", str(path), commit)
+        git("worktree", "add", "--detach", "--quiet", str(path), commit, cwd=root)
         try:
             if (root / "node_modules").is_dir():
                 (path / "node_modules").symlink_to(root / "node_modules")
             yield path
         finally:
-            git(root, "worktree", "remove", "--force", str(path))
+            git("worktree", "remove", "--force", str(path), cwd=root)
 
 
 def pr_report(root: Path, base_ref: str, found: Tools) -> list[str]:
     """Return the table and `Not measured:` lines of the PR form."""
-    merge_base = git(root, "merge-base", base_ref, "HEAD").strip()
+    merge_base = git("merge-base", base_ref, "HEAD", cwd=root)
     changed = changes(root, merge_base)
     header = ["| Metric | Where | Base | Head |", "|---|---|---|---|"]
     if not changed:
@@ -526,13 +528,13 @@ def main() -> int:
     forms.add_argument("--base", default="origin/dev", help="the PR base (origin/dev)")
     forms.add_argument("--codebase", action="store_true", help="the codebase form")
     args = parser.parse_args()
-    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    root = Path(git("rev-parse", "--show-toplevel"))
     head, found = head_line(root), tools()
     if args.codebase:
         body = codebase_report(root, found)
     else:
         body = pr_report(root, args.base, found)
-    print("\n".join([head, tools_line(found), "", *body]))  # noqa: T201
+    print("\n".join([head, tools_line(found), "", *body]))  # noqa: T201 - the report is the output.
     return 0
 
 

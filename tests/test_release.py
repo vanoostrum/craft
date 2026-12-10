@@ -9,7 +9,13 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.skill_text import glossary_row, numbered_step, section
+from tests.skill_text import (
+    RELEASE_PREP,
+    glossary_row,
+    load_script,
+    numbered_step,
+    section,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
@@ -229,9 +235,9 @@ def step(heading: str) -> str:
 def test_release_skill_auto_merges_the_bump_pr_and_waits_for_its_event() -> None:
     """Squash auto-merge on the bump PR, then end the turn until it merges."""
     bump = step("Bump")
-    assert "auto-merge with squash" in bump
+    assert "named `Bump craft to <version>`. Turn on auto-merge with squash." in bump
     wait = step("Wait for `dev`")
-    assert "end the turn" in wait
+    assert "Subscribe to PR activity. End the turn until" in wait
     assert "merge event" in wait
     assert "failed check" in wait
     assert "**Stop and ask**" in wait
@@ -252,7 +258,10 @@ def test_release_skill_names_the_auto_merge_fallback() -> None:
     """A refusal by GitHub or the session falls back to merge on green checks."""
     fallback = section(release_skill(), "Auto-merge")
     assert "GitHub or the session refuses" in fallback
-    assert "wait for green required checks, then merge" in fallback
+    assert (
+        "use the fallback. Wait for green required checks. Then merge the PR "
+        "yourself with the same merge method."
+    ) in fallback
     assert "docs/adr/0005" in fallback
     assert "fallback" in step("Reply")
 
@@ -302,14 +311,15 @@ def test_release_skill_turns_off_auto_merge_on_every_stop() -> None:
     """A stop leaves no release PR that merges on a later push."""
     stops = section(release_skill(), "Stop and ask")
     assert "On every stop, turn off auto-merge on each open release PR" in stops
-    assert "say so in the reply" in stops
+    assert "(`disable_pr_auto_merge`). Say so in the reply." in stops
+    assert "Tell the owner what happened. Then wait." in stops
 
 
 def test_release_skill_reuses_an_open_dev_to_main_pr() -> None:
     """An open `dev` to `main` PR is used, not doubled."""
     start = section(release_skill(), "Check the start")
     assert "already open" in start
-    assert "do not open a second one" in start
+    assert "use it in step 3 below. Do not open a second one." in start
     assert "or use the open one" in step("Merge into `main`")
 
 
@@ -384,9 +394,16 @@ def test_release_waits_for_the_job_in_the_same_turn() -> None:
     text = reviewer_cases()
     assert "It is not a required check" in text
     assert "run `release_prep.py reviewer-cases <head sha> current.md`" in text
-    assert "about every 30 seconds, for at most 35 minutes" in text
-    assert "Run it in the background, because a foreground command stops" in text
-    assert "do not end the turn until it exits." in text
+    prep = load_script(RELEASE_PREP)
+    minutes = prep.REVIEWER_TIMEOUT // 60
+    assert minutes * 60 == prep.REVIEWER_TIMEOUT
+    assert (
+        f"about every {prep.REVIEWER_INTERVAL} seconds, for at most {minutes} minutes"
+    ) in text
+    assert (
+        "Run it in the background, because a foreground command stops after 10 "
+        "minutes. Do not end the turn until it exits."
+    ) in text
 
 
 def test_release_note_says_when_the_set_did_not_run() -> None:
@@ -397,16 +414,13 @@ def test_release_note_says_when_the_set_did_not_run() -> None:
 
 
 def test_release_compares_with_the_last_scored_release_note() -> None:
-    """Decision 14: the newest note whose `## Reviewer cases` has case lines."""
+    """The script finds the last scored note in the release notes folder."""
     text = reviewer_cases()
     assert (
-        "the newest note in `/mnt/project-files/releases/` whose "
-        "`## Reviewer cases` section has case lines"
+        "run `python3 .github/scripts/reviewer_cases.py compare current.md "
+        "--notes /mnt/project-files/releases/`. The script finds the last scored "
+        "release note."
     ) in text
-    assert (
-        "python3 .github/scripts/reviewer_cases.py compare current.md <last note>"
-    ) in text
-    assert "or without `<last note>` when there is none" in text
     assert "under `## Reviewer cases` in the release note" in text
 
 
@@ -423,8 +437,8 @@ def test_release_stops_on_a_regression_an_error_or_a_failed_job() -> None:
     ) in stops
     assert (
         "`reviewer-cases` failed before it printed the gate line or the section, "
-        "or did not start or complete in 30 minutes: name the job, and give its "
-        "run link when the script printed one"
+        "or did not start or complete in time: name the job. Give its run link "
+        "when the script printed one."
     ) in stops
 
 
@@ -448,7 +462,7 @@ def test_release_writes_the_release_metrics_after_the_tag() -> None:
         "Run `python3 .claude/skills/release/scripts/release_metrics.py publish` "
         "from the repo root."
     ) in text
-    assert ("Run it in the background, and do not end the turn until it exits.") in text
+    assert "Run it in the background. Do not end the turn until it exits." in text
     assert (
         "It writes the release metrics of each tag that has none yet to the "
         "transcript bucket."
