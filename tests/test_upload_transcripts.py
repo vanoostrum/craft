@@ -9,7 +9,6 @@ would land in the bucket.
 import base64
 import gzip
 import json
-import subprocess
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,14 +16,20 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import flow_steps, load_script
+from tests.skill_text import (
+    CI,
+    ROOT,
+    VERIFY_SKILL,
+    flow_steps,
+    git,
+    load_script,
+)
 from tests.transcripts import (
     HOOK,
     HOOKS,
     KEY,
     OPUS,
     PLAN,
-    ROOT,
     SECRET,
     SESSION,
     SONNET,
@@ -203,10 +208,7 @@ def test_failed_skill_call_starts_no_segment(tmp_path: Path, project: Path) -> N
 
 def test_step_without_a_ticket(tmp_path: Path, project: Path) -> None:
     """A step without a ticket argument, on a branch without one, has no ticket."""
-    subprocess.run(  # noqa: S603
-        ["git", "-C", str(project), "checkout", "-q", "-b", "claude/thread"],  # noqa: S607
-        check=True,
-    )
+    git(project, "checkout", "-q", "-b", "claude/thread")
     plain = tmp_path / "plain.jsonl"
     write_jsonl(plain, [in_dir(project, reply(1, "m1", OPUS, 9, skill("craft:next")))])
     run_hook(configured_env(tmp_path), plain, project)
@@ -553,8 +555,8 @@ def test_plugin_runs_the_hook(event: str) -> None:
     "path",
     [
         HOOK,
-        ROOT / ".github" / "workflows" / "ci.yml",
-        ROOT / ".claude" / "skills" / "verify" / "SKILL.md",
+        CI,
+        ROOT / VERIFY_SKILL,
     ],
 )
 def test_old_names_are_gone(path: Path) -> None:

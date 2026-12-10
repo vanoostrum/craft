@@ -7,15 +7,19 @@ values are made up.
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import SKILLS, table
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    CRAFT_CONFIG,
+    run_python,
+    table,
+)
 
-SCRIPT = SKILLS / "audit" / "scripts" / "stacks.py"
+SCRIPT = AUDIT_SCRIPTS / "stacks.py"
 CONFIG = """# Craft config
 
 | Key | Value |
@@ -32,12 +36,7 @@ type Json = dict[str, Any]
 
 def run(*args: str | Path) -> subprocess.CompletedProcess[str]:
     """Run `stacks.py` with arguments."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, *map(str, args))
 
 
 def output(*args: str | Path) -> str:
@@ -96,7 +95,7 @@ def test_stacks_none_or_missing_is_none(tmp_path: Path, config: str) -> None:
 
 def test_craft_itself_has_stacks_none(tmp_path: Path) -> None:
     """The repo's own `.claude/craft.md` gives `none` for every file."""
-    config = (SKILLS.parents[2] / ".claude" / "craft.md").read_text(encoding="utf-8")
+    config = CRAFT_CONFIG.read_text(encoding="utf-8")
     assert stacks(tmp_path, config, ["plugins/craft/skills/audit/SKILL.md"]) == ["none"]
 
 

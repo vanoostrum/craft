@@ -16,10 +16,10 @@ from tests.skill_text import (
     grader_passes,
     item,
     layout,
+    numbered_step,
     reviewer_task,
     section,
     skill,
-    step,
     table_row,
 )
 
@@ -227,27 +227,27 @@ def test_project_rules_may_set_thresholds() -> None:
 
 def test_verify_subagent_returns_the_report() -> None:
     """The verify run of step 4 returns the metric report with its pass or fail."""
-    text = step(skill("build"), "Per task in the plan:")
+    text = numbered_step(skill("build"), "Per task in the plan:")
     assert "returns the metric report text" in text
 
 
 def test_pr_body_has_the_metrics_section() -> None:
     """Step 7 puts the report, or `None: ...`, in `## Metrics` of the PR body."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "a `## Metrics` section" in text
     assert NONE_SECTION in text
 
 
 def test_metrics_section_comes_from_the_committed_head() -> None:
     """The report comes from a verify run on the committed head."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "from a verify run on the committed head, with nothing uncommitted" in text
     assert "its `Head:` is the commit that the push makes the PR head" in text
 
 
 def test_each_head_change_runs_verify_and_patches_the_section() -> None:
     """Steps 5 and 8 and **Fix** run verify, then PATCH the section."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "in step 5, step 8, and **Fix**" in text
     assert "first runs the verify skill on the new head" in text
     assert "`PATCH repos/<repo>/pulls/<number>`" in text
@@ -255,7 +255,7 @@ def test_each_head_change_runs_verify_and_patches_the_section() -> None:
 
 def test_long_metrics_section_keeps_the_changed_rows() -> None:
     """Above 50,000 characters, only changed rows stay; else the ticket holds it."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "50,000 characters" in text
     assert "only the rows where the head value differs from the base" in text
     assert "how many rows it left out" in text
@@ -264,7 +264,7 @@ def test_long_metrics_section_keeps_the_changed_rows() -> None:
 
 def test_ci_fix_runs_verify_before_the_push() -> None:
     """Step 8 runs the verify skill on the fix, and pushes only when it is green."""
-    text = step(skill("build"), "Wait for CI")
+    text = numbered_step(skill("build"), "Wait for CI")
     assert "run the verify skill on the fixed head" in text
     assert "push only when it is green" in text
 

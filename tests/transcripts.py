@@ -15,7 +15,11 @@ from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import (
+    ROOT,
+    git,
+)
+
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
 HOOK = HOOKS / "upload_transcripts.py"
 SESSION = "0b1c2d3e-session"
@@ -97,15 +101,9 @@ def write_jsonl(path: Path, lines: list[dict[str, Any]]) -> None:
 def git_repo(path: Path, branch: str, origin: str | None) -> Path:
     """Create a git checkout at `path` on `branch`, with an `origin` remote."""
     path.mkdir(parents=True)
-    subprocess.run(  # noqa: S603
-        ["git", "init", "-q", "-b", branch, str(path)],  # noqa: S607
-        check=True,
-    )
+    git(path, "init", "-q", "-b", branch)
     if origin is not None:
-        subprocess.run(  # noqa: S603
-            ["git", "-C", str(path), "remote", "add", "origin", origin],  # noqa: S607
-            check=True,
-        )
+        git(path, "remote", "add", "origin", origin)
     return path
 
 
@@ -159,7 +157,7 @@ def run_hook(
         "cwd": str(cwd),
         "hook_event_name": event,
     }
-    subprocess.run(  # noqa: S603
+    subprocess.run(  # noqa: S603 - runs the hook under test.
         [sys.executable, str(hook)],
         input=json.dumps(payload),
         text=True,

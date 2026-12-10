@@ -1,14 +1,10 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A 👍 on the gate message in chat approves a gate."""
 
-from pathlib import Path
-
 import pytest
 
-from tests.skill_text import rules_bullet
+from tests.skill_text import SKILLS, rules_bullet
 
-ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / "plugins" / "craft" / "skills"
 GATE_STEPS = ["plan", "spec", "review"]
 
 

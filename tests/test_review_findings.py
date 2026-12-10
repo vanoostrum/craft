@@ -7,10 +7,12 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
-    ROOT,
+    GLOSSARY,
     SKILLS,
     findings,
     follow_up_review,
+    item,
+    numbered_step,
     plan_review_step,
     reviewer_task,
     ripple_check,
@@ -18,7 +20,6 @@ from tests.skill_text import (
     section,
     skill,
     spec_review,
-    step,
 )
 
 BUILD_REVIEW_BLOCKING_CHECKS = 5
@@ -36,8 +37,8 @@ def test_findings_asks_for_one_complete_pass() -> None:
     """A reviewer checks every criterion, focus line, path, and changed part."""
     text = section(findings(), "Full review")
     assert "one complete pass" in text
-    for item in ("acceptance criterion", "Review focus", "**Paths**", "changed file"):
-        assert item in text
+    for part in ("acceptance criterion", "Review focus", "**Paths**", "changed file"):
+        assert part in text
     assert "all findings at once" in text
     assert "List what you checked" in text
 
@@ -159,7 +160,7 @@ def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("review", lambda: step(skill("review"), "Review in a fresh agent.")),
+        ("review", lambda: numbered_step(skill("review"), "Review in a fresh agent.")),
         ("plan", plan_review_step),
         ("spec-review.md", spec_review),
     ],
@@ -181,18 +182,18 @@ def test_no_skill_lists_real_problems_only(path: Path) -> None:
 
 def test_build_review_marks_its_checks() -> None:
     """The build review's checks are blocking findings."""
-    text = step(skill("review"), "Review in a fresh agent.")
+    text = numbered_step(skill("review"), "Review in a fresh agent.")
     assert text.count("is a blocking finding") >= BUILD_REVIEW_BLOCKING_CHECKS
 
 
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("review", lambda: step(skill("review"), "Review in a fresh agent.")),
+        ("review", lambda: numbered_step(skill("review"), "Review in a fresh agent.")),
         ("plan", plan_review_step),
-        ("spec", lambda: step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: step(one_shot_spec(), "Review.")),
-        ("next", lambda: step(skill("next"), "Plan-scope review.")),
+        ("spec", lambda: numbered_step(skill("spec"), "Spec review.")),
+        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
+        ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
         ("spec-review.md", spec_review),
     ],
 )
@@ -212,9 +213,9 @@ def test_plan_scope_follow_up_gets_each_tickets_fix_summary() -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec", lambda: step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: step(one_shot_spec(), "Review.")),
-        ("next", lambda: step(skill("next"), "Plan-scope review.")),
+        ("spec", lambda: numbered_step(skill("spec"), "Spec review.")),
+        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
+        ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
     ],
 )
 def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) -> None:
@@ -229,10 +230,10 @@ def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) 
     ("name", "text"),
     [
         ("build", lambda: skill("build")),
-        ("spec step 1", lambda: step(skill("spec"), "Get the ticket.")),
-        ("spec step 6", lambda: step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: step(one_shot_spec(), "Review.")),
-        ("one-shot write", lambda: step(one_shot_spec(), "Write.")),
+        ("spec step 1", lambda: numbered_step(skill("spec"), "Get the ticket.")),
+        ("spec step 6", lambda: numbered_step(skill("spec"), "Spec review.")),
+        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
+        ("one-shot write", lambda: item(one_shot_spec(), "Write.")),
         ("plan review", plan_review_step),
         ("rules gate", lambda: rules_bullet("The gate")),
     ],
@@ -260,21 +261,21 @@ def test_plan_fixes_review_fails_and_plan_gate_feedback() -> None:
 
 def test_spec_feedback_includes_a_plan_scope_review() -> None:
     """A `🤖 spec review:` from the plan-scope review is a fix with a fix summary."""
-    text = step(skill("spec"), "Get the ticket.")
+    text = numbered_step(skill("spec"), "Get the ticket.")
     assert "plan-scope" in text
     assert "`🤖 fix: <one line>`" in text
 
 
 def test_plan_scope_fail_acts_on_blocking_findings_only() -> None:
     """Review focus 3: only blocking findings send a ticket back to Todo."""
-    text = step(skill("next"), "Plan-scope review.")
+    text = numbered_step(skill("next"), "Plan-scope review.")
     assert "blocking finding" in text
     assert "A ticket with only non-blocking findings stays" in text
 
 
 def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
     """Item 4 of One-shot mode in `craft:rules` names blocking findings."""
-    text = step(skill("rules"), "Plan-scope review.")
+    text = numbered_step(skill("rules"), "Plan-scope review.")
     assert "A blocking finding in a ticket" in text
 
 
@@ -284,9 +285,9 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec", lambda: step(skill("spec"), "Gate.")),
-        ("review", lambda: step(skill("review"), "If PASS:")),
-        ("plan", lambda: step(skill("plan"), "Gate.")),
+        ("spec", lambda: numbered_step(skill("spec"), "Gate.")),
+        ("review", lambda: numbered_step(skill("review"), "If PASS:")),
+        ("plan", lambda: numbered_step(skill("plan"), "Gate.")),
     ],
 )
 def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) -> None:
@@ -298,19 +299,21 @@ def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) ->
 
 def test_merge_gate_owner_can_turn_any_finding_into_feedback() -> None:
     """At the merge gate, the owner can still pick any non-blocking finding."""
-    assert "turn any of them into feedback" in step(skill("review"), "If PASS:")
+    assert "turn any of them into feedback" in numbered_step(
+        skill("review"), "If PASS:"
+    )
 
 
 def test_plan_gate_keeps_the_merge_approval_sentence() -> None:
     """The findings go next to the merge approval sentence, not in its place."""
-    gate = step(skill("plan"), "Gate.")
+    gate = numbered_step(skill("plan"), "Gate.")
     assert "**Non-blocking findings**" in gate
     assert "Standing approval: craft may squash-merge" in gate
 
 
 def test_done_report_counts_non_blocking_findings() -> None:
     """The one-shot done report counts the non-blocking findings per ticket."""
-    report = step(skill("next"), "Done report.")
+    report = numbered_step(skill("next"), "Done report.")
     assert "non-blocking findings" in report
     assert "per ticket" in report
 
@@ -320,7 +323,7 @@ def test_done_report_counts_non_blocking_findings() -> None:
 
 def test_spec_writes_a_paths_table() -> None:
     """A spec with states gets a Paths table, and the spec review checks it."""
-    write = step(skill("spec"), "Write the spec")
+    write = numbered_step(skill("spec"), "Write the spec")
     assert "**Paths:**" in write
     for column in ("start state", "event", "result", "criterion"):
         assert column in write
@@ -329,9 +332,9 @@ def test_spec_writes_a_paths_table() -> None:
 
 def test_split_proposal_above_ten_criteria() -> None:
     """The spec gate and the one-shot grill propose a split above 10 criteria."""
-    assert "more than 10 acceptance criteria" in step(skill("spec"), "Gate.")
+    assert "more than 10 acceptance criteria" in numbered_step(skill("spec"), "Gate.")
     assert "more than 10 acceptance criteria" in one_shot_spec()
-    assert "never splits" in step(skill("spec"), "Gate.")
+    assert "never splits" in numbered_step(skill("spec"), "Gate.")
 
 
 # Criterion 10: the glossary.
@@ -339,7 +342,7 @@ def test_split_proposal_above_ten_criteria() -> None:
 
 def test_glossary_has_the_review_terms() -> None:
     """`GLOSSARY.md` names the new terms."""
-    glossary = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    glossary = GLOSSARY.read_text(encoding="utf-8")
     for term in (
         "| Finding |",
         "| Blocking finding |",

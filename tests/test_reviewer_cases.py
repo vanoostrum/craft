@@ -10,12 +10,18 @@ writes.
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import PLUGIN_JSON, commit_all, git, origin_clone, write_file
+from tests.skill_text import (
+    PLUGIN_JSON,
+    commit_all,
+    git,
+    origin_clone,
+    run_python,
+    write_file,
+)
 from tests.skill_text import REVIEWER_CASES as SCRIPT
 from tests.skill_text import REVIEWER_EVALS as CASES
 from tests.skill_text import VERIFY_SKILL as VERIFY
@@ -29,14 +35,7 @@ def run(
     cwd: Path, *args: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run the script in `cwd` with `args`, and return the process."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), *args],
-        cwd=cwd,
-        env={**os.environ, **(env or {})},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, *args, cwd=cwd, env={**os.environ, **(env or {})})
 
 
 # Criterion 3: `gate`.

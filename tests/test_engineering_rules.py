@@ -4,6 +4,7 @@
 from tests.skill_text import (
     EMAIL,
     PROFILES,
+    RULES,
     SHARED,
     SKILLS,
     TEMPLATE,
@@ -19,7 +20,6 @@ from tests.skill_text import (
     table_row,
 )
 
-RULES_DIR = SKILLS / "rules"
 SHARED_RULE_NAMES = [
     "Reuse before you write.",
     "Clean up what you touch.",
@@ -271,7 +271,7 @@ def test_review_names_each_skip_in_its_step_comment() -> None:
 
 def test_findings_block_on_a_broken_rule() -> None:
     """A broken engineering rule is blocking, unless the spec has an exception."""
-    findings = (RULES_DIR / "findings.md").read_text(encoding="utf-8")
+    findings = (RULES / "findings.md").read_text(encoding="utf-8")
     blocking = findings.split("**Blocking**", 1)[1].split("**Non-blocking**", 1)[0]
     assert (
         "a broken engineering rule, unless the spec has an exception for it" in blocking
@@ -283,7 +283,7 @@ def test_findings_block_on_a_broken_rule() -> None:
 
 def test_gallery_stage_two_names_the_test_seam_rule() -> None:
     """Stage 2 adds `tests/design/` to the test seam rule in `CLAUDE.md`."""
-    gallery = (RULES_DIR / "gallery.md").read_text(encoding="utf-8")
+    gallery = (RULES / "gallery.md").read_text(encoding="utf-8")
     row = next(line for line in gallery.splitlines() if line.startswith("| 2. "))
     assert "the test seam rule in `CLAUDE.md`" in row
 

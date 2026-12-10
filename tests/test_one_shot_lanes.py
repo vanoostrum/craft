@@ -7,10 +7,12 @@ from tests.skill_text import (
     ROOT,
     SKILLS,
     item,
+    models,
     one_shot,
     rules_bullet,
     section,
     skill,
+    spec_review,
 )
 
 
@@ -20,9 +22,7 @@ def texts() -> dict[str, str]:
         path.parent.name: path.read_text(encoding="utf-8")
         for path in SKILLS.glob("*/SKILL.md")
     }
-    found["spec-review.md"] = (SKILLS / "rules" / "spec-review.md").read_text(
-        encoding="utf-8"
-    )
+    found["spec-review.md"] = spec_review()
     found["README.md"] = (ROOT / "README.md").read_text(encoding="utf-8")
     return found
 
@@ -237,7 +237,7 @@ def test_plan_says_builds_start_as_specs_pass() -> None:
 
 def test_spec_review_names_both_one_shot_reviews() -> None:
     """`spec-review.md` names the ticket-scope and plan-scope reviews of one-shot."""
-    review = (SKILLS / "rules" / "spec-review.md").read_text(encoding="utf-8")
+    review = spec_review()
     ticket = review.split("**Ticket scope.**", 1)[1].split("\n", 1)[0]
     plan = review.split("**Plan scope.**", 1)[1].split("\n", 1)[0]
     assert "one-shot" in ticket
@@ -247,8 +247,8 @@ def test_spec_review_names_both_one_shot_reviews() -> None:
 @pytest.mark.parametrize("role", ["spec scout", "spec writer"])
 def test_spec_subagents_have_a_model(role: str) -> None:
     """`models.md` runs the spec scout and the spec writer on opus."""
-    models = (SKILLS / "rules" / "models.md").read_text(encoding="utf-8")
-    rows = [line for line in models.splitlines() if line.startswith(f"| {role} |")]
+    text = models()
+    rows = [line for line in text.splitlines() if line.startswith(f"| {role} |")]
     assert len(rows) == 1
     assert rows[0].endswith("| opus |")
 

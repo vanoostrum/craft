@@ -9,16 +9,19 @@ clone has none of them, as in a fresh cloud checkout.
 import json
 import os
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import PLUGIN_JSON, git, origin_clone
+from tests.skill_text import (
+    PLUGIN_JSON,
+    git,
+    origin_clone,
+    run_python,
+)
 from tests.skill_text import RELEASE_PREP as SCRIPT
 
-ROOT = Path(__file__).resolve().parents[1]
 IDENTITY = {
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -80,13 +83,8 @@ def run_prep(
     repo: Path, *args: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as the release skill does."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, **IDENTITY, **(env or {})},
+    return run_python(
+        SCRIPT, *args, cwd=repo, env={**os.environ, **IDENTITY, **(env or {})}
     )
 
 

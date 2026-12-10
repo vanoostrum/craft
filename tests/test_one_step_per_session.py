@@ -10,11 +10,10 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import rules_bullet, section, skill
+from tests.skill_text import ROOT, rules_bullet, section, skill
 from tests.test_require_bstack import skill_call, slash_command
 from tests.transcripts import call_result, tool_call
 
-ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugins" / "craft" / "hooks" / "one_step_per_session.py"
 BUILD_STEPS = ["craft:build", "craft:review", "craft:merge"]
 COMPACTION = {"subtype": "compact_boundary"}

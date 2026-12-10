@@ -10,7 +10,13 @@ uses only syntax that JS and Python read the same way.
 import json
 import re
 
-from tests.skill_text import EVALS, FRONTMATTER, frontmatter
+from tests.skill_text import (
+    EVALS,
+    FRONTMATTER,
+    ROOT,
+    VERIFY_SKILL,
+    frontmatter,
+)
 
 GRADERS = EVALS / "spec-loads-rules-first" / "graders"
 ORDER = GRADERS / "rules-before-other-skills.md"
@@ -215,9 +221,7 @@ def test_the_case_has_turns_for_the_read() -> None:
 
 def test_feature_map_names_the_read() -> None:
     """The verify skill's feature map row says the case checks the read."""
-    verify = (
-        GRADERS.parents[4] / ".claude" / "skills" / "verify" / "SKILL.md"
-    ).read_text(encoding="utf-8")
+    verify = (ROOT / VERIFY_SKILL).read_text(encoding="utf-8")
     row = next(
         r for r in verify.splitlines() if r.startswith("| `spec-loads-rules-first` |")
     )

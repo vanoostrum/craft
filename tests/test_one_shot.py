@@ -3,7 +3,13 @@
 
 import pytest
 
-from tests.skill_text import SKILLS, rules_bullet, section, skill
+from tests.skill_text import (
+    models,
+    rules_bullet,
+    section,
+    skill,
+    spec_review,
+)
 
 
 def test_plan_takes_the_mode_argument() -> None:
@@ -133,7 +139,7 @@ def test_one_shot_plan_ticket_stays_open() -> None:
 
 def test_spec_review_checks_each_spec_and_all_specs_together() -> None:
     """The spec review checks each spec, and the specs as one system."""
-    review = (SKILLS / "rules" / "spec-review.md").read_text(encoding="utf-8")
+    review = spec_review()
     assert "Check each spec under review on its own" in review
     assert "check it against the other specs, as one system" in review
     assert "**Ticket scope.**" in review
@@ -162,8 +168,8 @@ def test_gated_spec_runs_the_spec_review_before_the_gate() -> None:
 
 def test_spec_reviewer_has_a_model() -> None:
     """`models.md` names the model of the spec reviewer."""
-    models = (SKILLS / "rules" / "models.md").read_text(encoding="utf-8")
-    assert "| spec reviewer |" in models
+    text = models()
+    assert "| spec reviewer |" in text
 
 
 def test_spec_treats_a_spec_review_as_feedback() -> None:

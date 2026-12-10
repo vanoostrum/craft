@@ -7,17 +7,22 @@ temporary bare repo that stands in for GitHub.
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from tests.skill_text import PLUGIN_JSON, git, origin_clone
+from tests.skill_text import (
+    PLUGIN_JSON,
+    RELEASE_YML,
+    ROOT,
+    git,
+    origin_clone,
+    run_python,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+WORKFLOW = RELEASE_YML
 
 
 def commit_version(repo: Path, version: str) -> str:
@@ -38,13 +43,7 @@ def clone(tmp_path: Path) -> tuple[Path, Path]:
 
 def run_script(repo: Path, *flags: str) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as the workflow step does, with Python `flags`."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, *flags, str(SCRIPT)],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, flags=flags, cwd=repo)
 
 
 def remote_tag(origin: Path, tag: str) -> str:

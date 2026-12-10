@@ -10,7 +10,6 @@ stands in for the transcript bucket, which is a local folder.
 import json
 import shutil
 import subprocess
-import sys
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,15 +19,16 @@ import pytest
 
 from tests.skill_text import (
     PYPROJECT,
+    ROOT,
     commit_all,
     commit_files,
     git,
     origin_clone,
+    run_python,
     write_file,
 )
 from tests.transcripts import fake_env
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_metrics.py"
 BUCKET = "factory-logs"
 PREFIX = Path("vanoostrum") / "craft" / "releases"
@@ -96,15 +96,7 @@ def run(
     repo: Path, *args: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as the release skill does."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-        env=env,
-        timeout=600,
-    )
+    return run_python(SCRIPT, *args, cwd=repo, env=env, timeout=600)
 
 
 def measured(repo: Path, tag: str, *args: str) -> dict[str, Any]:

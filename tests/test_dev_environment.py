@@ -6,7 +6,9 @@ import re
 from pathlib import Path
 
 from tests.skill_text import (
+    CI,
     CLAUDE_MD,
+    CRAFT_CONFIG,
     EVALS,
     FRONTMATTER,
     LINEAR_TEAM,
@@ -14,6 +16,7 @@ from tests.skill_text import (
     README,
     ROOT,
     frontmatter,
+    in_order,
     limit_problems,
     load_script,
     numbered_step,
@@ -37,9 +40,7 @@ def test_project_verify_runs_the_checks_in_ci_order() -> None:
     text = repo_skill("project-verify")
     commands = check_steps()
     assert commands[0] == "uv sync --frozen"
-    positions = [text.find(f"\n{command}\n") for command in commands]
-    assert -1 not in positions, "a checks command is missing from project-verify"
-    assert positions == sorted(positions)
+    assert in_order(text, [f"\n{command}\n" for command in commands])
 
 
 def test_project_verify_names_the_step_that_failed() -> None:
@@ -95,7 +96,7 @@ def test_verify_says_how_to_try_a_step_by_hand() -> None:
 
 def test_verify_names_the_cli_version_of_ci() -> None:
     """The skill names the Claude Code version that CI pins."""
-    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    ci = CI.read_text(encoding="utf-8")
     version = re.search(r"@anthropic-ai/claude-code@([\d.]+)", ci)
     assert version
     assert f"`{version.group(1)}`" in repo_skill("verify")
@@ -144,7 +145,7 @@ def test_the_plugin_version_is_semver() -> None:
 
 def test_craft_config_has_the_final_values() -> None:
     """Craft's own config names its checks and skills."""
-    config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
+    config = CRAFT_CONFIG.read_text(encoding="utf-8")
     assert "| Required CI checks | `checks` |" in config
     assert "| Verify skill | `project-verify` |" in config
     assert "| App driver skill | `verify` |" in config

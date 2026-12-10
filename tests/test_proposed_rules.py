@@ -12,13 +12,13 @@ from tests.skill_text import (
     findings,
     follow_up_review,
     glossary_row,
+    in_order,
     item,
     numbered_step,
     reviewer_task,
     ripple_check,
     section,
     skill,
-    step,
 )
 
 DOC = "`Watched lens feedback`"
@@ -122,8 +122,7 @@ def test_project_rules_format_allows_a_lesson_source_and_orders_sections() -> No
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "`Source: lesson, <PR URL>` for a rule from a lesson" in text
     order = ["`## <topic>`", "`## Lessons`", "`## Metrics`", "`## In CLAUDE.md`"]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 # Criterion 2: **Fix** in `craft:build` adds an entry.
@@ -263,7 +262,7 @@ def test_at_the_gate_lists_proposed_rules() -> None:
 
 def test_merge_gate_step_posts_proposed_rules() -> None:
     """**If PASS** lists **Proposed rules** as **At the gate** says."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert "**Lessons**" not in text
     assert (
         "with the line of each proposed rule and the approve sentence from "
@@ -319,8 +318,7 @@ def test_write_step_sits_between_the_gate_and_ci() -> None:
         "4. **Merge.**",
         "5. **File the lessons.**",
     ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 def test_write_step_writes_each_rule_that_is_not_gone() -> None:
@@ -452,7 +450,7 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
-    report = step(skill("next"), "Done report.")
+    report = numbered_step(skill("next"), "Done report.")
     assert (
         "each `lesson` of each ticket's latest build review, one line each with its "
         "kind, the bold name, and the link to its rule change ticket, without the "
