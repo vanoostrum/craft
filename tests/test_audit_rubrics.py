@@ -7,18 +7,21 @@ made up.
 
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+from tests.skill_text import (
+    AUDIT,
+    AUDIT_SCRIPTS,
+    run_python,
+    subsection,
+    write_file,
+)
 from tests.skill_text import review_rubric as review
-from tests.skill_text import subsection
 
-ROOT = Path(__file__).resolve().parents[1]
-AUDIT = ROOT / "plugins" / "craft" / "skills" / "audit"
 RUBRICS = AUDIT / "rubrics"
-SCRIPT = AUDIT / "scripts" / "rubric.py"
+SCRIPT = AUDIT_SCRIPTS / "rubric.py"
 REVIEW_ITEMS = (
     "Read in context",
     "Criteria evidence",
@@ -64,25 +67,12 @@ Score: The count per ticket.
 
 def run(*args: str | Path) -> subprocess.CompletedProcess[str]:
     """Run `rubric.py` with arguments."""
-    return subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python(SCRIPT, *map(str, args))
 
 
 def rubric_files() -> list[Path]:
     """Return every rubric file in the plugin, templates too."""
     return sorted(RUBRICS.glob("*.md")) + sorted((RUBRICS / "custom").glob("*.md"))
-
-
-def write(tmp_path: Path, name: str, text: str) -> Path:
-    """Write a rubric file and return its path."""
-    path = tmp_path / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
 
 
 # Criterion 4: the rubric file format.
@@ -104,23 +94,25 @@ def test_the_example_is_a_custom_rubric() -> None:
 
 def test_an_empty_file_fails(tmp_path: Path) -> None:
     """A file with no rubric in it is not a rubric."""
-    assert run("check", write(tmp_path, "empty.md", "")).returncode == 1
+    assert run("check", write_file(tmp_path, "empty.md", "")).returncode == 1
 
 
 def test_a_rubric_with_all_kinds_passes(tmp_path: Path) -> None:
     """The format accepts every kind."""
-    result = run("check", write(tmp_path, "speed.md", GOOD))
+    result = run("check", write_file(tmp_path, "speed.md", GOOD))
     assert result.returncode == 0, result.stdout
 
 
 def test_an_aggregate_line_on_a_measure_passes(tmp_path: Path) -> None:
-    """CRAFT-120 criterion 4: values of `Score:`, each with `mean`."""
+    """An `Aggregate:` line names values of `Score:`, each with `mean`."""
     text = GOOD.replace(
-        "prints Rounds until PASS, as a median.",
-        "prints Rounds until PASS and Blocking per round.\n"
+        "prints one value: Rounds until PASS, as a median.",
+        "prints two values: Rounds until PASS, and Blocking per round.\n"
         "Aggregate: Rounds until PASS mean, Blocking per round mean",
     )
-    result = run("check", write(tmp_path, "speed.md", text))
+    assert text != GOOD
+    assert "\nAggregate: " in text
+    result = run("check", write_file(tmp_path, "speed.md", text))
     assert result.returncode == 0, result.stdout
 
 
@@ -186,7 +178,7 @@ def test_a_broken_rubric_fails_with_its_error(
 ) -> None:
     """Each required line is checked, and the error names it."""
     old, new = change
-    result = run("check", write(tmp_path, "speed.md", GOOD.replace(old, new, 1)))
+    result = run("check", write_file(tmp_path, "speed.md", GOOD.replace(old, new, 1)))
     assert result.returncode == 1
     assert error in result.stdout
 
@@ -196,9 +188,9 @@ def test_a_broken_rubric_fails_with_its_error(
 
 def test_the_names_are_every_rubric_without_an_underscore(tmp_path: Path) -> None:
     """Phase rubrics first, then custom rubrics; `_` files are templates."""
-    write(tmp_path, "review.md", GOOD)
-    write(tmp_path, "custom/speed.md", GOOD)
-    write(tmp_path, "custom/_example.md", GOOD)
+    write_file(tmp_path, "review.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "custom/_example.md", GOOD)
     result = run("names", tmp_path)
     assert result.returncode == 0
     assert result.stdout.split() == ["review", "speed"]
@@ -213,7 +205,7 @@ def test_the_plugin_runs_the_review_rubric_and_skips_the_example() -> None:
 
 def test_find_looks_in_rubrics_then_custom(tmp_path: Path) -> None:
     """A custom rubric without `_` is found by its name."""
-    write(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
     result = run("find", "speed", tmp_path)
     assert result.returncode == 0
     assert result.stdout.strip() == str(tmp_path / "custom" / "speed.md")
@@ -221,8 +213,8 @@ def test_find_looks_in_rubrics_then_custom(tmp_path: Path) -> None:
 
 def test_an_unknown_name_lists_the_rubric_names(tmp_path: Path) -> None:
     """Review focus 3: the audit stops with this list."""
-    write(tmp_path, "review.md", GOOD)
-    write(tmp_path, "custom/speed.md", GOOD)
+    write_file(tmp_path, "review.md", GOOD)
+    write_file(tmp_path, "custom/speed.md", GOOD)
     result = run("find", "reveiw", tmp_path)
     assert result.returncode == 2  # noqa: PLR2004 - the usage error code.
     assert "unknown rubric 'reveiw'" in result.stderr
@@ -231,19 +223,19 @@ def test_an_unknown_name_lists_the_rubric_names(tmp_path: Path) -> None:
 
 def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
     """`rubric=_example` is an unknown name."""
-    write(tmp_path, "custom/_example.md", GOOD)
-    assert run("find", "_example", tmp_path).returncode == 2  # noqa: PLR2004
+    write_file(tmp_path, "custom/_example.md", GOOD)
+    assert run("find", "_example", tmp_path).returncode == 2  # noqa: PLR2004 - the usage exit code.
 
 
 # Criterion 5: the Review rubric.
 
 
 def test_the_review_rubric_header() -> None:
-    """Version 4 since CRAFT-127, the review phase, tickets with a spec only."""
+    """Version 5 since CRAFT-308, the review phase, tickets with a spec only."""
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
-        "Rubric version: 4",
+        "Rubric version: 5",
         "Phase: review",
         "Applies to: tickets with a spec",
     ):
@@ -256,20 +248,31 @@ def test_the_review_rubric_has_the_eight_items() -> None:
     assert tuple(items) == REVIEW_ITEMS
 
 
-def test_the_review_rubric_item_kinds() -> None:
-    """Four checks, one of them per craft version, three measures, and one escape."""
-    kinds = {name: subsection(review(), name) for name in REVIEW_ITEMS}
-    assert "Kind: Measure" in kinds["Findings rounds"]
-    assert "`scripts/rounds.py`" in kinds["Findings rounds"]
-    for name in ("Finding labels", "Blocking outcomes"):
-        assert "Kind: Measure" in kinds[name]
-        assert "`scripts/labels.py`" in kinds[name]
-    for name in REVIEW_ITEMS[:3]:
-        assert "Kind: Check" in kinds[name]
-        assert "Per:" not in kinds[name]
-    assert "Kind: Check" in kinds["Process logic"]
-    assert "Per: craft version" in kinds["Process logic"]
-    assert "Kind: Escape" in kinds["Blind spots"]
+# Each Review rubric item: its kind, its `Per:` value, and the script it names.
+# Four checks, one of them per craft version, three measures, and one escape.
+REVIEW_KINDS = [
+    ("Read in context", "Check", None, None),
+    ("Criteria evidence", "Check", None, None),
+    ("Design and maintainability", "Check", None, None),
+    ("Findings rounds", "Measure", None, "`scripts/rounds.py`"),
+    ("Finding labels", "Measure", None, "`scripts/labels.py`"),
+    ("Blocking outcomes", "Measure", None, "`scripts/labels.py`"),
+    ("Process logic", "Check", "craft version", None),
+    ("Blind spots", "Escape", None, None),
+]
+
+
+@pytest.mark.parametrize(("name", "kind", "per", "script"), REVIEW_KINDS)
+def test_the_review_rubric_item_kinds(
+    name: str, kind: str, per: str | None, script: str | None
+) -> None:
+    """The item has its kind and its `Per:` value, and names its script."""
+    text = subsection(review(), name)
+    assert line(text, "Kind") == kind
+    assert re.findall(r"^Per: (.+)$", text, re.MULTILINE) == (
+        [] if per is None else [per]
+    )
+    assert script is None or script in text
 
 
 def test_blind_spots_reads_the_escape_traces() -> None:
@@ -307,6 +310,7 @@ def test_process_logic_names_the_review_hooks_and_rules() -> None:
     for path in (
         "hooks/one_step_per_session.py",
         "hooks/require_bstack.py",
+        "the module `plugins/craft/hooks/transcript_lines.py` that they import",
         "skills/review/SKILL.md",
         "skills/rules/findings.md",
         "skills/rules/SKILL.md",
@@ -365,11 +369,11 @@ def line(text: str, key: str) -> str:
 
 
 def test_the_build_rubric_header() -> None:
-    """Version 1, the build phase, tickets with a spec only."""
+    """Version 2 since CRAFT-308, the build phase, tickets with a spec only."""
     text = build()
     assert text.startswith("# Build rubric\n")
     for header in (
-        "Rubric version: 1",
+        "Rubric version: 2",
         "Phase: build",
         "Applies to: tickets with a spec",
     ):
@@ -473,6 +477,7 @@ def test_build_process_logic_names_the_hooks_and_the_script() -> None:
     for path in (
         "hooks/one_step_per_session.py",
         "hooks/require_bstack.py",
+        "the module `plugins/craft/hooks/transcript_lines.py` that they import",
         "skills/rules/scripts/gallery-shot",
         "skills/build/SKILL.md",
         "skills/rules/SKILL.md",

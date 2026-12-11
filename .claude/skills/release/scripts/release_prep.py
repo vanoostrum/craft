@@ -27,49 +27,63 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple, Self, override
+
+# The metric report owns the git runner, and `reviewer_section.py` the format of
+# the section that `reviewer-cases` prints.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-verify/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".github/scripts"))
+from metric_report import git
+from reviewer_section import CLEAN_COUNT, HEADING
 
 PLUGIN_JSON = Path("plugins/craft/.claude-plugin/plugin.json")
-SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
-TAG_REF = re.compile(r"refs/tags/v(\d+\.\d+\.\d+)")
+TAG_REFS = "refs/tags/"
 PR_SUFFIX = re.compile(r"^(?P<subject>.*) \(#(?P<number>\d+)\)$")
 REPO = "vanoostrum/craft"
 REVIEWER_JOB = "reviewer-cases"
+# The wait of `reviewer-cases`, in seconds. The release skill states both.
+REVIEWER_TIMEOUT = 2100
+REVIEWER_INTERVAL = 30
 # The gate line of the job (`docs/adr/0015`), and the time stamp of a log line.
 GATE_LINE = re.compile(r"run=(true|false) — (.+)")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\S+Z ")
-SECTION = "## Reviewer cases"
-LAST_SECTION_LINE = "Clean cases passed:"
 
-type Version = tuple[int, int, int]
+
+class Version(NamedTuple):
+    """A release version `X.Y.Z`. Versions order as their numbers do."""
+
+    major: int
+    minor: int
+    patch: int
+
+    @classmethod
+    def parse(cls, text: str) -> Self | None:
+        """Return `text` as a version, or None when it is not `X.Y.Z`."""
+        parts = text.split(".")
+        if len(parts) != len(cls._fields) or not all(
+            part.isascii() and part.isdigit() for part in parts
+        ):
+            return None
+        return cls(*(int(part) for part in parts))
+
+    @classmethod
+    def from_tag(cls, text: str) -> Self | None:
+        """Return the version of the tag `vX.Y.Z`, or None for any other text."""
+        return cls.parse(text[1:]) if text.startswith("v") else None
+
+    @override
+    def __str__(self) -> str:
+        """Return the version as `X.Y.Z`."""
+        return f"{self.major}.{self.minor}.{self.patch}"
+
+    @property
+    def tag(self) -> str:
+        """Return the release tag `vX.Y.Z`."""
+        return f"v{self}"
 
 
 class ReleaseStopError(Exception):
     """A check that stops the release, with the reason for the owner."""
-
-
-def git(*args: str) -> str:
-    """Run git and return its output."""
-    return subprocess.run(  # noqa: S603 - fixed git commands on the checkout.
-        ["git", *args],  # noqa: S607
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-
-
-def parse(version: str) -> Version | None:
-    """Return `version` as numbers, or None when it is not `X.Y.Z`."""
-    match = SEMVER.fullmatch(version)
-    if not match:
-        return None
-    major, minor, patch = (int(part) for part in match.groups())
-    return major, minor, patch
-
-
-def show(version: Version) -> str:
-    """Return `version` as `X.Y.Z`."""
-    return ".".join(str(part) for part in version)
 
 
 def fetch() -> None:
@@ -86,12 +100,11 @@ def fetch() -> None:
 
 def last_tag() -> Version:
     """Return the highest `vX.Y.Z` tag on `origin`."""
-    refs = git("ls-remote", "--tags", "origin", "refs/tags/v*").splitlines()
+    refs = git("ls-remote", "--tags", "origin", f"{TAG_REFS}v*").splitlines()
     versions = [
         version
         for ref in refs
-        if (match := TAG_REF.fullmatch(ref.split()[-1]))
-        and (version := parse(match[1]))
+        if (version := Version.from_tag(ref.split()[-1].removeprefix(TAG_REFS)))
     ]
     if not versions:
         message = "origin has no vX.Y.Z tag."
@@ -128,38 +141,38 @@ def status() -> None:
         raise ReleaseStopError(message)
     tag = last_tag()
     version = dev_version()
-    print(f"Last tag: v{show(tag)}")  # noqa: T201
-    print(f"Version on dev: {version}")  # noqa: T201
-    if (parse(version) or (0, 0, 0)) > tag:
-        print(f"The bump is done: dev is at {version}, above v{show(tag)}.")  # noqa: T201
-    print("PRs since the last tag:")  # noqa: T201
+    print(f"Last tag: {tag.tag}")  # noqa: T201 - the state is the output.
+    print(f"Version on dev: {version}")  # noqa: T201 - the state is the output.
+    if (Version.parse(version) or Version(0, 0, 0)) > tag:
+        print(f"The bump is done: dev is at {version}, above {tag.tag}.")  # noqa: T201 - the state is the output.
+    print("PRs since the last tag:")  # noqa: T201 - the state is the output.
     commits = git(
         "log",
         "--first-parent",
         "--reverse",
         "--format=%h%x00%s",
-        f"v{show(tag)}..origin/dev",
+        f"{tag.tag}..origin/dev",
     )
     for line in commits.splitlines():
         sha, subject = line.split("\0", 1)
-        print(pr_line(sha, subject))  # noqa: T201
+        print(pr_line(sha, subject))  # noqa: T201 - the state is the output.
 
 
 def next_version(tag: Version, part: str) -> Version:
     """Return the version that `part` names, above `tag`."""
     major, minor, patch = tag
     if part == "major":
-        return major + 1, 0, 0
+        return Version(major + 1, 0, 0)
     if part == "minor":
-        return major, minor + 1, 0
+        return Version(major, minor + 1, 0)
     if part == "patch":
-        return major, minor, patch + 1
-    version = parse(part)
+        return Version(major, minor, patch + 1)
+    version = Version.parse(part)
     if version is None:
         message = f"{part!r} is not X.Y.Z, patch, minor, or major."
         raise ReleaseStopError(message)
     if version <= tag:
-        message = f"{part} is not above the last tag v{show(tag)}."
+        message = f"{part} is not above the last tag {tag.tag}."
         raise ReleaseStopError(message)
     return version
 
@@ -167,7 +180,7 @@ def next_version(tag: Version, part: str) -> Version:
 def bump(part: str, branch: str) -> None:
     """Commit the new version on `branch` from `origin/dev`, and push it."""
     fetch()
-    version = show(next_version(last_tag(), part))
+    version = next_version(last_tag(), part)
     git("switch", "-q", "-C", branch, "origin/dev")
     text = PLUGIN_JSON.read_text(encoding="utf-8")
     new_text = re.sub(
@@ -176,19 +189,32 @@ def bump(part: str, branch: str) -> None:
     PLUGIN_JSON.write_text(new_text, encoding="utf-8")
     git("commit", "-q", "-m", f"Bump craft to {version}", "--", str(PLUGIN_JSON))
     git("push", "-q", "-u", "origin", branch)
-    print(f"Pushed {branch} with version {version}.")  # noqa: T201
+    print(f"Pushed {branch} with version {version}.")  # noqa: T201 - the result is the output.
 
 
-def wait_tag(version: str, timeout: float, interval: float) -> None:
-    """Wait until `origin` has the tag `v<version>`."""
-    tag = f"v{version}"
+def semver(text: str) -> Version:
+    """Return `text` as a version; a text that is not `X.Y.Z` stops the release."""
+    version = Version.parse(text)
+    if version is None:
+        message = f"{text!r} is not X.Y.Z."
+        raise ReleaseStopError(message)
+    return version
+
+
+def has_tag(version: Version) -> bool:
+    """Return whether `origin` has the tag of `version`."""
+    return bool(git("ls-remote", "--tags", "origin", f"{TAG_REFS}{version.tag}"))
+
+
+def wait_tag(version: Version, timeout: float, interval: float) -> None:
+    """Wait until `origin` has the tag of `version`."""
     deadline = time.monotonic() + timeout
     while True:
-        if git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
-            print(f"origin has {tag}.")  # noqa: T201
+        if has_tag(version):
+            print(f"origin has {version.tag}.")  # noqa: T201 - the result is the output.
             return
         if time.monotonic() >= deadline:
-            message = f"origin has no {tag} after {timeout:g} seconds."
+            message = f"origin has no {version.tag} after {timeout:g} seconds."
             raise ReleaseStopError(message)
         time.sleep(interval)
 
@@ -196,7 +222,7 @@ def wait_tag(version: str, timeout: float, interval: float) -> None:
 def gh_api(endpoint: str) -> str:
     """Return the output of `gh api <endpoint>`; a failed call stops the release."""
     result = subprocess.run(  # noqa: S603 - the endpoint is built from fixed parts.
-        ["gh", "api", endpoint],  # noqa: S607
+        ["gh", "api", endpoint],  # noqa: S607 - gh from PATH, as in a shell.
         check=False,
         capture_output=True,
         text=True,
@@ -231,12 +257,12 @@ def reviewer_result(log: str, link: str) -> str:
         raise ReleaseStopError(message)
     if gate[1] == "false":
         return f"Reviewer cases: not run — {gate[2]}\n"
-    if SECTION not in lines:
+    if HEADING not in lines:
         message = f"{REVIEWER_JOB} failed before it printed the section: {link}"
         raise ReleaseStopError(message)
-    start = lines.index(SECTION)
+    start = lines.index(HEADING)
     end = next(
-        (i for i in range(start, len(lines)) if lines[i].startswith(LAST_SECTION_LINE)),
+        (i for i in range(start, len(lines)) if lines[i].startswith(f"{CLEAN_COUNT}:")),
         len(lines) - 1,
     )
     return "\n".join(lines[start : end + 1]) + "\n"
@@ -264,7 +290,7 @@ def wait_reviewer_cases(sha: str, out: Path, timeout: float, interval: float) ->
     log = gh_api(f"repos/{REPO}/actions/jobs/{check['id']}/logs")
     result = reviewer_result(log, check["html_url"])
     out.write_text(result, encoding="utf-8")
-    print(result, end="")  # noqa: T201
+    print(result, end="")  # noqa: T201 - the result is the output.
 
 
 def arguments() -> argparse.Namespace:
@@ -289,10 +315,16 @@ def arguments() -> argparse.Namespace:
     reviewer.add_argument("sha", help="the head commit of the dev to main PR")
     reviewer.add_argument("out", type=Path, help="the file for the result")
     reviewer.add_argument(
-        "--timeout", type=float, default=2100, help="limit (default: 2100 seconds)"
+        "--timeout",
+        type=float,
+        default=REVIEWER_TIMEOUT,
+        help=f"limit (default: {REVIEWER_TIMEOUT} seconds)",
     )
     reviewer.add_argument(
-        "--interval", type=float, default=30, help="wait (default: 30 seconds)"
+        "--interval",
+        type=float,
+        default=REVIEWER_INTERVAL,
+        help=f"wait (default: {REVIEWER_INTERVAL} seconds)",
     )
     return parser.parse_args()
 
@@ -308,9 +340,9 @@ def main() -> int:
         elif args.command == "reviewer-cases":
             wait_reviewer_cases(args.sha, args.out, args.timeout, args.interval)
         else:
-            wait_tag(args.version, args.timeout, args.interval)
+            wait_tag(semver(args.version), args.timeout, args.interval)
     except ReleaseStopError as stop:
-        print(stop, file=sys.stderr)  # noqa: T201
+        print(stop, file=sys.stderr)  # noqa: T201 - the reason for the owner.
         return 1
     return 0
 

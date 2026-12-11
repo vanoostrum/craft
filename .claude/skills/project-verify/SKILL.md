@@ -28,22 +28,22 @@ The step `Metric report` prints the metric report, as **Metric report** in `craf
 - `crap` and `duplication` skip `tests/`. Skill text, JSON, YAML, and `gallery-shot` are not measured.
 - It runs pytest at the merge base and at the head, so it takes a few minutes.
 - A value never fails the verify. A tool that cannot run gives a `Not measured:` line. Only a crash of the script fails the step.
-- When `Head:` ends with `-dirty`, the report measured uncommitted changes. Commit, and run it again before the report goes into the PR.
+- When `Head:` ends with `-dirty`, the report measured uncommitted changes. Commit them. Then run it again before the report goes into the PR.
 
 ## Report
 
 - When all pass, say so.
-- When one fails, name the step that failed, such as `Ruff format`, and give its error and the file. Do not report a pass while a step is red.
+- When one fails, name the step that failed, such as `Ruff format`. Give its error and the file. Do not report a pass while a step is red.
 - Return the text of the metric report in full, with the pass or fail.
 
 ## Fixes
 
 - Formatting: `uv run ruff format .`.
 - Safe lint fixes: `uv run ruff check --fix .`.
-- Ruff runs with `select = ["ALL"]`. Fix the code rather than adding an ignore. If an ignore is truly needed, scope it to one line, with a reason.
+- Ruff runs with `select = ["ALL"]`. Fix the code rather than adding an ignore. A needed ignore covers one line and gives its reason. Only `pyproject.toml` may ignore a rule for more than one line. It gives the reason in a comment. It ignores a rule that conflicts with the Ruff formatter or with another selected rule, for the whole repo. It ignores `S101` in `tests/`, because pytest checks with `assert`.
 - shellcheck comes from the `shellcheck-py` dev dependency, so no system shellcheck is needed.
-- Add dependencies with `uv add` or `uv add --dev`, and commit `uv.lock`.
-- jscpd is the one Node dev dependency, at an exact version in `package.json`. Change it with `npm install --save-dev --save-exact jscpd@<version>`, and commit `package-lock.json`.
+- Add dependencies with `uv add` or `uv add --dev`. Commit `uv.lock`.
+- jscpd is the one Node dev dependency, at an exact version in `package.json`. Change it with `npm install --save-dev --save-exact jscpd@<version>`. Commit `package-lock.json`.
 
 ## Notes
 

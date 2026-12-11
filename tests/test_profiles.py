@@ -7,17 +7,22 @@ from pathlib import Path
 import pytest
 
 from tests.skill_text import (
+    FASTAPI,
     KOTLIN_ANDROID,
+    NESTJS,
+    NEXTJS,
     PROFILE_FILES,
     PROFILE_SECTIONS,
-    PROFILES,
     RULE_NAME,
     SOURCE_ENTRY,
     STACKS,
     SWIFT_IOS,
     TEMPLATE,
     has_profile_sections,
+    intro,
+    list_items,
     metrics_notes,
+    paragraph,
     profile_rule,
     section,
     shared_rule_names,
@@ -40,7 +45,6 @@ PROJECT_NAMES = [
     "nap-time",
 ]
 
-FASTAPI = PROFILES / "python-fastapi.md"
 FASTAPI_RULES = {
     "Structure": [
         "Domain modules, not layer folders.",
@@ -91,7 +95,6 @@ FASTAPI_METRICS = {
     "file length": ("line count", "the line count of the file"),
 }
 
-NEXTJS = PROFILES / "nextjs.md"
 NEXTJS_RULES = {
     "Structure": [
         "The App Router only.",
@@ -151,7 +154,6 @@ NEXTJS_METRICS = {
     ),
     "file length": ("line count", "the line count of the file"),
 }
-NESTJS = PROFILES / "nestjs.md"
 NESTJS_RULES = {
     "Structure": [
         "One module per feature.",
@@ -503,18 +505,15 @@ def test_profile_names_no_project(path: Path) -> None:
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
 def test_profile_keeps_the_template_intro(path: Path) -> None:
     """The title, the layer order, and the rule format stay; the template note goes."""
-    intro = text_of(path).split("\n## ", 1)[0]
-    template_intro = TEMPLATE.read_text(encoding="utf-8").split("\n## ", 1)[0]
-    rule_format = next(
-        p for p in template_intro.split("\n\n") if p.startswith("Each rule")
-    )
-    assert intro.startswith(f"# {path.stem} profile\n")
+    profile = intro(text_of(path))
+    rule_format = paragraph(intro(text_of(TEMPLATE)), "Each rule")
+    assert profile.startswith(f"# {path.stem} profile\n")
     assert (
         "This profile wins over the shared rules in `engineering.md`, and the project"
-        " rules in `docs/engineering.md` win over it (`docs/adr/0011`)." in intro
+        " rules in `docs/engineering.md` win over it (`docs/adr/0011`)." in profile
     )
-    assert rule_format in intro
-    assert "This file is a template" not in intro
+    assert rule_format in profile
+    assert "This file is a template" not in profile
 
 
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
@@ -528,11 +527,10 @@ def test_profile_drops_the_template_descriptions(path: Path, heading: str) -> No
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
 def test_sources_have_a_title_and_an_https_url(path: Path) -> None:
     """Each bullet of `## Sources` is `- <short name>: [<title>](https://...)`."""
-    lines = section(text_of(path), "Sources").splitlines()
-    bullets = [line for line in lines if line.startswith("- ")]
-    assert bullets
-    for line in bullets:
-        assert SOURCE_ENTRY.fullmatch(line), line
+    entries = list_items(section(text_of(path), "Sources"))
+    assert entries
+    for entry in entries:
+        assert SOURCE_ENTRY.fullmatch(entry), entry
 
 
 @pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
@@ -591,16 +589,8 @@ def test_profile_metrics_row(path: Path, metric: str) -> None:
     ]
 
 
-def test_fastapi_metrics_name_the_skips() -> None:
-    """`crap` skips the tests; `duplication` skips the tests and Alembic migrations."""
-    lines = section(text_of(FASTAPI), "Metrics").splitlines()
-    skips = next(line for line in lines if line.startswith("`crap` skips"))
-    assert skips.startswith("`crap` skips `tests/`. `duplication` skips `tests/`")
-    assert "`**/migrations/versions/`" in skips
-    assert "`**/alembic/versions/`" in skips
-
-
-# The python-fastapi rules that the owner shaped at its spec gate.
+# The checks over more than one profile, with the data of each profile.
+# The checks of one profile only are in `test_<profile>_profile.py`.
 
 
 # A rule that needs a feature of the app starts with its condition.
@@ -625,47 +615,6 @@ def test_feature_rules_say_when_they_apply(path: Path, name: str) -> None:
     assert profile_rule(path, name).startswith(FEATURE_CONDITIONS[path, name])
 
 
-def test_cli_entry_point_may_read_the_environment_and_print() -> None:
-    """Only the entry point of a command-line tool reads `os.environ` or prints."""
-    settings = profile_rule(FASTAPI, "Settings read once.")
-    printing = profile_rule(FASTAPI, "Logging, not print.")
-    assert (
-        "No other code reads `os.environ`, except the entry point of a command-line"
-        " tool" in settings
-    )
-    assert "App code does not call `print`." in printing
-    assert "The entry point of a command-line tool may print" in printing
-
-
-def test_broad_catches_name_the_three_places() -> None:
-    """A re-raise around a library, a log at a loop top, and the app-level handler."""
-    text = profile_rule(FASTAPI, "Broad catches in three places only.")
-    assert "raise <DomainError>(...) from error" in text
-    assert "At the top of a loop or process" in text
-    assert "`logger.exception`" in text
-    assert "The app-level `Exception` handler" in text
-    assert "never ends with only a `# noqa: BLE001` comment" in text
-
-
-def test_one_error_body_shape_covers_every_error() -> None:
-    """The 404, 405, 422, and 500, the three handlers, and the 500 test client."""
-    text = profile_rule(FASTAPI, "One error body shape.")
-    for status in ["404", "405", "422", "500"]:
-        assert f"the {status}" in text, status
-    assert "`app.add_exception_handler`" in text
-    for handler in [
-        "`RequestValidationError`",
-        "Starlette's `HTTPException`",
-        "`Exception`",
-    ]:
-        assert handler in text, handler
-    assert "does not log" in text
-    assert "`TestClient(app, raise_server_exceptions=False)`" in text
-
-
-# The nextjs profile.
-
-
 @pytest.mark.parametrize("path", STACK_NAMES, ids=lambda p: p.stem)
 def test_first_sentence_names_only_its_stack(path: Path) -> None:
     """The profile says which stack it is for, and names no other stack."""
@@ -686,16 +635,6 @@ def test_metrics_name_anonymous_functions_by_line(path: Path) -> None:
     assert "has `—`" in notes
 
 
-def test_nextjs_metrics_name_the_skips() -> None:
-    """`crap` skips `app/`, the tests, and `scripts/`; both skip the build output."""
-    notes = metrics_notes(NEXTJS)
-    assert "`crap` skips the `app/` folder, the tests, and `scripts/`" in notes
-    assert (
-        "`duplication` skips the tests: `e2e/`, `tests/`, and `**/*.test.ts`" in notes
-    )
-    assert "Both skip `.next/` and `next-env.d.ts`." in notes
-
-
 @pytest.mark.parametrize("path", [NEXTJS, NESTJS, KOTLIN_ANDROID], ids=lambda p: p.stem)
 def test_sources_list_the_stack_docs_first(path: Path) -> None:
     """The official docs of the stack come before every other source."""
@@ -703,25 +642,6 @@ def test_sources_list_the_stack_docs_first(path: Path) -> None:
     docs = [name for name in names if name.startswith(f"{STACK_NAMES[path][0]} ")]
     assert docs
     assert names[: len(docs)] == docs
-
-
-def test_nextjs_version_rule_names_the_changes_of_15_and_16() -> None:
-    """Async request APIs from 15; `proxy.ts` and no `next lint` from 16."""
-    text = profile_rule(NEXTJS, "The APIs of the installed Next.js version.")
-    from_15 = text.split("From 15, ", 1)[1].split("From 16, ", 1)[0]
-    from_16 = text.split("From 16, ", 1)[1]
-    for api in ["`params`", "`searchParams`", "`cookies()`", "`headers()`"]:
-        assert api in from_15, api
-    assert "async" in from_15
-    assert "`proxy.ts` replaces `middleware.ts`" in from_16
-    assert "`next lint` is gone" in from_16
-
-
-def test_nextjs_rethrow_rule_names_unstable_rethrow() -> None:
-    """A `catch` around `notFound()` or `redirect()` rethrows the control flow."""
-    assert "`unstable_rethrow(error)`" in profile_rule(
-        NEXTJS, "Rethrow Next.js control flow."
-    )
 
 
 @pytest.mark.parametrize("path", CONSOLE_RULES, ids=lambda p: p.stem)
@@ -734,42 +654,60 @@ def test_scripts_may_read_the_environment_and_print(path: Path) -> None:
     assert "A script in `scripts/` may print" in console
 
 
-# The nestjs profile.
+# The skip sentences of the metrics notes of each profile.
+SKIPS = {
+    FASTAPI: [
+        "`crap` skips `tests/`.",
+        (
+            "`duplication` skips `tests/` and the Alembic migration scripts in every"
+            " `versions/` folder of an Alembic script directory:"
+            " `**/migrations/versions/` and `**/alembic/versions/`."
+        ),
+    ],
+    NEXTJS: [
+        "`crap` skips the `app/` folder, the tests, and `scripts/`:",
+        "`duplication` skips the tests: `e2e/`, `tests/`, and `**/*.test.ts`.",
+        "Both skip `.next/` and `next-env.d.ts`.",
+    ],
+    NESTJS: [
+        (
+            "`crap` skips the tests, `**/*.spec.ts` and `test/`, and `src/main.ts`,"
+            " which the testing module does not run."
+        ),
+        (
+            "`duplication` skips the tests, `**/*.spec.ts` and `test/`, and the"
+            " migration folders `**/migrations/` and `drizzle/`."
+        ),
+        "Both skip `dist/`.",
+    ],
+    KOTLIN_ANDROID: [
+        (
+            "`crap` measures only `src/main/` of each module: it skips the tests,"
+            " `src/test/` and `src/androidTest/`, and it skips functions annotated"
+            " `@Composable`, which Kover excludes with `annotatedBy`,"
+        ),
+        "`duplication` skips the tests.",
+        (
+            "Every metric skips `build/` folders, generated code, and the Gradle build"
+            " files (`*.gradle.kts`)."
+        ),
+    ],
+    SWIFT_IOS: [
+        "so `complexity` and `crap` do not measure computed properties,",
+        "`crap` skips the test targets (`Tests/`, `*Tests/`, and `UITests/`).",
+        (
+            "On Linux, only the package command of `crap` runs, so `crap` skips every"
+            " target that is not a local Swift package there."
+        ),
+        "`duplication` skips the test targets.",
+        "Every metric skips `.build/`, `DerivedData/`, and a generated `*.xcodeproj`.",
+    ],
+}
 
 
-def test_nestjs_metrics_name_the_skips() -> None:
-    """`crap` skips the tests and `main.ts`; `duplication` the tests and migrations."""
-    notes = metrics_notes(NESTJS)
-    crap = next(line for line in notes.splitlines() if line.startswith("`crap` skips"))
-    for path in ["`**/*.spec.ts`", "`test/`", "`src/main.ts`"]:
-        assert path in crap, path
-    duplication = crap.split("`duplication` skips", 1)[1]
-    for path in ["`**/*.spec.ts`", "`test/`", "`**/migrations/`", "`drizzle/`"]:
-        assert path in duplication, path
-    assert "Both skip `dist/`." in crap
-
-
-def test_nestjs_version_rule_names_express_5_and_esm() -> None:
-    """From 11 the Express adapter runs Express 5; from 12 Nest is ESM only."""
-    text = profile_rule(NESTJS, "The APIs of the installed NestJS version.")
-    assert "From 11, the Express adapter runs Express 5" in text
-    assert "From 12, Nest's packages are ESM only" in text
-
-
-def test_nestjs_strict_typescript_turns_no_explicit_any_back_on() -> None:
-    """`nest new` turns `typescript/no-explicit-any` off; the profile turns it on."""
-    assert "`typescript/no-explicit-any`" in profile_rule(NESTJS, "Strict TypeScript.")
-
-
-def test_nestjs_main_gets_the_port_from_config_service() -> None:
-    """`main.ts` reads no `process.env` either."""
-    assert "`main.ts` gets the port from `ConfigService`" in profile_rule(
-        NESTJS, "Settings read once."
-    )
-
-
-def test_nestjs_schema_pipe_names_its_version() -> None:
-    """`StandardSchemaValidationPipe` and `@Body({ schema })` need NestJS 12.1."""
-    text = profile_rule(NESTJS, "Parse outside data at the boundary.")
-    assert "From NestJS 12.1" in text
-    assert "`StandardSchemaValidationPipe`" in text
+@pytest.mark.parametrize("path", SKIPS, ids=lambda p: p.stem)
+def test_metrics_notes_name_the_skips(path: Path) -> None:
+    """The notes below the metrics table name what each metric skips."""
+    notes = metrics_notes(path)
+    for sentence in SKIPS[path]:
+        assert sentence in notes, sentence

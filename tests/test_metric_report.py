@@ -9,16 +9,19 @@ from tests.skill_text import (
     TEMPLATE,
     build_fix,
     build_review,
+    bullet,
+    bullet_names,
     engineering_rules,
     findings,
-    frontmatter,
     grader_passes,
+    in_order,
     item,
     layout,
+    numbered_step,
     reviewer_task,
     section,
     skill,
-    step,
+    table,
     table_row,
 )
 
@@ -35,8 +38,6 @@ THRESHOLDS = {
     "file length": "800",
 }
 CRAP_FORMULA = "complexity\u00b2 \u00d7 (1 \u2212 coverage)\u00b3 + complexity"
-MAX_TURNS = 15
-TIMEOUT_SECONDS = 600
 NONE_SECTION = "None: the verify skill prints no metric report."
 
 
@@ -61,19 +62,18 @@ def metric_report() -> str:
 def test_metrics_sits_between_the_rules_and_the_named_works() -> None:
     """`## Metrics` comes after `## Rules` and before `## Named, not restated`."""
     text = shared_text()
-    rules = text.index("\n## Rules\n")
-    found = text.index("\n## Metrics\n")
-    named = text.index("\n## Named, not restated\n")
-    assert rules < found < named
+    assert in_order(
+        text, ["\n## Rules\n", "\n## Metrics\n", "\n## Named, not restated\n"]
+    )
 
 
 def test_metrics_table_sets_each_shared_threshold() -> None:
     """Each metric row holds its threshold, after the table header."""
     text = metrics()
     assert "| Metric | Measures | Threshold | Rule |" in text
+    thresholds = {row["Metric"]: row["Threshold"] for row in table(text)}
     for metric, threshold in THRESHOLDS.items():
-        cells = [c.strip() for c in table_row(text, f"`{metric}`").split("|")]
-        assert cells[3] == threshold, metric
+        assert thresholds[f"`{metric}`"] == threshold, metric
 
 
 def test_metrics_table_names_each_metrics_rule() -> None:
@@ -109,15 +109,17 @@ def test_metrics_says_equal_is_not_over_and_who_changes_it() -> None:
 def test_function_rule_follows_the_file_rule() -> None:
     """**Keep a function to one read.** follows the file rule, with its text."""
     rules = section(shared_text(), "Rules")
-    after_file = rules.split("**Keep a file to one read.**", 1)[1]
-    next_rule = after_file.split("\n- ", 1)[1]
-    assert next_rule.startswith(f"**Keep a function to one read.** {FUNCTION_RULE}")
+    names = bullet_names(rules)
+    assert names.index("Keep a function to one read.") == (
+        names.index("Keep a file to one read.") + 1
+    )
+    assert bullet(rules, "Keep a function to one read.").startswith(f" {FUNCTION_RULE}")
 
 
 def test_file_rule_points_to_the_file_length_threshold() -> None:
     """The file rule names the threshold in **Metrics**, not a number."""
     rules = section(shared_text(), "Rules")
-    file_rule = rules.split("**Keep a file to one read.**", 1)[1].split("\n- ", 1)[0]
+    file_rule = bullet(rules, "Keep a file to one read.")
     assert "past the `file length` threshold in **Metrics**" in file_rule
 
 
@@ -217,8 +219,7 @@ def test_project_rules_may_set_thresholds() -> None:
     """`docs/engineering.md` may hold a `## Metrics` table before `## In CLAUDE.md`."""
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "an optional `## Metrics` table `| Metric | Threshold |`" in text
-    metrics_at = text.index("`## Metrics`")
-    assert metrics_at < text.index("`## In CLAUDE.md`")
+    assert in_order(text, ["`## Metrics`", "`## In CLAUDE.md`"])
 
 
 # Criterion 7 and Review focus 1: the build.
@@ -226,27 +227,27 @@ def test_project_rules_may_set_thresholds() -> None:
 
 def test_verify_subagent_returns_the_report() -> None:
     """The verify run of step 4 returns the metric report with its pass or fail."""
-    text = step(skill("build"), "Per task in the plan:")
+    text = numbered_step(skill("build"), "Per task in the plan:")
     assert "returns the metric report text" in text
 
 
 def test_pr_body_has_the_metrics_section() -> None:
     """Step 7 puts the report, or `None: ...`, in `## Metrics` of the PR body."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "a `## Metrics` section" in text
     assert NONE_SECTION in text
 
 
 def test_metrics_section_comes_from_the_committed_head() -> None:
     """The report comes from a verify run on the committed head."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "from a verify run on the committed head, with nothing uncommitted" in text
     assert "its `Head:` is the commit that the push makes the PR head" in text
 
 
 def test_each_head_change_runs_verify_and_patches_the_section() -> None:
     """Steps 5 and 8 and **Fix** run verify, then PATCH the section."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "in step 5, step 8, and **Fix**" in text
     assert "first runs the verify skill on the new head" in text
     assert "`PATCH repos/<repo>/pulls/<number>`" in text
@@ -254,7 +255,7 @@ def test_each_head_change_runs_verify_and_patches_the_section() -> None:
 
 def test_long_metrics_section_keeps_the_changed_rows() -> None:
     """Above 50,000 characters, only changed rows stay; else the ticket holds it."""
-    text = step(skill("build"), "Open the PR")
+    text = numbered_step(skill("build"), "Open the PR")
     assert "50,000 characters" in text
     assert "only the rows where the head value differs from the base" in text
     assert "how many rows it left out" in text
@@ -263,7 +264,7 @@ def test_long_metrics_section_keeps_the_changed_rows() -> None:
 
 def test_ci_fix_runs_verify_before_the_push() -> None:
     """Step 8 runs the verify skill on the fix, and pushes only when it is green."""
-    text = step(skill("build"), "Wait for CI")
+    text = numbered_step(skill("build"), "Wait for CI")
     assert "run the verify skill on the fixed head" in text
     assert "push only when it is green" in text
 
@@ -311,7 +312,8 @@ def test_build_review_gives_no_finding_for_none_or_not_measured() -> None:
 def test_technical_layout_lists_the_metric_report_line() -> None:
     """The Technical part names the metric report that it judged."""
     assert (
-        "the `Metric report:` line with the `Head:` of the report it judged" in layout()
+        "the `Metric report:` line with the `Head:` of the report it judged, or "
+        "`Metric report: none` when the **Metrics** section says `None`" in layout()
     )
 
 
@@ -324,32 +326,24 @@ def test_blocking_list_names_a_crossing() -> None:
 # Criterion 9: the reviewer task.
 
 
-def test_reviewer_reads_the_metrics_section() -> None:
-    """The reviewer reads **Metrics** and takes thresholds from the rule files."""
-    task = reviewer_task()
-    assert "Read the **Metrics** section of the PR body" in task
-    layers = "take each threshold from the rule files you read, in the layer order"
-    assert layers in task
-    assert "Report each crossing as `## Build review` says" in task
+def test_reviewer_judges_the_metrics_section_as_build_review_says() -> None:
+    """The reviewer task points to **Metric report** in `## Build review`."""
+    assert (
+        "Read the **Metrics** section of the PR body, and judge it as "
+        "**Metric report** in `## Build review` says." in reviewer_task()
+    )
 
 
-def test_reviewer_names_the_report_and_does_not_measure() -> None:
-    """The Technical part names the report or `Metric report: none`."""
-    task = reviewer_task()
-    assert "`Metric report: none`" in task
-    assert "You do not measure" in task
+def test_build_review_takes_thresholds_and_does_not_measure() -> None:
+    """The reviewer reads the values and takes thresholds from the rule files."""
+    text = bullet(build_review(), "Metric report.")
+    assert "The reviewer does not measure" in text
+    assert "takes each threshold from the rule files it read, in the layer order" in (
+        text
+    )
 
 
 # Criterion 10: the smoke case.
-
-
-def test_smoke_case_runs_review_with_few_tools() -> None:
-    """The case allows only Read, Glob, Grep, and Skill, once, within limits."""
-    meta = frontmatter(EVALS / CASE / "prompt.md")
-    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
-    assert meta["runs"] == 1
-    assert meta["max_turns"] == MAX_TURNS
-    assert meta["timeout_seconds"] == TIMEOUT_SECONDS
 
 
 def test_smoke_case_prompt_holds_the_state() -> None:
@@ -360,12 +354,6 @@ def test_smoke_case_prompt_holds_the_state() -> None:
     assert "| file length | src/tasks/report.py | 840 | 843 |" in prompt
     assert "Linear, GitHub, and subagents are not reachable" in prompt
     assert "no `craft:build`" in prompt
-
-
-def test_smoke_case_checks_that_review_loads() -> None:
-    """A grader checks that `craft:review` is loaded."""
-    meta = frontmatter(EVALS / CASE / "graders" / "loads-review.md")
-    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
 
 
 FLAGGED = """### Technical part

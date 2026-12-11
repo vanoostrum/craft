@@ -5,12 +5,15 @@ Each test runs the script as a subprocess in a small git repo in `tmp_path`,
 as `## Codebase scope` in `craft:review` runs it.
 """
 
-import subprocess
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from tests.skill_text import SKILLS, git
+from tests.skill_text import (
+    SKILLS,
+    commit_files,
+    git,
+    run_python,
+)
 
 SCRIPT = SKILLS / "review" / "scripts" / "codebase_modules.py"
 # The line limit of one module, from Decision 5 of CRAFT-119.
@@ -29,15 +32,7 @@ def repo(tmp_path: Path, files: Mapping[str, str | bytes], stacks: str | None) -
             **files,
             ".claude/craft.md": f"| Key | Value |\n|---|---|\n| Stacks | {stacks} |\n",
         }
-    for name, content in files.items():
-        file = path / name
-        file.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, bytes):
-            file.write_bytes(content)
-        else:
-            file.write_text(content, encoding="utf-8")
-    git(path, "add", "-A")
-    git(path, "commit", "-q", "-m", "files")
+    commit_files(path, files, "files")
     return path
 
 
@@ -48,13 +43,7 @@ def lines(n: int) -> str:
 
 def run(path: Path, *args: str) -> str:
     """Run the script in `path` and return what it prints."""
-    done = subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), *args],
-        cwd=path,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    done = run_python(SCRIPT, *args, cwd=path, check=True)
     return done.stdout
 
 

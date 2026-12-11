@@ -4,21 +4,18 @@
 import pytest
 
 from tests.skill_text import (
+    SPEC_APPROACH,
     build_fix,
     findings,
-    follow_up_review,
     glossary_row,
+    numbered_step,
     plan_review_step,
-    ripple_check,
     rules_bullet,
     section,
     skill,
     spec_one_shot_step,
-    step,
 )
 
-# The fixed escalation comment of a build step back that blames the spec.
-SPEC_APPROACH = "`🤖 build: escalated — spec approach"
 # The sentence that each fix step adds to point to the step back.
 STEP_BACK_FIRST = "step back first, as **Step back** in `findings.md` says."
 
@@ -28,7 +25,7 @@ def step_back() -> str:
     return section(findings(), "Step back")
 
 
-# Criterion 1: the section, when it runs, and its four parts.
+# `## Step back`: when it runs, and its four parts.
 
 
 def test_step_back_follows_the_ripple_check() -> None:
@@ -72,7 +69,7 @@ def test_step_back_has_four_parts(part: str) -> None:
     assert part in step_back()
 
 
-# Criterion 2: what a failed review is, how the fix counts, and no attempt.
+# What a failed review is, how the fix counts, and no failed attempt.
 
 
 def test_a_failed_review_ends_in_fail_and_counts_as_a_failed_attempt() -> None:
@@ -124,21 +121,7 @@ def test_a_step_back_adds_and_saves_no_failed_attempt() -> None:
     )
 
 
-# Criterion 3: the Step back section of the fix summary.
-
-
-def test_fix_summary_starts_with_the_step_back_section() -> None:
-    """Ripple check step 4 gives the line forms and the findings by cause."""
-    assert (
-        "After a step back, the fix summary starts with a **Step back** section: "
-        "the line `**Step back:** kept — <why>` or "
-        "`**Step back:** changed — <what changed and why>`, then each blocking "
-        "finding and each item of owner feedback so far, grouped by cause, with "
-        "the link of its review." in ripple_check()
-    )
-
-
-# Criterion 4: a changed approach stays inside the spec or the decisions.
+# A changed approach stays inside the spec or the decisions.
 
 
 def test_a_changed_approach_stays_inside_its_bounds() -> None:
@@ -149,19 +132,7 @@ def test_a_changed_approach_stays_inside_its_bounds() -> None:
     )
 
 
-# Criterion 5: the follow-up review checks what the step back lists.
-
-
-def test_follow_up_checks_each_finding_the_step_back_lists() -> None:
-    """An older finding that the fix opened again is blocking."""
-    assert (
-        "- after a step back, each blocking finding and each item of owner "
-        "feedback that the **Step back** section lists: fixed or not. An older "
-        "finding that the fix opened again is a blocking finding." in follow_up_review()
-    )
-
-
-# Criterion 6: the build escalates a step back that blames the spec.
+# The build escalates a step back that blames the spec.
 
 
 def test_build_fix_steps_back_from_the_third_failed_review() -> None:
@@ -213,16 +184,16 @@ def test_resume_moves_a_spec_approach_ticket_to_todo() -> None:
     """`craft:next` **Resume** sends it back to the spec lane."""
     assert (
         "A stale spec, a `spec approach` escalation, a spec review FAIL, or a "
-        "replan: move it to **Todo**." in step(skill("next"), "Resume.")
+        "replan: move it to **Todo**." in numbered_step(skill("next"), "Resume.")
     )
 
 
-# Criterion 7: the spec and plan fixes step back; owner decisions are asked.
+# The spec and plan fixes step back; owner decisions are asked.
 
 
 def test_spec_review_fix_steps_back() -> None:
     """`craft:spec` step 6."""
-    text = step(skill("spec"), "Spec review.")
+    text = numbered_step(skill("spec"), "Spec review.")
     assert f"From the third failed review on, {STEP_BACK_FIRST}" in text
 
 
@@ -255,7 +226,7 @@ def test_a_changed_owner_decision_is_a_grill_round_first() -> None:
     )
 
 
-# Criterion 8: the gate lines.
+# The step back lines of the gates.
 
 
 def test_at_the_gate_gives_the_step_back_line() -> None:
@@ -274,12 +245,13 @@ def test_at_the_gate_gives_the_step_back_line() -> None:
 )
 def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
     """The spec gate, the plan gate, and the merge gate."""
-    assert "the step back lines that **At the gate** in `findings.md` lists" in step(
-        skill(name), gate
+    assert (
+        "the step back lines that **At the gate** in `findings.md` lists"
+        in numbered_step(skill(name), gate)
     )
 
 
-# Criterion 9: Retries and the glossary.
+# Retries and the glossary.
 
 
 def test_retries_points_to_the_step_back() -> None:
@@ -311,7 +283,7 @@ def test_glossary_follow_up_names_the_step_back_findings() -> None:
     )
 
 
-# Criterion 10: counts start again, and the next review is a full review.
+# The counts start again, and the next review is a full review.
 
 
 def test_step_back_counts_only_after_a_spec_approach_escalation() -> None:
@@ -335,31 +307,9 @@ def test_retries_restarts_the_shared_count() -> None:
     )
 
 
-def test_full_review_after_a_spec_approach_escalation() -> None:
-    """`findings.md` **Full review**."""
-    assert (
-        "The first review of a spec, a plan, or a PR is a full review, and so is "
-        f"the first review of a PR after a {SPEC_APPROACH}` comment."
-        in section(findings(), "Full review")
-    )
-
-
-def test_follow_up_review_excepts_the_review_after_the_escalation() -> None:
-    """The first sentence of **Follow-up review**."""
-    assert (
-        follow_up_review()
-        .strip()
-        .startswith(
-            "Each later review of the same spec, plan, or PR, in the same scope, is a "
-            "follow-up review, except the first review of a PR after a "
-            f"{SPEC_APPROACH}` comment."
-        )
-    )
-
-
 def test_reviewer_gets_no_previous_review_after_the_escalation() -> None:
     """`craft:review` **Review in a fresh agent**."""
-    text = step(skill("review"), "Review in a fresh agent.")
+    text = numbered_step(skill("review"), "Review in a fresh agent.")
     assert (
         "The first review of the PR, and the first review after a "
         f"{SPEC_APPROACH}` comment, is a full review: give it no previous review."

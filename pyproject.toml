@@ -27,36 +27,21 @@ line-length = 88
 select = ["ALL"]
 ignore = [
     "COM812", # Conflicts with the Ruff formatter (missing-trailing-comma).
-    "COM819", # Conflicts with the Ruff formatter (prohibited-trailing-comma).
-    "D203", # Conflicts with the Ruff formatter and with D211 (blank line before class).
-    "D206", # Conflicts with the Ruff formatter (docstring-tab-indentation).
+    "D203", # Conflicts with D211 (blank line before class).
     "D213", # Conflicts with D212 (multi-line docstring summary on the first line).
-    "D300", # Conflicts with the Ruff formatter (triple-single-quotes).
-    "E111", # Conflicts with the Ruff formatter (indentation-with-invalid-multiple).
-    "E114", # Conflicts with the Ruff formatter (indentation-with-invalid-multiple-comment).
-    "E117", # Conflicts with the Ruff formatter (over-indented).
-    "Q000", # Conflicts with the Ruff formatter (bad-quotes-inline-string).
-    "Q001", # Conflicts with the Ruff formatter (bad-quotes-multiline-string).
-    "Q002", # Conflicts with the Ruff formatter (bad-quotes-docstring).
-    "Q003", # Conflicts with the Ruff formatter (avoidable-escaped-quote).
-    "Q004", # Conflicts with the Ruff formatter (unnecessary-escaped-quote).
-    "W191", # Conflicts with the Ruff formatter (tab-indentation).
 ]
 
 [tool.ruff.lint.per-file-ignores]
 # pytest relies on assert. S101 is limited to tests.
 "tests/**/*.py" = ["S101"]
-# Claude Code runs hook scripts as standalone files, not as a package.
-"plugins/craft/hooks/*.py" = ["INP001"]
-# GitHub Actions runs CI scripts as standalone files, not as a package.
-".github/scripts/*.py" = ["INP001"]
-# The release skill runs its script as a standalone file, not as a package.
-".claude/skills/*/scripts/*.py" = ["INP001"]
 
 [tool.ty.environment]
 python-version = "3.12"
-# Scripts import their sibling scripts, reviewer_cases.py imports release_prep.py,
-# and release_metrics.py imports the transcript hooks and the metric report.
+# Scripts import their sibling scripts. The CI scripts import ci_helpers.py, and
+# ci_helpers.py imports the metric report. reviewer_cases.py and release_tag.py
+# import release_prep.py, and release_prep.py imports reviewer_section.py. The
+# release scripts import the metric report, and release_metrics.py imports the
+# transcript hooks.
 extra-paths = [
     ".github/scripts",
     ".claude/skills/release/scripts",

@@ -1,39 +1,32 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The CI workflow runs the checks, and skips the eval smoke suite, as agreed."""
 
-from pathlib import Path
+import re
 from typing import Any
 
 import yaml
 
-from tests.skill_text import METRIC_REPORT
+from tests.skill_text import (
+    CI,
+    CLAUDE_MD,
+    CRAFT_CONFIG,
+    METRIC_REPORT,
+    RELEASE_YML,
+    check_steps,
+    job,
+    table_row,
+    workflow,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
-CI = ROOT / ".github" / "workflows" / "ci.yml"
 EVAL_COMMAND = (
     "claude plugin eval plugins/craft --trust-plugin --no-publish "
     "--ablation none --runs 1 --max-cost-usd 1"
 )
 
 
-def workflow() -> dict[Any, Any]:
-    """Return the parsed CI workflow."""
-    return yaml.safe_load(CI.read_text(encoding="utf-8"))
-
-
-def job(name: str) -> dict[str, Any]:
-    """Return one job of the CI workflow."""
-    return workflow()["jobs"][name]
-
-
 def step_named(job_steps: list[dict[str, Any]], name: str) -> dict[str, Any]:
     """Return the step called `name`."""
     return next(s for s in job_steps if s.get("name") == name)
-
-
-def check_steps() -> list[str]:
-    """Return the `run` commands of the `checks` job, in order."""
-    return [s["run"] for s in job("checks")["steps"] if "run" in s]
 
 
 def test_checks_uses_shellcheck_from_uv() -> None:
@@ -157,7 +150,7 @@ def test_metrics_writes_the_report_to_the_job_summary() -> None:
 
 # CRAFT-126 criterion 4: the `reviewer-cases` job.
 
-REVIEWER_STEPS = ("Gate", "Install Claude Code", "Reviewer set", "Second run", "Score")
+REVIEWER_STEPS = ("Gate", "Install Claude Code", "Reviewer set", "Score")
 REVIEWER_COMMAND = (
     "claude plugin eval plugins/craft --eval-dir reviewer-evals --trust-plugin "
     "--no-publish --ablation none --runs 1"
@@ -242,28 +235,35 @@ def test_reviewer_cases_runs_only_the_changed_cases_on_a_pr_to_dev() -> None:
 
 
 def test_reviewer_cases_runs_each_case_that_did_not_pass_once_more() -> None:
-    """A case that missed, was blocked, or had an error gets one more run."""
-    second = reviewer_step("Second run")
-    run = second["run"]
-    assert "reviewer_cases.py score" in run
-    assert "missed|blocked|error" in run
-    assert f"env -u CRAFT_GCS_BUCKET {REVIEWER_COMMAND}" in run
-    assert '--case "$case"' in run
-    assert '--json "reviewer-results/second-$case.json"' in run
-    assert "--model" not in run
-    assert second["env"]["ANTHROPIC_API_KEY"] == "${{ secrets.ANTHROPIC_API_KEY }}"
+    """A case that missed, was blocked, or had an error gets one more run.
+
+    `score --rerun` names those cases, so the step holds no status word and no
+    `sed` of its own.
+    """
+    run = reviewer_step("Reviewer set")["run"]
+    assert (
+        'again=$(python3 .github/scripts/reviewer_cases.py score --expected "$CASES" '
+        "--rerun reviewer-results/*.json)"
+    ) in run
+    assert (
+        'eval_set --case "$case" --json "reviewer-results/second-$case.json" || break'
+    ) in run
+    assert "sed" not in run
+    for word in ("missed", "blocked", "error"):
+        assert word not in run
 
 
 def test_reviewer_cases_second_run_spends_only_what_is_left() -> None:
-    """The second run gets only what is left of the job's $3.
+    """Both passes run the one eval command, and each run gets only what is left.
 
     `budget` reads the results itself, so a job whose first runs wrote nothing
     still scores.
     """
-    run = reviewer_step("Second run")["run"]
-    assert BUDGET in run
-    assert '--max-cost-usd "$left"' in run
-    assert "jq" not in run
+    runs = "\n".join(s.get("run", "") for s in job("reviewer-cases")["steps"])
+    assert runs.count(REVIEWER_COMMAND) == 1
+    assert runs.count(BUDGET) == 1
+    assert '--max-cost-usd "$left"' in runs
+    assert "jq" not in runs
 
 
 def test_reviewer_cases_prints_the_section_to_the_log_and_the_summary() -> None:
@@ -280,5 +280,47 @@ def test_reviewer_cases_prints_the_section_to_the_log_and_the_summary() -> None:
 
 def test_reviewer_cases_is_not_a_required_check() -> None:
     """`Required CI checks` in `.claude/craft.md` stays `checks` (docs/adr/0015)."""
-    config = (ROOT / ".claude" / "craft.md").read_text(encoding="utf-8")
+    config = CRAFT_CONFIG.read_text(encoding="utf-8")
     assert "| Required CI checks | `checks` |" in config
+
+
+# CRAFT-305 criterion 4: every action and image is pinned.
+
+WORKFLOWS = (CI, RELEASE_YML)
+EXACT_TAG = re.compile(r"@v\d+\.\d+\.\d+$")
+IMAGE = "ubuntu-24.04"
+
+
+def all_jobs() -> list[tuple[str, dict[str, Any]]]:
+    """Return each job of both workflows, with its workflow file name."""
+    return [
+        (path.name, body)
+        for path in WORKFLOWS
+        for body in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values()
+    ]
+
+
+def test_each_action_is_pinned_to_an_exact_tag() -> None:
+    """A moving tag such as `@v5` can change what a job runs."""
+    loose = [
+        f"{name}: {step['uses']}"
+        for name, body in all_jobs()
+        for step in body["steps"]
+        if "uses" in step and not EXACT_TAG.search(step["uses"])
+    ]
+    assert loose == []
+
+
+def test_each_job_runs_on_a_pinned_image() -> None:
+    """`ubuntu-24.04` pins the image, and with it the `python3` of the scripts."""
+    images = {f"{name}: {body['runs-on']}" for name, body in all_jobs()}
+    assert images == {f"{name}: {IMAGE}" for name, _ in all_jobs()}
+
+
+# CRAFT-306 finding 3: `CLAUDE.md` names every job of `ci.yml`.
+
+
+def test_claude_md_names_every_ci_job() -> None:
+    """The jobs that the `ci.yml` row names as "the `<job>` job" are its jobs."""
+    row = table_row(CLAUDE_MD.read_text(encoding="utf-8"), "`.github/workflows/ci.yml`")
+    assert sorted(re.findall(r"the `([\w-]+)` job", row)) == sorted(workflow()["jobs"])

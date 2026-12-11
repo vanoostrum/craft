@@ -9,17 +9,21 @@ clone has none of them, as in a fresh cloud checkout.
 import json
 import os
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import git, origin_clone
+from tests.skill_text import (
+    PLUGIN_JSON,
+    commit_all,
+    git,
+    origin_clone,
+    run_python,
+    write_plugin_json,
+)
+from tests.skill_text import RELEASE_PREP as SCRIPT
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
-PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
 IDENTITY = {
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -28,24 +32,15 @@ IDENTITY = {
 }
 
 
-def write_version(repo: Path, version: str) -> None:
-    """Write `plugin.json` at `version`, in the layout of the real file."""
-    path = repo / PLUGIN_JSON
-    path.parent.mkdir(parents=True, exist_ok=True)
-    manifest = {"name": "craft", "version": version, "license": "UNLICENSED"}
-    path.write_text(json.dumps(manifest, indent=2) + "\n", "utf-8")
-
-
 def commit(repo: Path, subject: str, version: str | None = None) -> str:
     """Commit a change with `subject`, and return its short SHA."""
     if version is not None:
-        write_version(repo, version)
+        write_plugin_json(repo, version)
     else:
         notes = repo / "notes.txt"
         notes.write_text(notes.read_text("utf-8") + subject + "\n", "utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", subject)
-    return git(repo, "rev-parse", "--short", "HEAD")
+    sha = commit_all(repo, subject)
+    return git(repo, "rev-parse", "--short", sha)
 
 
 def released(tmp_path: Path) -> tuple[Path, Path]:
@@ -81,13 +76,8 @@ def run_prep(
     repo: Path, *args: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run the script in `repo`, as the release skill does."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT), *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, **IDENTITY, **(env or {})},
+    return run_python(
+        SCRIPT, *args, cwd=repo, env={**os.environ, **IDENTITY, **(env or {})}
     )
 
 
@@ -226,6 +216,15 @@ def test_wait_tag_gives_up_at_its_limit(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert time.monotonic() - start < 5  # noqa: PLR2004 - "within a few seconds".
     assert "v2.9.0" in output(result)
+
+
+def test_wait_tag_stops_on_a_version_that_is_not_semver(tmp_path: Path) -> None:
+    """`wait-tag 2.7` stops at once with a message, and no traceback."""
+    _, repo = released(tmp_path)
+    result = run_prep(repo, "wait-tag", "2.7", "--timeout", "1", "--interval", "0.2")
+    assert result.returncode == 1
+    assert "'2.7' is not X.Y.Z." in output(result)
+    assert "Traceback" not in output(result)
 
 
 def test_wait_tag_help_names_the_defaults(tmp_path: Path) -> None:

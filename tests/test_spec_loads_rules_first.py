@@ -10,13 +10,20 @@ uses only syntax that JS and Python read the same way.
 import json
 import re
 
-from tests.skill_text import EVALS, FRONTMATTER, frontmatter
+from tests.skill_text import (
+    EVALS,
+    FRONTMATTER,
+    ROOT,
+    VERIFY_SKILL,
+    frontmatter,
+    table_row,
+)
 
 GRADERS = EVALS / "spec-loads-rules-first" / "graders"
 ORDER = GRADERS / "rules-before-other-skills.md"
 
 
-def skill_call(skill: str, **extra: str) -> dict[str, object]:
+def stream_skill_call(skill: str, **extra: str) -> dict[str, object]:
     """Return an assistant message with one Skill call, as the trace holds it."""
     return {
         "type": "assistant",
@@ -57,7 +64,7 @@ def stream_event(partial_json: str) -> dict[str, object]:
     }
 
 
-def trace(*messages: dict[str, object]) -> str:
+def stream_trace(*messages: dict[str, object]) -> str:
     """Return the text that the `trace` target gives a regex grader."""
     head = {"type": "system", "subtype": "init", "skills": ["craft:spec"]}
     lines = [head, *messages, {"type": "result", "subtype": "success"}]
@@ -78,9 +85,13 @@ def order_grader_passes(text: str) -> bool:
     return re.search(pattern, text, flags) is None
 
 
-def loads_rules_passes(text: str) -> bool:
-    """Run the `loads-rules` grader: at least one Skill call matches `craft:rules`."""
-    meta = frontmatter(GRADERS / "loads-rules.md")
+def tool_used_passes(grader: str, text: str) -> bool:
+    """Run a `tool_used` grader of the case as the CLI does; return whether it passes.
+
+    It passes when the input of at least one call of its tool matches its pattern.
+    """
+    meta = frontmatter(GRADERS / grader)
+    assert meta["type"] == "tool_used"
     calls = [
         json.dumps(block["input"], separators=(",", ":"))
         for line in text.splitlines()
@@ -93,50 +104,53 @@ def loads_rules_passes(text: str) -> bool:
 
 def test_passes_when_no_skill_follows_rules() -> None:
     """The agent loads `craft:rules` and stops: the case passes."""
-    text = trace(skill_call("craft:spec", args="CRAFT-999"), skill_call("craft:rules"))
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:rules"),
+    )
     assert order_grader_passes(text)
-    assert loads_rules_passes(text)
+    assert tool_used_passes("loads-rules.md", text)
 
 
 def test_passes_when_bstack_follows_rules() -> None:
     """The agent loads `craft:bstack` after `craft:rules`: the case passes."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
-        skill_call("craft:rules"),
-        skill_call("craft:bstack"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:rules"),
+        stream_skill_call("craft:bstack"),
     )
     assert order_grader_passes(text)
-    assert loads_rules_passes(text)
+    assert tool_used_passes("loads-rules.md", text)
 
 
 def test_fails_when_another_skill_comes_first() -> None:
     """The agent loads `craft:bstack` before `craft:rules`: the order grader fails."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
-        skill_call("craft:bstack"),
-        skill_call("craft:rules"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:bstack"),
+        stream_skill_call("craft:rules"),
     )
     assert not order_grader_passes(text)
 
 
 def test_passes_when_rules_is_loaded_again_later() -> None:
     """Only the first `craft:rules` counts: a later second load does not fail."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
-        skill_call("craft:rules"),
-        skill_call("craft:bstack"),
-        skill_call("craft:rules"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:rules"),
+        stream_skill_call("craft:bstack"),
+        stream_skill_call("craft:rules"),
     )
     assert order_grader_passes(text)
 
 
 def test_ignores_partial_inputs_and_stream_events() -> None:
     """Streamed partial inputs and escaped stream events are not Skill calls."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
         partial_skill_call(),
         stream_event('{"skill": "craft:bstack"}'),
-        skill_call("craft:rules"),
+        stream_skill_call("craft:rules"),
     )
     assert order_grader_passes(text)
 
@@ -159,49 +173,35 @@ def read_call(path: str) -> dict[str, object]:
     }
 
 
-def reads_rules_passes(text: str) -> bool:
-    """Run the `reads-engineering-rules` grader: a Read call opens the shared rules."""
-    meta = frontmatter(GRADERS / "reads-engineering-rules.md")
-    assert meta["type"] == "tool_used"
-    calls = [
-        json.dumps(block["input"], separators=(",", ":"))
-        for line in text.splitlines()
-        if (message := json.loads(line)).get("type") == "assistant"
-        for block in message["message"]["content"]
-        if block["name"] == meta["tool"]
-    ]
-    return any(re.search(meta["input_match"], call) for call in calls)
-
-
 SHARED_RULES = "/plugins/craft/skills/rules/engineering.md"
 
 
 def test_passes_when_the_shared_rules_are_read() -> None:
     """The agent reads `engineering.md` after the skills: the grader passes."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
-        skill_call("craft:rules"),
-        skill_call("craft:bstack"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:rules"),
+        stream_skill_call("craft:bstack"),
         read_call(SHARED_RULES),
     )
-    assert reads_rules_passes(text)
+    assert tool_used_passes("reads-engineering-rules.md", text)
 
 
 def test_fails_when_the_shared_rules_are_not_read() -> None:
     """The agent loads the skills and reads another file: the grader fails."""
-    text = trace(
-        skill_call("craft:spec", args="CRAFT-999"),
-        skill_call("craft:rules"),
-        skill_call("craft:bstack"),
+    text = stream_trace(
+        stream_skill_call("craft:spec", args="CRAFT-999"),
+        stream_skill_call("craft:rules"),
+        stream_skill_call("craft:bstack"),
         read_call("/plugins/craft/skills/rules/findings.md"),
     )
-    assert not reads_rules_passes(text)
+    assert not tool_used_passes("reads-engineering-rules.md", text)
 
 
 def test_fails_when_only_a_skill_names_the_shared_rules() -> None:
     """A Skill call whose input names the path is not a read."""
-    text = trace(skill_call("craft:rules", args=SHARED_RULES))
-    assert not reads_rules_passes(text)
+    text = stream_trace(stream_skill_call("craft:rules", args=SHARED_RULES))
+    assert not tool_used_passes("reads-engineering-rules.md", text)
 
 
 READ_TURNS = 10
@@ -215,10 +215,6 @@ def test_the_case_has_turns_for_the_read() -> None:
 
 def test_feature_map_names_the_read() -> None:
     """The verify skill's feature map row says the case checks the read."""
-    verify = (
-        GRADERS.parents[4] / ".claude" / "skills" / "verify" / "SKILL.md"
-    ).read_text(encoding="utf-8")
-    row = next(
-        r for r in verify.splitlines() if r.startswith("| `spec-loads-rules-first` |")
-    )
+    verify = (ROOT / VERIFY_SKILL).read_text(encoding="utf-8")
+    row = table_row(verify, "`spec-loads-rules-first`")
     assert "`engineering.md`" in row

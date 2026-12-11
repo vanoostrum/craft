@@ -20,7 +20,7 @@ env -u CRAFT_GCS_BUCKET \
 - `env -u` turns off the transcript upload hook, which reads `CRAFT_GCS_BUCKET`.
 - Locally the suite runs on the session's own login and needs no API key. The `evals` CI job used the secret `ANTHROPIC_API_KEY`, and is off now (`docs/adr/0014`).
 - While it was on, the `evals` CI job pinned Claude Code `2.1.322`. If your `claude --version` differs and a case fails, check the version first.
-- Each case costs about $0.10. The `evals` CI job added `--max-cost-usd 1`.
+- Each case costs about $0.20. Local runs have no cost cap. The `evals` CI job added `--max-cost-usd 1`. The cap comes back with the job (`docs/adr/0014`).
 
 ## Evidence
 
@@ -29,17 +29,11 @@ Each run writes a folder `plugins/craft/evals/results/<timestamp>/` with:
 - `aggregate-result.json`: the JSON result, with the score, the turns, the cost, and every grader verdict per case;
 - the HTML report, with the prompts and the grader verdicts.
 
-The folder is in `.gitignore`. Read the scores from the JSON result:
+The folder is in `.gitignore`. Print the score and the failed graders of each case:
 
 ```bash
-python3 -c "import json,sys; d=json.load(open(sys.argv[1]))
-for c in d['cases']:
-    for r in c['arms']['with']:
-        print(c['name'], r['score'], [(g['name'], g['passed']) for g in r['graders']])" \
-  plugins/craft/evals/results/<timestamp>/aggregate-result.json
+python3 .github/scripts/eval_scores.py plugins/craft/evals/results/<timestamp>/aggregate-result.json
 ```
-
-The command exits non-zero when any case scores below 1.0.
 
 ## Feature map
 
@@ -55,10 +49,11 @@ Not covered by a smoke case:
 
 - `require_bstack.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_require_bstack.py`.
 - `one_step_per_session.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_one_step_per_session.py`.
-- `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`. The suite runs with it off.
+- `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`, `tests/test_transcript_steps.py`, and `tests/test_segment_fields.py`. The suite runs with it off.
+- `transcript_lines.py` and `transcript_segments.py` (modules that the hooks import, with no hook entry of their own): pytest covers them through the hooks, in `tests/test_require_bstack.py`, `tests/test_one_step_per_session.py`, `tests/test_upload_transcripts.py`, `tests/test_transcript_steps.py`, `tests/test_segment_fields.py`, and `tests/test_reprocess_transcripts.py`.
 - `reprocess_transcripts.py` (the re-process command, run by hand): pytest covers it in `tests/test_reprocess_transcripts.py`, with a fake `gcloud` and a local bucket.
 - `craft:audit` and its scripts `rubric.py`, `digest.py`, `rounds.py`, `scores.py`, and `patterns.py`: the audit needs Linear and the bucket. pytest covers the skill text, the rubric files, and the scripts in `tests/test_audit*.py`, and a real audit run proves a change to it.
-- `plugins/craft/skills/review/scripts/base_rules.py` (run by **Review in a fresh agent** in `craft:review`): a case cannot run Bash. pytest covers it in `tests/test_base_rules.py`, with a bare `origin` in a temporary folder. Run it by hand from the repo root with `python3 plugins/craft/skills/review/scripts/base_rules.py dev "$(mktemp -d)/base"`.
+- `plugins/craft/skills/review/scripts/base_rules.py` (run by **Copy the base rules** in `craft:review`): a case cannot run Bash. pytest covers it in `tests/test_base_rules.py`, with a bare `origin` in a temporary folder. Run it by hand from the repo root with `python3 plugins/craft/skills/review/scripts/base_rules.py dev "$(mktemp -d)/base"`.
 - `.github/scripts/reviewer_cases.py` and the CI job `reviewer-cases`: pytest covers them in `tests/test_reviewer_cases.py` and `tests/test_ci.py`. The job runs a reviewer case, as **Reviewer cases** says.
 - Every step that reads or writes Linear or GitHub. The suite cannot reach them (`docs/adr/0001`).
 

@@ -8,20 +8,24 @@ states, and labels in memory, so the tests can read what the script made.
 import json
 import os
 import subprocess
-import sys
 import threading
 from collections.abc import Iterator
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
 from typing import Any, override
 
 import pytest
 
-from tests.skill_text import SKILLS, numbered_step, rules_bullet, skill
+from tests.skill_text import (
+    LINEAR_TEAM,
+    README,
+    SKILLS,
+    numbered_step,
+    rules_bullet,
+    run_python,
+    skill,
+)
 
-SCRIPT = SKILLS / "setup" / "scripts" / "linear_team.py"
-ROOT = Path(__file__).resolve().parents[1]
 CRAFT_STATES = {
     "Backlog": "backlog",
     "Todo": "unstarted",
@@ -94,12 +98,12 @@ class FakeLinear:
             return {"errors": [{"message": f"unknown operation {operation}"}]}
         return handler(variables)
 
-    def op_Teams(self, _: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_Teams(self, _: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """List the teams."""
         nodes = [{"id": t["id"], "key": t["key"]} for t in self.teams.values()]
         return {"data": {"teams": {"nodes": nodes}}}
 
-    def op_CreateTeam(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateTeam(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Create a team with Linear's default states, within the plan limit."""
         if len(self.teams) >= self.team_limit:
             message = "You have reached the limit of teams allowed in your plan."
@@ -108,7 +112,7 @@ class FakeLinear:
         team = self.add_team(variables["input"]["key"], LINEAR_DEFAULT_STATES)
         return {"data": {"teamCreate": {"team": {"id": team["id"]}}}}
 
-    def op_TeamSetup(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_TeamSetup(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Return a team's states and labels."""
         team = self.teams[variables["id"]]
         labels = [{"name": n} for n in team["labels"]]
@@ -120,14 +124,14 @@ class FakeLinear:
         }
         return {"data": {"team": data}}
 
-    def op_UpdateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_UpdateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Change a state; Linear refuses changes to its reserved states."""
         if self.state(variables["id"])["type"] in {"duplicate", "triage"}:
             return {"errors": [{"message": "unable to update reserved state"}]}
         self.state(variables["id"]).update(variables["input"])
         return {"data": {"workflowStateUpdate": {"success": True}}}
 
-    def op_CreateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateState(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a state to a team."""
         given = variables["input"]
         self.teams[given["teamId"]]["states"].append(
@@ -140,14 +144,14 @@ class FakeLinear:
         )
         return {"data": {"workflowStateCreate": {"success": True}}}
 
-    def op_CreateProject(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateProject(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a project to the given teams."""
         given = variables["input"]
         for team_id in given["teamIds"]:
             self.teams[team_id]["projects"].append(given["name"])
         return {"data": {"projectCreate": {"success": True}}}
 
-    def op_CreateLabel(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802
+    def op_CreateLabel(self, variables: dict[str, Any]) -> dict[str, Any]:  # noqa: N802 - named after the GraphQL operation.
         """Add a label to a team."""
         given = variables["input"]
         self.teams[given["teamId"]]["labels"].append(given["name"])
@@ -193,13 +197,7 @@ def run(
     env["LINEAR_API_URL"] = url
     if key is not None:
         env["LINEAR_API_KEY"] = key
-    return subprocess.run(  # noqa: S603 - runs our own script.
-        [sys.executable, str(SCRIPT), *args],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+    return run_python(LINEAR_TEAM, *args, env=env)
 
 
 def craft_team(fake: FakeLinear, key: str) -> dict[str, Any]:
@@ -334,8 +332,7 @@ def test_setup_creates_the_team_before_asking_the_owner() -> None:
     where = numbered_step(skill("setup"), "Where craft works.")
     assert "scripts/linear_team.py" in where
     assert "the Linear team" not in numbered_step(skill("setup"), "Owner checklist.")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "api.linear.app" in readme
+    assert "api.linear.app" in README.read_text(encoding="utf-8")
 
 
 def test_one_linear_project_per_project() -> None:
@@ -366,8 +363,7 @@ def test_several_plans_share_one_linear_project() -> None:
     assert "For each open plan ticket" in nxt
     assert "`<plan name>: <milestone>`" in skill("plan")
     assert "no `Linear project` key" in skill("rules")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Upgrade to 2.3" in readme
+    assert "Upgrade to 2.3" in README.read_text(encoding="utf-8")
 
 
 def test_a_step_refuses_a_ticket_of_another_project() -> None:

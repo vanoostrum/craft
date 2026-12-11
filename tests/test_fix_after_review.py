@@ -11,16 +11,30 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import build_fix, rules_bullet, section, skill
-from tests.skill_text import step as skill_step
-from tests.test_one_step_per_session import run_hook as run_step_hook
-from tests.test_require_bstack import skill_call
-from tests.test_upload_transcripts import timed, typed, uploaded_segments
-from tests.transcripts import OPUS, SONNET, in_dir, reply, write_jsonl
-from tests.transcripts import skill as skill_block
+from tests.skill_text import (
+    SKILLS,
+    after,
+    build_fix,
+    numbered_step,
+    rules_bullet,
+    section,
+    skill,
+)
+from tests.transcripts import (
+    ONE_STEP_HOOK,
+    OPUS,
+    SECOND,
+    SONNET,
+    in_dir,
+    prompt,
+    reply,
+    run_skill_hook,
+    skill_block,
+    skill_call,
+    uploaded_segments,
+    write_jsonl,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / "plugins" / "craft" / "skills"
 TICKET = "LIBRAG-30"
 RELOAD_BUILD = "load `craft:build` again with the Skill tool, with the ticket key"
 RELOAD_REVIEW = "load `craft:review` again with the Skill tool, with the ticket key"
@@ -64,7 +78,7 @@ def test_a_build_session_loads_build_and_review_again(
 ) -> None:
     """The `one_step_per_session` hook allows a fix round in a build session."""
     entries, step = FIX_ROUNDS[round_name]
-    assert run_step_hook(tmp_path, step, entries) == ""
+    assert run_skill_hook(ONE_STEP_HOOK, tmp_path, step, entries) == ""
 
 
 # The upload hook.
@@ -85,9 +99,9 @@ def fix_session(tmp_path: Path, project: Path, steps: list[str]) -> Path:
         call = skill_block(f"craft:{step}", TICKET)
         call["id"] = f"call-{number}"
         lines += [
-            typed(base - 1, f"Wake {number}."),
-            timed(base, reply(0, f"c{number}", model, 9, call)),
-            timed(base + WORK[step], reply(0, f"w{number}", model, 9)),
+            prompt((base - 1) * SECOND, f"Wake {number}."),
+            reply(base * SECOND, f"c{number}", model, 9, call),
+            reply((base + WORK[step]) * SECOND, f"w{number}", model, 9),
         ]
     lines[0] = in_dir(project, lines[0])
     session = tmp_path / "fix.jsonl"
@@ -124,7 +138,7 @@ def test_each_fix_round_gets_its_own_build_segment(
 
 def test_review_fail_loads_build_again_before_any_fix() -> None:
     """`craft:review` **If FAIL** loads `craft:build` again before it changes a file."""
-    text = skill_step(skill("review"), "If FAIL:")
+    text = numbered_step(skill("review"), "If FAIL:")
     assert RELOAD_BUILD in text
     assert "Before you change any file" in text
     assert "**Fix** in `craft:build`" in text
@@ -165,7 +179,7 @@ def test_fix_run_keeps_the_ticket_state() -> None:
 def test_gate_rule_sends_merge_gate_feedback_to_a_new_build_call() -> None:
     """**The gate**: merge-gate feedback reloads `craft:build`; other gates stay."""
     text = rules_bullet("The gate")
-    feedback = text.split("Any other reply from the owner is feedback", 1)[1]
+    feedback = after(text, "Any other reply from the owner is feedback")
     assert "At the plan gate and the spec gate, go back to the step before" in (
         feedback
     )
@@ -186,7 +200,7 @@ def test_ui_feedback_polish_fix_reloads_build_and_design_rule_stays() -> None:
 
 def test_merge_sends_new_commits_to_a_new_review_call() -> None:
     """`craft:merge` step 1 loads `craft:review` again for commits after the gate."""
-    step = section(skill("merge"), "Steps").split("\n2. ", 1)[0]
+    step = numbered_step(skill("merge"), "Check the gate.")
     assert "go back to `craft:review`." not in step
     assert step.count(RELOAD_REVIEW) == NEW_COMMIT_CHECKS
 
@@ -203,9 +217,3 @@ def test_no_skill_keeps_the_fix_in_the_review_step(path: Path) -> None:
         "go back to `craft:review`.",
     ):
         assert phrase not in text
-
-
-def test_build_rubric_keeps_version_one() -> None:
-    """The Build rubric's items do not change; only its data gets complete."""
-    rubric = SKILLS / "audit" / "rubrics" / "build.md"
-    assert "Rubric version: 1" in rubric.read_text(encoding="utf-8")

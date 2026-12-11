@@ -63,34 +63,44 @@ def say(line: str) -> None:
     sys.stdout.write(line + "\n")
 
 
+def send(request: urllib.request.Request) -> dict[str, Any]:
+    """Send a request to Linear; return its JSON, or an error list on a failure."""
+    try:
+        with urllib.request.urlopen(request) as response:  # noqa: S310 - fixed host.
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        try:
+            out: dict[str, Any] = json.load(error)
+        except ValueError:
+            out = {"errors": [{"message": f"HTTP {error.code} {error.reason}"}]}
+        if error.code == 401:  # noqa: PLR2004 - HTTP Unauthorized.
+            out.setdefault("errors", []).append({"message": KEY_HINT})
+        return out
+    except urllib.error.URLError as error:
+        return {"errors": [{"message": f"cannot reach Linear: {error.reason}"}]}
+
+
+def error_message(errors: list[dict[str, Any]]) -> str:
+    """Return the messages of Linear's errors, with the key hint when sign-in fails."""
+    messages = [
+        str(e.get("extensions", {}).get("userPresentableMessage") or e["message"])
+        for e in errors
+    ]
+    if any("authenticat" in m.lower() for m in messages):
+        messages.append(KEY_HINT)
+    return "; ".join(dict.fromkeys(messages))
+
+
 def gql(query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
     """Send one GraphQL operation to Linear and return its data."""
     body = json.dumps({"query": query, "variables": variables or {}}).encode()
     key = os.environ.get("LINEAR_API_KEY", PLACEHOLDER_KEY)
     headers = {"Content-Type": "application/json", "Authorization": key}
     request = urllib.request.Request(URL, body, headers)  # noqa: S310 - fixed host.
-    out: dict[str, Any]
-    try:
-        with urllib.request.urlopen(request) as response:  # noqa: S310 - fixed host.
-            out = json.load(response)
-    except urllib.error.HTTPError as error:
-        try:
-            out = json.load(error)
-        except ValueError:
-            out = {"errors": [{"message": f"HTTP {error.code} {error.reason}"}]}
-        if error.code == 401:  # noqa: PLR2004 - HTTP Unauthorized.
-            out.setdefault("errors", []).append({"message": KEY_HINT})
-    except urllib.error.URLError as error:
-        out = {"errors": [{"message": f"cannot reach Linear: {error.reason}"}]}
+    out = send(request)
     errors: list[dict[str, Any]] = out.get("errors") or []
     if errors:
-        messages = [
-            e.get("extensions", {}).get("userPresentableMessage") or e["message"]
-            for e in errors
-        ]
-        if any("authenticat" in m.lower() for m in messages):
-            messages.append(KEY_HINT)
-        raise LinearError("; ".join(dict.fromkeys(messages)))
+        raise LinearError(error_message(errors))
     return out["data"]
 
 
@@ -120,38 +130,60 @@ def update_state(state_id: str, changes: dict[str, Any]) -> None:
     )
 
 
-def complete_states(team_id: str, states: list[dict[str, Any]]) -> None:
-    """Add the craft states the team misses, and put them in craft's order."""
-    by_name = {s["name"]: s for s in states}
+def rename_states(by_name: dict[str, dict[str, Any]]) -> None:
+    """Rename the states that craft renamed, unless the new name is there."""
     for old, new in RENAMED.items():
         if new not in by_name and old in by_name:
             update_state(by_name[old]["id"], {"name": new})
             by_name[new] = by_name.pop(old)
             say(f"Renamed state {old} to {new}.")
+
+
+def create_state(team_id: str, name: str, kind: str, color: str, position: int) -> None:
+    """Create a craft state at its position."""
+    gql(
+        "mutation CreateState($input: WorkflowStateCreateInput!) "
+        "{ workflowStateCreate(input: $input) { success } }",
+        {
+            "input": {
+                "teamId": team_id,
+                "name": name,
+                "type": kind,
+                "color": color,
+                "position": position,
+            }
+        },
+    )
+    say(f"Created state {name}.")
+
+
+def place_state(
+    team_id: str,
+    state: dict[str, Any] | None,
+    spec: tuple[str, str, str],
+    position: int,
+) -> None:
+    """Create a missing craft state, or move a started state to its position."""
+    name, kind, color = spec
+    if state is None:
+        create_state(team_id, name, kind, color, position)
+    elif kind == "started" and state["position"] != position:
+        # Only the started states need craft's order. Linear refuses
+        # changes to its reserved states, such as Duplicate.
+        update_state(state["id"], {"position": position})
+
+
+def complete_states(team_id: str, states: list[dict[str, Any]]) -> None:
+    """Add the craft states the team misses, and put them in craft's order."""
+    by_name = {s["name"]: s for s in states}
+    rename_states(by_name)
     types = {s["type"] for s in states}
-    for position, (name, kind, color) in enumerate(STATES):
+    for position, spec in enumerate(STATES):
+        name, kind, _ = spec
         state = by_name.get(name)
         if state is None and kind in OWN_NAME_TYPES and kind in types:
             continue
-        if state is None:
-            gql(
-                "mutation CreateState($input: WorkflowStateCreateInput!) "
-                "{ workflowStateCreate(input: $input) { success } }",
-                {
-                    "input": {
-                        "teamId": team_id,
-                        "name": name,
-                        "type": kind,
-                        "color": color,
-                        "position": position,
-                    }
-                },
-            )
-            say(f"Created state {name}.")
-        elif kind == "started" and state["position"] != position:
-            # Only the started states need craft's order. Linear refuses
-            # changes to its reserved states, such as Duplicate.
-            update_state(state["id"], {"position": position})
+        place_state(team_id, state, spec, position)
 
 
 def main(key: str, name: str, project: str) -> None:

@@ -27,7 +27,8 @@ Prints JSON: `{"status": ..., "values": {...}}`.
 import json
 import re
 import sys
-from pathlib import Path
+
+from escapes import read, usage
 
 VERDICT = re.compile(
     r"^(PASS|FAIL) — (\d+) blocking, \d+ non-blocking(?: \(follow-up review\))?$",
@@ -81,9 +82,8 @@ def score(rounds: list[tuple[str, int]]) -> dict[str, object]:
 def main(argv: list[str]) -> int:
     """Print the score, or the usage and exit 2."""
     if len(argv) != 2:  # noqa: PLR2004 - the script and the comments file.
-        sys.stderr.write(f"{__doc__}\n")
-        return 2
-    comments = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
+        return usage(__doc__)
+    comments = read(argv[1])
     sys.stdout.write(json.dumps(score(verdicts(comments)), ensure_ascii=False) + "\n")
     return 0
 

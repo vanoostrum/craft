@@ -5,31 +5,32 @@ Each test runs `release_tag.py` as the `release` workflow does, in a clone of a
 temporary bare repo that stands in for GitHub.
 """
 
-import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from tests.skill_text import git, origin_clone
+from tests.skill_text import (
+    RELEASE_YML,
+    ROOT,
+    commit_all,
+    git,
+    origin_clone,
+    run_python,
+    write_plugin_json,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
-PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
+WORKFLOW = RELEASE_YML
 
 
 def commit_version(repo: Path, version: str) -> str:
     """Commit `plugin.json` at `version`, push it, and return the commit SHA."""
-    path = repo / PLUGIN_JSON
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"name": "craft", "version": version}), "utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "--allow-empty", "-m", f"craft {version}")
+    write_plugin_json(repo, version)
+    sha = commit_all(repo, f"craft {version}")
     git(repo, "push", "-q", "origin", "main")
-    return git(repo, "rev-parse", "HEAD")
+    return sha
 
 
 def clone(tmp_path: Path) -> tuple[Path, Path]:
@@ -37,15 +38,9 @@ def clone(tmp_path: Path) -> tuple[Path, Path]:
     return origin_clone(tmp_path, "main")
 
 
-def run_script(repo: Path) -> subprocess.CompletedProcess[str]:
-    """Run the script in `repo`, as the workflow step does."""
-    return subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(SCRIPT)],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def run_script(repo: Path, *flags: str) -> subprocess.CompletedProcess[str]:
+    """Run the script in `repo`, as the workflow step does, with Python `flags`."""
+    return run_python(SCRIPT, flags=flags, cwd=repo)
 
 
 def remote_tag(origin: Path, tag: str) -> str:
@@ -61,6 +56,19 @@ def test_a_new_version_tags_main_and_pushes_the_tag(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert remote_tag(origin, "v2.7.0") == head
     assert "v2.7.0" in result.stdout
+
+
+def test_a_new_version_tags_main_without_site_packages(tmp_path: Path) -> None:
+    """The workflow's plain `python3` has no dev dependencies: the tag still comes.
+
+    `-S` drops site-packages, so a third-party import at module level in
+    `release_tag.py` or a script that it imports fails this test.
+    """
+    origin, repo = clone(tmp_path)
+    head = commit_version(repo, "2.7.0")
+    result = run_script(repo, "-S")
+    assert result.returncode == 0, result.stderr
+    assert remote_tag(origin, "v2.7.0") == head
 
 
 def test_a_push_without_a_bump_keeps_the_tag(tmp_path: Path) -> None:

@@ -7,11 +7,12 @@ audit, the glossary, ADR 0012, and the reviewer case format.
 """
 
 from tests.skill_text import (
+    AUDIT_SCRIPTS,
     ROOT,
-    SKILLS,
     VERIFY_SKILL,
     adr,
     after,
+    audit_step,
     build_fix,
     build_review,
     findings,
@@ -26,7 +27,6 @@ from tests.skill_text import (
     reviewer_task,
     section,
     skill,
-    step,
     subsection,
     table_row,
     unjudged,
@@ -172,33 +172,21 @@ def test_the_rule_bullet_sends_old_security_issues_to_pre_existing() -> None:
 # Criterion 2: the reviewer task.
 
 
-def test_the_reviewer_can_give_the_label() -> None:
-    """Step 2 names five labels."""
-    assert (
-        "give each finding one label: `spec`, `rule`, `lens`, `lesson`, or "
-        "`pre-existing`."
-    ) in reviewer_task()
-
-
 def test_the_reviewer_task_defines_pre_existing() -> None:
-    """Decision 2, and the reviewer shows the bug at the merge base."""
+    """Decision 2: the task points to the bullet, which shows the merge base."""
     assert (
-        "A `pre-existing` finding is a bug or a security issue whose every place is "
-        "in code that the PR does not change, that the PR's change does not call or "
-        "reach, and that is in the code at the merge base too: show it there."
-    ) in reviewer_task()
+        "Write each `pre-existing` finding as the `pre-existing` bullet of "
+        "`## Build review` says." in reviewer_task()
+    )
+    assert "The finding shows the bug at the merge base." in pre_existing_bullet()
 
 
 def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
-    """The blocking sentence of the task."""
+    """The blocking sentence of the task points to `findings.md`."""
     assert (
-        "bugs and security issues that the PR adds or reaches, missing tests, and "
-        "changes outside the scope are blocking; a bug in other code is a "
-        "non-blocking `pre-existing` finding."
-    ) in reviewer_task()
-
-
-# Criterion 3: the checker gets new `pre-existing` findings.
+        "Report every finding at once, blocking or non-blocking, as `findings.md` says."
+        in reviewer_task()
+    )
 
 
 def test_the_finding_check_bullet_names_pre_existing() -> None:
@@ -211,7 +199,7 @@ def test_the_finding_check_bullet_names_pre_existing() -> None:
 
 def test_check_the_findings_gives_the_checker_pre_existing_findings() -> None:
     """Step 3 of `craft:review`: the three sentences."""
-    text = step(skill("review"), "Check the findings.")
+    text = numbered_step(skill("review"), "Check the findings.")
     for part in (
         "the review's new `spec`, `rule`, `lens`, and `pre-existing` findings",
         (
@@ -231,11 +219,11 @@ def test_the_filing_step_sits_between_check_and_post() -> None:
     assert in_order(
         text,
         (
-            "3. **Check the findings.**",
-            "4. **File pre-existing findings.**",
-            "5. **Post the review**",
-            "6. **If FAIL:**",
-            "7. **If PASS:**",
+            "4. **Check the findings.**",
+            "5. **File pre-existing findings.**",
+            "6. **Post the review**",
+            "7. **If FAIL:**",
+            "8. **If PASS:**",
         ),
     )
 
@@ -396,7 +384,7 @@ def test_the_owner_can_turn_a_pre_existing_finding_into_feedback() -> None:
 
 def test_if_pass_posts_five_lists() -> None:
     """`craft:review` **If PASS**."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert "in five lists" in text
     assert in_order(text, GATE_LISTS)
     assert "**Pre-existing findings** with the ticket of each" in text
@@ -465,7 +453,7 @@ def test_the_done_report_lists_pre_existing_findings() -> None:
         "- each `pre-existing` finding of each ticket's latest build review, one "
         "line each with its ticket and a link to the review, without the `gone` "
         "findings and the findings in **Dropped**;"
-    ) in step(skill("next"), "Done report.")
+    ) in numbered_step(skill("next"), "Done report.")
 
 
 def test_the_one_shot_gate_sentence_names_pre_existing_findings() -> None:
@@ -502,7 +490,7 @@ def test_the_audit_gives_no_data_for_pre_existing_before_version_4() -> None:
         "For a ticket whose earliest review ran on a craft version with a "
         "`Rubric version:` below 4, found the same way, set the `pre-existing` "
         "value of `labels` to `null`: its reviews had no such label."
-    ) in numbered_step(skill("audit"), "Measures.")
+    ) in audit_step("Measures")
 
 
 # Criterion 13: the glossary, ADR 0012, and the reviewer case format.
@@ -552,7 +540,7 @@ def test_a_reviewer_case_files_no_ticket() -> None:
 
 def script_labels() -> tuple[str, ...]:
     """Return `LABELS` of `labels.py`."""
-    labels = load_script(SKILLS / "audit" / "scripts" / "labels.py").LABELS
+    labels = load_script(AUDIT_SCRIPTS / "labels.py").LABELS
     return tuple(str(label) for label in labels)
 
 

@@ -1,26 +1,33 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Helpers for the tests of the upload hook, the re-process, and release metrics.
+"""Transcript builders and hook helpers for the tests of craft's hooks.
 
-A fake `gcloud` on `PATH` stands in for Google Cloud. Its bucket is a local
-folder, so the tests can read what would land in the bucket.
+The tests of the upload hook, the re-process, release metrics, and the Skill
+hooks build their transcripts and run their hooks with these helpers. A fake
+`gcloud` on `PATH` stands in for Google Cloud. Its bucket is a local folder, so
+the tests can read what would land in the bucket.
 """
 
 import json
 import os
-import subprocess
-import sys
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import ROOT, git, run_python
+
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
+HOOKS_JSON = HOOKS / "hooks.json"
 HOOK = HOOKS / "upload_transcripts.py"
+BSTACK_HOOK = HOOKS / "require_bstack.py"
+ONE_STEP_HOOK = HOOKS / "one_step_per_session.py"
 SESSION = "0b1c2d3e-session"
 SECRET = "sk-test-0123456789abcdef"  # noqa: S105 - a fake secret to redact.
 KEY = {"type": "service_account", "client_email": "factory@example.iam"}
+BUCKET = "factory-logs"
 OPUS = "claude-opus"
 SONNET = "claude-sonnet"
 
@@ -52,13 +59,18 @@ esac
 """
 
 
-def stamp(minute: int) -> str:
-    """Return a transcript timestamp at a minute past 10:00."""
-    return f"2026-11-02T10:{minute:02d}:00.000Z"
+BASE = datetime(2026, 11, 2, 10, tzinfo=UTC)
+SECOND = 1 / 60  # One second, in the minutes that the builders take.
+
+
+def stamp(minute: float) -> str:
+    """Return a transcript timestamp `minute` minutes after 10:00, to the ms."""
+    moment = BASE + timedelta(milliseconds=round(minute * 60000))
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def reply(
-    minute: int, message_id: str, model: str, tokens: int, *content: dict[str, Any]
+    minute: float, message_id: str, model: str, tokens: int, *content: dict[str, Any]
 ) -> dict[str, Any]:
     """Return an assistant line with its token usage."""
     usage = {
@@ -79,7 +91,7 @@ def reply(
     }
 
 
-def skill(name: str, args: str = "") -> dict[str, Any]:
+def skill_block(name: str, args: str = "") -> dict[str, Any]:
     """Return a Skill tool call block."""
     return {
         "type": "tool_use",
@@ -87,6 +99,21 @@ def skill(name: str, args: str = "") -> dict[str, Any]:
         "name": "Skill",
         "input": {"skill": name, "args": args},
     }
+
+
+def skill_call(name: str) -> dict[str, Any]:
+    """Return a transcript entry in which the assistant calls the Skill tool."""
+    return {"type": "assistant", "message": {"content": [skill_block(name)]}}
+
+
+def slash_command(name: str, minute: float = 0, args: str = "") -> dict[str, Any]:
+    """Return the user line that Claude Code writes for a typed slash command."""
+    text = (
+        f"<command-message>{name}</command-message>\n"
+        f"<command-name>/{name}</command-name>\n"
+        f"<command-args>{args}</command-args>"
+    )
+    return {"type": "user", "timestamp": stamp(minute), "message": {"content": text}}
 
 
 def write_jsonl(path: Path, lines: list[dict[str, Any]]) -> None:
@@ -97,15 +124,9 @@ def write_jsonl(path: Path, lines: list[dict[str, Any]]) -> None:
 def git_repo(path: Path, branch: str, origin: str | None) -> Path:
     """Create a git checkout at `path` on `branch`, with an `origin` remote."""
     path.mkdir(parents=True)
-    subprocess.run(  # noqa: S603
-        ["git", "init", "-q", "-b", branch, str(path)],  # noqa: S607
-        check=True,
-    )
+    git(path, "init", "-q", "-b", branch)
     if origin is not None:
-        subprocess.run(  # noqa: S603
-            ["git", "-C", str(path), "remote", "add", "origin", origin],  # noqa: S607
-            check=True,
-        )
+        git(path, "remote", "add", "origin", origin)
     return path
 
 
@@ -131,8 +152,8 @@ def fake_env(tmp_path: Path, **extra: str) -> dict[str, str]:
     env.update(
         PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
         TMPDIR=str(temp),
-        FAKE_GCLOUD_LOG=str(tmp_path / "gcloud.log"),
-        FAKE_BUCKET_ROOT=str(tmp_path / "gcs"),
+        FAKE_GCLOUD_LOG=str(gcloud_log(tmp_path)),
+        FAKE_BUCKET_ROOT=str(bucket(tmp_path).parent),
         OPENAI_API_KEY=SECRET,
         CLOUDSDK_AUTH_ACCESS_TOKEN="proxy-injected",  # noqa: S106 - as in the sandbox.
         **extra,
@@ -142,7 +163,23 @@ def fake_env(tmp_path: Path, **extra: str) -> dict[str, str]:
 
 def configured_env(tmp_path: Path, key: str = json.dumps(KEY)) -> dict[str, str]:
     """Return an environment with a bucket and a service account key."""
-    return fake_env(tmp_path, CRAFT_GCS_BUCKET="factory-logs", CRAFT_GCS_KEY=key)
+    return fake_env(tmp_path, CRAFT_GCS_BUCKET=BUCKET, CRAFT_GCS_KEY=key)
+
+
+def versioned_env(tmp_path: Path) -> dict[str, str]:
+    """Return a configured environment where every Stop uploads."""
+    return {**configured_env(tmp_path), "CRAFT_GCS_STOP_INTERVAL": "0"}
+
+
+def run_hook_call(
+    hook: Path, call: dict[str, Any], env: dict[str, str] | None = None
+) -> str:
+    """Run `hook` as Claude Code does, with `call` on stdin; return its output.
+
+    A hook that fails raises, so a crash never reads as an empty "allowed" output.
+    """
+    result = run_python(hook, input=json.dumps(call), env=env, check=True, timeout=10)
+    return result.stdout
 
 
 def run_hook(
@@ -152,45 +189,132 @@ def run_hook(
     event: str = "Stop",
     hook: Path = HOOK,
 ) -> None:
-    """Run the hook as Claude Code does."""
+    """Run the upload hook, or another session hook, on a transcript."""
     payload = {
         "session_id": SESSION,
         "transcript_path": str(transcript),
         "cwd": str(cwd),
         "hook_event_name": event,
     }
-    subprocess.run(  # noqa: S603
-        [sys.executable, str(hook)],
-        input=json.dumps(payload),
-        text=True,
-        env=env,
-        check=True,
-        timeout=10,
+    run_hook_call(hook, payload, env)
+
+
+def run_skill_hook(
+    hook: Path, tmp_path: Path, skill_name: str, entries: list[dict[str, Any]]
+) -> str:
+    """Run a Skill hook on a call of `skill_name` after `entries`; return output."""
+    transcript = tmp_path / "session.jsonl"
+    write_jsonl(transcript, entries)
+    call = {"tool_input": {"skill": skill_name}, "transcript_path": str(transcript)}
+    return run_hook_call(hook, call)
+
+
+def hook_commands(event: str, matcher: str | None = None) -> list[str]:
+    """Return the commands that `hooks.json` runs on `event`, in order.
+
+    With `matcher`, only the commands of the groups with that matcher.
+    """
+    groups = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"][event]
+    return [
+        hook["command"]
+        for group in groups
+        if matcher is None or group.get("matcher") == matcher
+        for hook in group["hooks"]
+    ]
+
+
+def upload_log(tmp_path: Path) -> str:
+    """Return the text of the upload hook's log, or "" before its first entry."""
+    log = tmp_path / "tmp" / "craft-transcripts" / "upload.log"
+    return log.read_text("utf-8") if log.exists() else ""
+
+
+def wait_for_log(tmp_path: Path, done: Callable[[str], bool], message: str) -> str:
+    """Wait until `done` holds for the upload log, and return the log.
+
+    Fail with `message` when the log shows a failed upload, or after 20 seconds.
+    """
+    deadline = time.monotonic() + 20
+    while True:
+        text = upload_log(tmp_path)
+        if done(text):
+            return text
+        if " failed " in text or time.monotonic() > deadline:
+            pytest.fail(f"{message}: {text!r}")
+        time.sleep(0.1)
+
+
+def upload_session(  # noqa: PLR0913 - a hook run and its options.
+    tmp_path: Path,
+    transcript: Path,
+    cwd: Path,
+    *,
+    env: dict[str, str] | None = None,
+    event: str = "Stop",
+    hook: Path = HOOK,
+) -> None:
+    """Run the upload hook on a transcript, and wait for the upload it starts.
+
+    `env` defaults to `configured_env`. The wait ends when the log holds one more
+    upload than before the run, so a second upload waits for its own upload.
+    """
+    before = upload_log(tmp_path).count(" uploaded ")
+    if env is None:
+        env = configured_env(tmp_path)
+    run_hook(env, transcript, cwd, event, hook)
+    wait_for_log(
+        tmp_path,
+        lambda text: text.count(" uploaded ") > before,
+        "the upload did not finish",
     )
 
 
-def wait_for_uploads(tmp_path: Path, count: int) -> None:
-    """Wait until the background process has logged `count` uploads."""
-    upload_log = tmp_path / "tmp" / "craft-transcripts" / "upload.log"
-    deadline = time.monotonic() + 20
-    while True:
-        text = upload_log.read_text("utf-8") if upload_log.exists() else ""
-        if text.count(" uploaded ") >= count:
-            return
-        if " failed " in text or time.monotonic() > deadline:
-            pytest.fail(f"the upload did not finish: {text!r}")
-        time.sleep(0.1)
+def gcloud_log(tmp_path: Path) -> Path:
+    """Return the path of the log that the fake `gcloud` writes."""
+    return tmp_path / "gcloud.log"
+
+
+def gcloud_calls(tmp_path: Path) -> list[str]:
+    """Return the fake `gcloud` calls so far, one line each, or [] for none."""
+    log = gcloud_log(tmp_path)
+    return log.read_text("utf-8").splitlines() if log.exists() else []
+
+
+def bucket(tmp_path: Path) -> Path:
+    """Return the local folder of the fake bucket."""
+    return tmp_path / "gcs" / BUCKET
+
+
+def read_metadata(folder: Path) -> dict[str, Any]:
+    """Return the `metadata.json` of a session folder in the fake bucket."""
+    return json.loads((folder / "metadata.json").read_text("utf-8"))
+
+
+def write_metadata(folder: Path, data: dict[str, Any]) -> None:
+    """Write the `metadata.json` of a session folder in the fake bucket."""
+    (folder / "metadata.json").write_text(json.dumps(data), "utf-8")
 
 
 def session_folder(tmp_path: Path, repo: str = "vanoostrum/librag") -> Path:
     """Return the session's folder in the fake bucket."""
-    return tmp_path / "gcs" / "factory-logs" / repo / "sessions" / SESSION
+    return bucket(tmp_path) / repo / "sessions" / SESSION
 
 
 def metadata(tmp_path: Path, repo: str = "vanoostrum/librag") -> dict[str, Any]:
     """Return the uploaded metadata of the session."""
-    path = session_folder(tmp_path, repo) / "metadata.json"
-    return json.loads(path.read_text("utf-8"))
+    return read_metadata(session_folder(tmp_path, repo))
+
+
+def tokens(model: str, input_tokens: int, replies: int) -> dict[str, dict[str, int]]:
+    """Return the expected token totals of one model."""
+    return {
+        model: {
+            "input_tokens": input_tokens,
+            "output_tokens": replies,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+        }
+    }
 
 
 PLAN = "CRAFT-40"
@@ -200,7 +324,7 @@ SAVE_ISSUE = "mcp__Linear__save_issue"
 
 
 def tool_call(
-    minute: int, call_id: str, name: str, tool_input: dict[str, Any]
+    minute: float, call_id: str, name: str, tool_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Return an assistant line that calls a tool, such as a Linear tool."""
     block = {"type": "tool_use", "id": call_id, "name": name, "input": tool_input}
@@ -208,7 +332,7 @@ def tool_call(
 
 
 def call_result(
-    minute: int, call_id: str, result: dict[str, Any] | str, *, error: bool = False
+    minute: float, call_id: str, result: dict[str, Any] | str, *, error: bool = False
 ) -> dict[str, Any]:
     """Return the user line with a tool's result, as a text block of JSON."""
     text = result if isinstance(result, str) else json.dumps(result)
@@ -223,7 +347,7 @@ def call_result(
 
 
 def move(  # noqa: PLR0913 - a move and its result, with their options.
-    minute: int,
+    minute: float,
     ticket: str,
     state: str,
     *,
@@ -240,6 +364,70 @@ def move(  # noqa: PLR0913 - a move and its result, with their options.
     ]
 
 
-def prompt(minute: int, text: str) -> dict[str, Any]:
-    """Return a prompt that the owner, or `craft:next`, types."""
+def prompt(minute: float, text: str = "Go on.") -> dict[str, Any]:
+    """Return a prompt that the owner, or `craft:next`, types, or a wake."""
     return {"type": "user", "timestamp": stamp(minute), "message": {"content": text}}
+
+
+def uploaded_segments(
+    tmp_path: Path, session: Path, project: Path
+) -> list[dict[str, Any]]:
+    """Run the hook on a session, and return the uploaded segments."""
+    upload_session(tmp_path, session, project)
+    return metadata(tmp_path)["segments"]
+
+
+def session_with(
+    tmp_path: Path, project: Path, lines: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Write `lines` as a session in the project, and return its uploaded segments."""
+    session = tmp_path / "session.jsonl"
+    write_jsonl(session, [in_dir(project, lines[0]), *lines[1:]])
+    return uploaded_segments(tmp_path, session, project)
+
+
+SCOUT_CALL = {
+    "type": "tool_use",
+    "id": "call-scout",
+    "name": "Agent",
+    "input": {"description": "spec scout"},
+}
+
+# The segments of `one_shot_spec_lines`: each ticket's span between its moves,
+# and the work in between, which goes to the plan.
+ONE_SHOT_SEGMENTS = [
+    ("spec", PLAN),
+    ("spec", A),
+    ("spec", PLAN),
+    ("next", PLAN),
+    ("spec", B),
+]
+
+
+def one_shot_spec_lines(*, scout: bool = False) -> list[dict[str, Any]]:
+    """Return a one-shot spec session of PLAN: A from 10:02 to 10:07, B from 10:10.
+
+    With `scout`, A's span holds a spec scout `Agent` call and its result, which
+    link the subagent `s1`.
+    """
+    scout_lines = [
+        reply(4, "m4", OPUS, 30, SCOUT_CALL),
+        {
+            "type": "user",
+            "timestamp": stamp(6),
+            "toolUseResult": {"agentId": "s1"},
+            "message": {
+                "content": [{"type": "tool_result", "tool_use_id": "call-scout"}]
+            },
+        },
+    ]
+    return [
+        prompt(0, f"Run craft:spec on the one-shot plan {PLAN}."),
+        reply(1, "m1", OPUS, 1, skill_block("craft:spec")),
+        *move(2, A, "Specifying"),
+        *(scout_lines if scout else []),
+        *move(7, A, "Ready to build"),
+        reply(9, "m9", OPUS, 5, skill_block("craft:next")),
+        *move(10, B, "Specifying"),
+        reply(12, "m12", OPUS, 7, {"type": "text", "text": "Grill B."}),
+    ]

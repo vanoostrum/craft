@@ -7,17 +7,15 @@ the roles have the shape of real ones but are not copied from transcripts
 """
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-type Json = dict[str, object]
+from tests.audit_fixtures import Json
+from tests.skill_text import AUDIT_SCRIPTS, run_python
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "build.py"
+SCRIPT = AUDIT_SCRIPTS / "build.py"
 REQUIRED = ["checks", "evals"]
 
 
@@ -87,12 +85,7 @@ def build(
         ),
         encoding="utf-8",
     )
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), command, str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = run_python(SCRIPT, command, str(path), check=True)
     return json.loads(done.stdout)["values"]
 
 
@@ -109,7 +102,7 @@ def test_failed_attempts_count_the_build_retry_comments(tmp_path: Path) -> None:
         comment("Please build: retry it"),
     ]
     values = build(tmp_path, "attempts", comments=comments)
-    assert values["Failed attempts"] == 2  # noqa: PLR2004
+    assert values["Failed attempts"] == 2  # noqa: PLR2004 - the two retry comments.
 
 
 def test_ci_reds_count_failed_runs_of_required_checks(tmp_path: Path) -> None:
@@ -123,7 +116,7 @@ def test_ci_reds_count_failed_runs_of_required_checks(tmp_path: Path) -> None:
         check_run("checks", None, end=None),
     ]
     values = build(tmp_path, "attempts", check_runs=runs)
-    assert values["CI reds"] == 2  # noqa: PLR2004
+    assert values["CI reds"] == 2  # noqa: PLR2004 - the failure and the timed out run.
 
 
 def test_work_minutes_sum_every_build_segment(tmp_path: Path) -> None:
@@ -134,7 +127,7 @@ def test_work_minutes_sum_every_build_segment(tmp_path: Path) -> None:
         segment(300),
     ]
     values = build(tmp_path, "attempts", segments=segments)
-    assert values["Work minutes"] == 15  # noqa: PLR2004
+    assert values["Work minutes"] == 15  # noqa: PLR2004 - 600 s and 300 s of build.
 
 
 def test_no_build_segment_gives_no_work_minutes(tmp_path: Path) -> None:
@@ -162,7 +155,7 @@ def test_verify_minutes_is_the_median_of_the_verify_runs(tmp_path: Path) -> None
         ),
     ]
     values = build(tmp_path, "speed", segments=segments)
-    assert values["Verify minutes"] == 4  # noqa: PLR2004
+    assert values["Verify minutes"] == 4  # noqa: PLR2004 - median of 2, 4, 10.
 
 
 @pytest.mark.parametrize(
@@ -181,7 +174,7 @@ def test_other_subagents_are_not_verify_runs(tmp_path: Path, role: str) -> None:
         segment(60, subagent("Run project-verify", 0, 3), subagent(role, 0, 50))
     ]
     values = build(tmp_path, "speed", segments=segments)
-    assert values["Verify minutes"] == 3  # noqa: PLR2004
+    assert values["Verify minutes"] == 3  # noqa: PLR2004 - the one verify run.
 
 
 def test_review_segments_do_not_count_for_speed(tmp_path: Path) -> None:
@@ -201,7 +194,7 @@ def test_ci_minutes_is_the_median_of_completed_required_runs(tmp_path: Path) -> 
         check_run("evals", None, 40, None),
     ]
     values = build(tmp_path, "speed", check_runs=runs)
-    assert values["CI minutes"] == 6  # noqa: PLR2004
+    assert values["CI minutes"] == 6  # noqa: PLR2004 - median of 4, 8, 6.
 
 
 def test_minutes_are_rounded_to_two_decimals(tmp_path: Path) -> None:
@@ -209,7 +202,7 @@ def test_minutes_are_rounded_to_two_decimals(tmp_path: Path) -> None:
     run = check_run("checks", "success")
     run["completed_at"] = "2026-11-20T10:01:10Z"
     values = build(tmp_path, "speed", check_runs=[run])
-    assert values["CI minutes"] == 1.17  # noqa: PLR2004
+    assert values["CI minutes"] == 1.17  # noqa: PLR2004 - 70 s, as the docstring says.
 
 
 def test_speed_with_no_runs_is_no_data(tmp_path: Path) -> None:
@@ -220,11 +213,6 @@ def test_speed_with_no_runs_is_no_data(tmp_path: Path) -> None:
 
 def test_a_wrong_command_prints_the_usage(tmp_path: Path) -> None:
     """Exit 2 with the usage."""
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), "rounds", str(tmp_path / "input.json")],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert done.returncode == 2  # noqa: PLR2004
+    done = run_python(SCRIPT, "rounds", str(tmp_path / "input.json"))
+    assert done.returncode == 2  # noqa: PLR2004 - the usage exit code.
     assert "Usage: build.py" in done.stderr

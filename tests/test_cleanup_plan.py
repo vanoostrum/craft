@@ -20,7 +20,6 @@ from tests.skill_text import (
     skill,
     spec_one_shot_step,
     spec_review,
-    step,
     table_row,
 )
 
@@ -203,11 +202,10 @@ def test_no_module_ticket_means_nothing_to_plan() -> None:
 
 
 def test_the_sentence_is_recorded_on_the_plan_ticket() -> None:
-    """Criterion 5: the `🤖 Approved: plan` comment."""
+    """Criterion 5: recorded as **The gate** in `craft:rules` says (CRAFT-308)."""
     assert (
-        "When the owner replies with the sentence, post `🤖 Approved: plan (merge "
-        "approval in chat, message <message id>)` on the plan ticket, with the id "
-        "of the owner's message."
+        "When the owner replies with the sentence, record it as **The gate** in "
+        "`craft:rules` says."
     ) in end_part("Approval.")
 
 
@@ -235,21 +233,19 @@ def test_the_approval_runs_next_on_the_plan_ticket() -> None:
 
 
 def test_a_bare_approve_asks_once() -> None:
-    """Criterion 5 and Review focus 3: one ask, `🤖 merge approval: asked`."""
+    """Criterion 5: the ask is in **The gate**; the module tickets stay in Backlog."""
     assert (
-        'When the owner answers with a bare "approve" or 👍, ask once in the same '
-        "chat for the sentence, ready to copy, and post `🤖 merge approval: asked` "
-        "on the plan ticket. Do not ask again. The module tickets stay in "
+        'When the owner answers with a bare "approve" or 👍, ask for the sentence '
+        "as **The gate** in `craft:rules` says. The module tickets stay in "
         "**Backlog** until the sentence arrives."
     ) in end_part("Bare approve.")
 
 
 def test_another_sentence_says_what_differs() -> None:
-    """Criterion 5 and Review focus 4: another plan, repo, or base."""
+    """Criterion 5: as **The gate** says; the module tickets stay in Backlog."""
     assert (
-        "A sentence that names another plan, repo, or base is not the merge "
-        "approval. Say what differs, and wait for the right one. The module tickets "
-        "stay in **Backlog**."
+        "Another sentence is not the merge approval, as **The gate** in "
+        "`craft:rules` says. The module tickets stay in **Backlog**."
     ) in end_part("Other sentence.")
 
 
@@ -408,7 +404,7 @@ def test_spec_reads_the_plan_document_of_a_cleanup_plan() -> None:
     assert (
         "For a cleanup plan, the plan document is the one that **Cleanup plan** in "
         "`craft:rules` names."
-    ) in step(skill("spec"), "Grill.")
+    ) in numbered_step(skill("spec"), "Grill.")
 
 
 def test_the_spec_loop_takes_a_cleanup_plan_in_its_build_order() -> None:
@@ -435,7 +431,7 @@ NEVER_SPLIT = (
 
 def test_the_spec_gate_never_splits_a_cleanup_ticket() -> None:
     """Criterion 7 and decision 4: step 8 of `craft:spec`."""
-    assert NEVER_SPLIT in step(skill("spec"), "Gate.")
+    assert NEVER_SPLIT in numbered_step(skill("spec"), "Gate.")
 
 
 def test_the_one_shot_write_never_splits_a_cleanup_ticket() -> None:
@@ -449,7 +445,7 @@ def test_out_of_scope_lists_the_findings_not_fixed() -> None:
         "For a cleanup ticket, list each finding that the spec does not fix as "
         "`Not fixed: <finding> — <reason>`, or `Already fixed: <finding> — <PR "
         "link>` when an earlier PR fixed it."
-    ) in step(skill("spec"), "Write the spec")
+    ) in numbered_step(skill("spec"), "Write the spec")
 
 
 # Criterion 8: `craft:merge` files the Not fixed findings.
@@ -514,7 +510,7 @@ def test_merge_takes_the_sentence_from_the_codebase_review() -> None:
     assert (
         "with the sentence from the plan gate in `craft:plan`, or from the end "
         "message of a codebase review for a cleanup plan."
-    ) in step(skill("merge"), "Check the gate.")
+    ) in numbered_step(skill("merge"), "Check the gate.")
 
 
 # Domain docs.

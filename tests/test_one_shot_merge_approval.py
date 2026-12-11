@@ -1,11 +1,17 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A one-shot build thread merges on the owner's merge approval, or escalates."""
 
-from pathlib import Path
-
-from tests.skill_text import one_shot, rules_bullet, rules_one_shot, section, skill
-
-ROOT = Path(__file__).resolve().parents[1]
+from tests.skill_text import (
+    bullet,
+    item,
+    numbered_step,
+    one_shot,
+    readme_section,
+    rules_bullet,
+    rules_one_shot,
+    section,
+    skill,
+)
 
 SENTENCE = (
     "`Standing approval: craft may squash-merge the plan PR and each pull request"
@@ -18,14 +24,9 @@ ASKED = "`🤖 merge approval: asked`"
 COMMAND = '`claude "Run craft:merge on <key>"`'
 
 
-def numbered(text: str, label: str) -> str:
-    """Return the numbered item that starts with `<n>. **<label>.**`."""
-    return text.split(f"**{label}.**", 1)[1].split("\n", 1)[0]
-
-
 def gate_step() -> str:
     """Return step 10 (Gate) of `craft:plan`."""
-    return numbered(skill("plan"), "Gate")
+    return numbered_step(skill("plan"), "Gate.")
 
 
 def plan_merge_approval() -> str:
@@ -35,18 +36,12 @@ def plan_merge_approval() -> str:
 
 def merge_check() -> str:
     """Return step 1 (Check the gate) of `craft:merge`, with its sub-lines."""
-    return skill("merge").split("1. **Check the gate.**", 1)[1].split("\n2. ", 1)[0]
+    return numbered_step(skill("merge"), "Check the gate.")
 
 
 def merge_escalation() -> str:
     """Return the Escalation section of `craft:merge`."""
     return section(skill("merge"), "Escalation")
-
-
-def next_item(label: str) -> str:
-    """Return a numbered item of the One-shot section of `craft:next`."""
-    item = one_shot().split(f"**{label}.**", 1)[1]
-    return item.split("\n6. ", 1)[0].split("\n5. ", 1)[0]
 
 
 # Criterion 1 and 12: the gate shows the sentence, and it names the plan PR.
@@ -66,29 +61,38 @@ def test_sentence_names_the_plan_pr() -> None:
 
 # Criterion 2 and Review focus 1: recording, and the bare "approve".
 def test_plan_records_the_merge_approval() -> None:
-    """The plan ticket gets the approval comment with the message id."""
+    """The plan records the sentence as **The gate** in `craft:rules` says."""
     text = plan_merge_approval()
-    assert RECORDED in text
-    assert "id of the owner's message" in text
+    assert "the plan gate is approved. Record it as **The gate** in" in text
 
 
-def test_rf1_bare_approve_asks_once_and_waits() -> None:
-    """RF1: a bare approve or 👍 asks once for the sentence, and waits for it."""
+def test_rf1_bare_approve_approves_the_plan_and_waits() -> None:
+    """RF1: a bare approve or 👍 approves the plan, asks for the sentence, and waits."""
     text = plan_merge_approval()
-    assert 'bare "approve" or 👍' in text
-    assert "ask once" in text
-    assert ASKED in text
-    assert "Do not ask again" in text
+    assert 'bare "approve" or 👍, the plan is approved' in text
+    assert "ask for the sentence as **The gate** in `craft:rules` says" in text
     assert "Wait for the sentence before **After approval**" in text
 
 
-def test_rules_gate_names_the_merge_approval() -> None:
-    """The gate rule says a one-shot plan gate is approved by the sentence too."""
+def test_rules_gate_holds_the_merge_approval() -> None:
+    """**The gate** holds the merge approval handling once, for both kinds of plan."""
     gate = rules_bullet("The gate")
-    assert RECORDED in gate
     assert (
-        "as **Merge approval** in `craft:plan` says, or as step 8 of **Codebase "
-        "scope** in `craft:review` says for a cleanup plan."
+        "At a one-shot plan gate, and after the end message of a codebase review "
+        "for a cleanup plan, the owner's reply with the merge approval sentence is "
+        "the merge approval."
+    ) in gate
+    assert RECORDED in gate
+    assert "id of the owner's message" in gate
+    assert "At a plan gate, it approves the gate too." in gate
+    assert 'bare "approve" or 👍 instead, ask once' in gate
+    assert ASKED in gate
+    assert "Do not ask again" in gate
+    assert "say what differs, and wait for the right one" in gate
+    assert (
+        "What each step does next is in **Merge approval** in `craft:plan`, step 8 "
+        "of **Codebase scope** in `craft:review`, and **A missing merge approval** "
+        "in `craft:next`."
     ) in gate
 
 
@@ -103,7 +107,7 @@ def test_plan_after_approval_keeps_one_meaning() -> None:
 # Criterion 3: craft:next attaches the message to each build thread.
 def test_next_attaches_the_merge_approval_to_build_threads() -> None:
     """The one-shot build lane asks the coordinator to attach the message by id."""
-    lane = next_item("Build lane")
+    lane = numbered_step(one_shot(), "Build lane.")
     assert "merge approval's message id" in lane
     assert "ask the coordinator to attach that message" in lane
     assert "`The attached message <message id> is the owner's merge approval.`" in (
@@ -132,7 +136,7 @@ def test_rf2_no_attachment_escalates_without_trying() -> None:
 
 def test_rf2_newer_no_approval_escalation_is_not_resumed() -> None:
     """RF2: a (no merge approval) escalation newer than the approval stays."""
-    resume = next_item("Resume")
+    resume = numbered_step(one_shot(), "Resume.")
     assert "older than the latest `🤖 Approved: plan (merge approval" in resume
     assert "newer than the recorded approval stays" in resume
 
@@ -151,7 +155,7 @@ def test_rf5_terminal_skips_the_check_and_tries() -> None:
 # Criterion 5: the merge tool.
 def test_merge_uses_the_github_merge_tool() -> None:
     """**Merge** uses merge_pull_request with MCP tools, and gh api otherwise."""
-    step = skill("merge").split("4. **Merge.**", 1)[1].split("\n5. ", 1)[0]
+    step = numbered_step(skill("merge"), "Merge.")
     assert "`merge_pull_request` tool" in step
     assert "`expectedHeadSha` set to the head SHA" in step
     assert "GitHub MCP tools" in step
@@ -199,7 +203,7 @@ def test_merge_in_the_build_thread_merges() -> None:
 
 def test_next_resume_leaves_a_refused_merge() -> None:
     """Resume leaves a (refused) ticket where it is."""
-    resume = next_item("Resume")
+    resume = numbered_step(one_shot(), "Resume.")
     assert "`(refused)`" in resume
     assert "leaves such a ticket where it is" in resume
     assert "starts no merge session" in resume
@@ -207,25 +211,26 @@ def test_next_resume_leaves_a_refused_merge() -> None:
 
 def test_notice_ends_with_merge_for_an_escalated_merge() -> None:
     """The Needs human notice asks for "merge" for an escalated merge."""
-    notice = next_item("Needs human notice")
+    notice = numbered_step(one_shot(), "Needs human notice.")
     assert 'reply "merge" in this thread to merge it' in notice
     assert "does not move an escalated merge on" in notice
 
 
-def test_rules_and_readme_say_only_merge_moves_an_escalated_merge() -> None:
-    """Rules item 5 and the README name "merge" in the build thread, not "fixed"."""
-    item = rules_one_shot().split("5. **Needs human notice.**", 1)[1].split("\n6. ")[0]
-    readme = section((ROOT / "README.md").read_text(encoding="utf-8"), "One-shot mode")
-    for text in (item, readme):
-        assert '"merge" in its build thread' in text
-        assert COMMAND in text
-        assert 'not with "fixed" or a change in Linear' in text
+def test_readme_says_only_merge_moves_an_escalated_merge() -> None:
+    """The README names "merge" in the build thread, not "fixed".
+
+    Step 4 of `craft:next` holds the rule, as the test above checks.
+    """
+    readme = readme_section("One-shot mode")
+    assert '"merge" in its build thread' in readme
+    assert COMMAND in readme
+    assert 'not with "fixed" or a change in Linear' in readme
 
 
 # Criterion 8: rules say which approval, and where it comes from.
 def test_rules_one_shot_names_the_merge_approval_and_its_source() -> None:
     """One-shot mode names the merge approval, its source, and the attachment."""
-    build_lane = rules_one_shot().split("3. **Build lane.**", 1)[1].split("\n4. ")[0]
+    build_lane = numbered_step(rules_one_shot(), "Build lane.")
     assert "**merge approval**" in build_lane
     assert (
         "the owner's own reply at the plan gate, or to the end message of a "
@@ -252,8 +257,11 @@ def test_missing_merge_approval_is_asked_once_in_the_notice() -> None:
 
 def test_recorded_approval_resumes_waiting_merges() -> None:
     """Once recorded, craft:next sends waiting merges back to In Review."""
-    resume = next_item("Resume")
-    assert "gets the merge approval sentence from the owner posts" in resume
+    resume = numbered_step(one_shot(), "Resume.")
+    assert (
+        "gets the merge approval sentence from the owner records it as **The gate** "
+        "in `craft:rules` says"
+    ) in resume
     assert "**In Review**" in resume
     assert "`Run craft:merge on <key>.`" in resume
 
@@ -268,8 +276,7 @@ def test_chat_rule_carries_the_asks_in_the_notice() -> None:
 # Criterion 11: gated tickets and the plan PR.
 def test_refused_gated_or_plan_merge_asks_in_the_thread() -> None:
     """A refused gated or plan PR merge asks for "merge" here, no Needs human."""
-    gated = merge_escalation().split("**Gated ticket, or the plan PR.**", 1)[1]
-    gated = gated.split("\n- ", 1)[0].split("\n\n", 1)[0]
+    gated = bullet(merge_escalation(), "Gated ticket, or the plan PR.")
     assert "🤖 plan: escalated" in gated
     assert 'reply "merge" in this thread' in gated
     assert "Do not move the ticket to **Needs human**" in gated
@@ -285,8 +292,7 @@ def test_terminal_escalation_gives_the_command() -> None:
 
 def test_rf2_no_recorded_approval_is_not_resumed_by_fixed() -> None:
     """RF2: "fixed" before the sentence arrives leaves a (no merge approval) merge."""
-    escalated = next_item("Resume").split("**An escalated merge.**", 1)[1]
-    escalated = escalated.split("\n   - ", 1)[0]
+    escalated = item(numbered_step(one_shot(), "Resume."), "An escalated merge.")
     assert "`(refused)`" in escalated
     assert "`(no merge approval)` with no newer recorded merge approval" in escalated
     assert "leaves such a ticket where it is" in escalated
@@ -294,27 +300,27 @@ def test_rf2_no_recorded_approval_is_not_resumed_by_fixed() -> None:
 
 def test_builds_start_without_a_recorded_merge_approval() -> None:
     """Criterion 9: a running plan with no recorded approval still builds."""
-    assert "With no recorded merge approval, start the build anyway" in next_item(
-        "Build lane"
+    assert "With no recorded merge approval, start the build anyway" in numbered_step(
+        one_shot(), "Build lane."
     )
 
 
 def test_merge_after_a_refused_plan_pr_merge_goes_on() -> None:
     """Criterion 11: "merge" for the plan PR merges it and starts the run."""
-    after = merge_escalation().split("**After an escalation.**", 1)[1]
+    after = item(merge_escalation(), "After an escalation.")
     assert "For the plan PR, run **Check CI** and **Merge** again" in after
     assert "**After approval** step 2 in `craft:plan`" in after
 
 
 def test_late_merge_approval_does_not_rerun_after_approval() -> None:
     """Criterion 9: a running plan records the approval, and nothing else."""
-    missing = next_item("Resume").split("**A missing merge approval.**", 1)[1]
+    missing = item(numbered_step(one_shot(), "Resume."), "A missing merge approval.")
     assert "without running **After approval** in `craft:plan` again" in missing
     assert "already ran" in plan_merge_approval()
 
 
 def test_late_merge_approval_resumes_only_needs_human_tickets() -> None:
     """Criterion 9: the resume after a late approval is scoped and runs once."""
-    missing = next_item("Resume").split("**A missing merge approval.**", 1)[1]
+    missing = item(numbered_step(one_shot(), "Resume."), "A missing merge approval.")
     assert "A ticket in **Needs human** whose latest escalation" in missing
     assert "needs no owner reply on the ticket" in missing

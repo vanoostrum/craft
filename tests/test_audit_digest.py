@@ -6,13 +6,15 @@ The script runs as a command, as the audit runs it. The transcript is made up.
 
 import gzip
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "plugins" / "craft" / "skills" / "audit" / "scripts" / "digest.py"
+from tests.skill_text import (
+    AUDIT_SCRIPTS,
+    run_python,
+)
+
+SCRIPT = AUDIT_SCRIPTS / "digest.py"
 
 
 def assistant(*content: dict[str, Any]) -> dict[str, Any]:
@@ -47,12 +49,7 @@ def digest(tmp_path: Path, lines: list[dict[str, Any]], *span: str) -> str:
     path.write_bytes(gzip.compress(body.encode("utf-8")))
     options = list(span[:2]) if span[:1] == ("--result-cap",) else []
     rest = span[len(options) :]
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, str(SCRIPT), *options, str(path), *rest],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    done = run_python(SCRIPT, *options, str(path), *rest, check=True)
     return done.stdout
 
 

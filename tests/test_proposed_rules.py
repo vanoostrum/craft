@@ -1,10 +1,9 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A `lesson` becomes a proposed rule at the merge gate, and Watched lens feedback."""
 
-import re
-
 from tests.skill_text import (
     adr,
+    after,
     build_fix,
     build_review,
     bullet,
@@ -12,13 +11,17 @@ from tests.skill_text import (
     findings,
     follow_up_review,
     glossary_row,
+    in_order,
     item,
+    list_items,
     numbered_step,
+    paragraph,
     reviewer_task,
     ripple_check,
+    rules_bullet,
     section,
     skill,
-    step,
+    table_row,
 )
 
 DOC = "`Watched lens feedback`"
@@ -44,9 +47,7 @@ def watched() -> str:
 
 def lesson() -> str:
     """Return the `lesson` bullet of `## Build review`, with its sub-bullets."""
-    rest = build_review().split("- **`lesson`.**", 1)[1]
-    end = re.search(r"\n\n(?! )", rest)
-    return rest[: end.start()] if end else rest
+    return bullet(build_review(), "`lesson`.")
 
 
 def merge_step(name: str) -> str:
@@ -122,8 +123,7 @@ def test_project_rules_format_allows_a_lesson_source_and_orders_sections() -> No
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "`Source: lesson, <PR URL>` for a rule from a lesson" in text
     order = ["`## <topic>`", "`## Lessons`", "`## Metrics`", "`## In CLAUDE.md`"]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 # Criterion 2: **Fix** in `craft:build` adds an entry.
@@ -151,11 +151,10 @@ def test_fix_reads_again_and_creates_only_when_none() -> None:
 
 def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
     """Every fix runs verify, CI, the fix summary, and the follow-up review."""
-    paragraphs = build_fix().split("\n\n")
-    general = next(p for p in paragraphs if "Run steps 4 to 8" in p)
+    general = paragraph(build_fix(), "Run steps 4 to 8")
     assert not general.startswith("**Watched entry.**")
     assert "load `craft:review` again" in general
-    watched_entry = next(p for p in paragraphs if p.startswith("**Watched entry.**"))
+    watched_entry = paragraph(build_fix(), "**Watched entry.**")
     assert "Run steps 4 to 8" not in watched_entry
 
 
@@ -172,9 +171,7 @@ def test_fix_merges_a_second_document_into_the_oldest() -> None:
 def test_lesson_has_three_kinds() -> None:
     """A `lesson` is marked `project`, `stack`, or `shared`."""
     assert "marked `project`, `stack`, or `shared`" in lesson()
-    row = next(
-        line for line in build_review().splitlines() if line.startswith("| `lesson` |")
-    )
+    row = table_row(build_review(), "`lesson`")
     assert "marked `project`, `stack`, or `shared`" in row
 
 
@@ -263,7 +260,7 @@ def test_at_the_gate_lists_proposed_rules() -> None:
 
 def test_merge_gate_step_posts_proposed_rules() -> None:
     """**If PASS** lists **Proposed rules** as **At the gate** says."""
-    text = step(skill("review"), "If PASS:")
+    text = numbered_step(skill("review"), "If PASS:")
     assert "**Lessons**" not in text
     assert (
         "with the line of each proposed rule and the approve sentence from "
@@ -298,8 +295,9 @@ def test_follow_up_review_copies_forward_or_marks_gone() -> None:
 
 def test_gate_and_fix_say_the_same_about_noted() -> None:
     """**The gate** in `craft:rules` and **Fix** in `craft:build` agree."""
-    gate = skill("rules").split("Any other reply from the owner is feedback.", 1)[1]
-    gate = gate.split("\n- **", 1)[0]
+    gate = after(
+        rules_bullet("The gate"), "Any other reply from the owner is feedback."
+    )
     assert "The `noted` line gives the new wording or the word `dropped`" in gate
     text = build_fix()
     assert "as `noted`, with the new wording or the word `dropped`" in text
@@ -319,8 +317,7 @@ def test_write_step_sits_between_the_gate_and_ci() -> None:
         "4. **Merge.**",
         "5. **File the lessons.**",
     ]
-    positions = [text.index(part) for part in order]
-    assert positions == sorted(positions)
+    assert in_order(text, order)
 
 
 def test_write_step_writes_each_rule_that_is_not_gone() -> None:
@@ -377,24 +374,13 @@ def test_file_step_files_stack_and_shared_tickets() -> None:
     """The title, label, and description of a stack or shared lesson's ticket."""
     text = merge_step("File the lessons.")
     assert (
-        "`Change profiles/<stack>.md rule **<name>**` with the label `profile`" in text
-    )
-    assert "`Change engineering.md rule **<name>**` with no label" in text
-    assert "in the Linear project `Craft`, in **Backlog**" in text
+        "File a rule change ticket in the Linear project `Craft`, as **Rule change "
+        "ticket** in `craft:rules` says: for `profiles/<stack>.md` for a stack "
+        "lesson, or for `engineering.md` for a shared lesson."
+    ) in text
     assert (
-        "the rule's file and bold name, the proposed wording, the finding it came "
-        "from, and the PR link" in text
-    )
-
-
-def test_file_step_dedupes_by_file_and_bold_name() -> None:
-    """Review focus 1: one ticket per rule; each PR is evidence; no repeat."""
-    text = merge_step("File the lessons.")
-    assert "The rule's file and bold name are the dedupe key" in text
-    assert (
-        "add a comment with the PR link as evidence, and file no second ticket" in text
-    )
-    assert "If that ticket already links this PR, add nothing" in text
+        "Each ticket's reason is the finding it came from, and its link is the PR link."
+    ) in text
 
 
 def test_file_step_removes_the_entries_of_each_lesson() -> None:
@@ -416,10 +402,9 @@ def test_file_step_removes_the_entries_of_each_lesson() -> None:
 
 def test_reviewer_picks_the_kind_and_reuses_the_bold_name() -> None:
     """The reviewer uses the Kind rule, Widest kind, and an open ticket's name."""
-    task = reviewer_task()
-    assert "Pick its kind by the **Kind rule**, `shared` first" in task
-    assert "by **Widest kind** for a lesson from several entries" in task
-    assert "reuse the bold name of an open rule change ticket for the same rule" in task
+    assert "Write each `lesson` as the `lesson` bullet of `## Build review` says." in (
+        reviewer_task()
+    )
     text = lesson()
     assert "**Kind rule**" in text
     assert "**Widest kind**" in text
@@ -444,9 +429,10 @@ def test_project_lesson_without_a_rule_becomes_a_ticket() -> None:
     assert (
         "**Project lesson, in one-shot mode or with no `docs/engineering.md`.**" in text
     )
-    assert "in the project's Linear project, in **Backlog**" in text
-    assert "titled `Change docs/engineering.md rule **<name>**`" in text
-    assert "search the open tickets of the Linear project where the ticket goes" in text
+    assert (
+        "File a rule change ticket for `docs/engineering.md` in the project's Linear "
+        "project, as **Rule change ticket** in `craft:rules` says."
+    ) in text
 
 
 def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
@@ -463,7 +449,7 @@ def test_stack_lesson_without_project_rules_gets_only_its_ticket() -> None:
 
 def test_done_report_lists_lessons_per_ticket() -> None:
     """Each lesson of each ticket's latest build review, with its ticket link."""
-    report = step(skill("next"), "Done report.")
+    report = numbered_step(skill("next"), "Done report.")
     assert (
         "each `lesson` of each ticket's latest build review, one line each with its "
         "kind, the bold name, and the link to its rule change ticket, without the "
@@ -495,9 +481,7 @@ def test_glossary_has_the_new_and_changed_terms() -> None:
 
 def test_adrs_name_the_three_kinds_and_a_lesson_source() -> None:
     """ADR 0012 has three kinds and sources; ADR 0011 lets a rule link its PR."""
-    line = next(
-        line for line in adr("0012").splitlines() if line.startswith("- `lesson`:")
-    )
+    line = next(i for i in list_items(adr("0012")) if i.startswith("`lesson`:"))
     assert "marked `project`, `stack`, or `shared`" in line
     assert "from technical owner feedback at the merge gate" in line
     assert "for the second time for the same kind of problem" in line

@@ -1,16 +1,26 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Craft has its own project rules in `docs/engineering.md`, and `Stacks` is `none`."""
 
+import ast
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, section, table_row
+from tests.skill_text import (
+    CLAUDE_MD,
+    CRAFT_CONFIG,
+    PROJECT_RULES,
+    ROOT,
+    RULE_NAME,
+    adr,
+    after,
+    bullet,
+    section,
+    table_row,
+)
 
-PROJECT_RULES = ROOT / "docs" / "engineering.md"
-CRAFT_CONFIG = ROOT / ".claude" / "craft.md"
-CLAUDE_MD = ROOT / "CLAUDE.md"
 RULE_SECTIONS = {
     "Skill text": [
         "One word for a concept.",
@@ -29,7 +39,7 @@ RULE_SECTIONS = {
         "Fix the lint, do not ignore it.",
         "No extra tokens.",
         "Keep smoke cases in the repo and in budget.",
-        "Share test helpers in `tests/skill_text.py`.",
+        "Share test helpers in the helper modules.",
     ],
 }
 # A rule from an approved lesson, as `craft:merge` writes it (CRAFT-109).
@@ -51,7 +61,8 @@ CLAUDE_RULES = {
     "Unknown skills.": "**Unknown skills.**",
     "Every change through craft.": "Every code change goes through craft.",
 }
-BULLET = re.compile(r"^- \*\*(?P<name>.+?)\*\* ", re.MULTILINE)
+# A test file's module name: a test file never imports from another one.
+TEST_MODULE = re.compile(r"tests\.test_\w+")
 LINK = re.compile(r"\(\.\./CLAUDE\.md\?plain=1#L(?P<line>\d+)\)")
 BOLD = re.compile(r"\*\*.+?\*\*")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -100,10 +111,10 @@ def rule_bullets(text: str, heading: str) -> list[str]:
 def all_rule_bullets(text: str) -> list[str]:
     """Return the rule bullets of every section but `## In CLAUDE.md`."""
     return [
-        bullet
+        rule_text
         for heading in headings(text)
         if heading != "In CLAUDE.md"
-        for bullet in rule_bullets(text, heading)
+        for rule_text in rule_bullets(text, heading)
     ]
 
 
@@ -148,9 +159,7 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
     text = rules()
     for heading, names in RULE_SECTIONS.items():
         found = [
-            m.group("name")
-            for b in rule_bullets(text, heading)
-            if (m := BULLET.match(b))
+            m.group(1) for b in rule_bullets(text, heading) if (m := RULE_NAME.match(b))
         ]
         assert [name for name in found if name in names] == names, heading
 
@@ -158,9 +167,9 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
 @TEXTS
 def test_each_rule_ends_with_its_source(rules: Callable[[], str]) -> None:
     """Each rule bullet ends with a `Source:` part: a sentence, or a lesson's PR."""
-    for bullet in all_rule_bullets(rules()):
-        assert "Source: " in bullet, bullet
-        assert bullet.endswith(".") or LESSON_SOURCE.search(bullet), bullet
+    for rule_text in all_rule_bullets(rules()):
+        assert "Source: " in rule_text, rule_text
+        assert rule_text.endswith(".") or LESSON_SOURCE.search(rule_text), rule_text
 
 
 @TEXTS
@@ -179,12 +188,12 @@ def test_project_rules_replace_no_rule_and_set_no_threshold(
 @TEXTS
 def test_each_source_path_exists(rules: Callable[[], str]) -> None:
     """Each path in a `Source:` part is a file of the repo; a lesson cites its PR."""
-    for bullet in all_rule_bullets(rules()):
-        if LESSON_SOURCE.search(bullet):
+    for rule_text in all_rule_bullets(rules()):
+        if LESSON_SOURCE.search(rule_text):
             continue
-        sources = bullet.split("Source: ", 1)[1]
+        sources = after(rule_text, "Source: ")
         paths = re.findall(r"`([^`]+)`", sources)
-        assert paths, bullet
+        assert paths, rule_text
         for path in paths:
             assert (ROOT / path).is_file(), path
 
@@ -202,13 +211,13 @@ def test_with_lessons_adds_a_rule_and_a_lessons_section() -> None:
 def test_in_claude_md_links_each_rule_line() -> None:
     """Each bullet links its line of `CLAUDE.md`, and that line holds the rule."""
     bullets = rule_bullets(project_rules(), "In CLAUDE.md")
-    names = [m.group("name") for b in bullets if (m := BULLET.match(b))]
+    names = [m.group(1) for b in bullets if (m := RULE_NAME.match(b))]
     assert names == list(CLAUDE_RULES)
     lines = claude_lines()
-    for bullet, phrase in zip(bullets, CLAUDE_RULES.values(), strict=True):
-        link = LINK.search(bullet)
-        assert link, bullet
-        assert phrase in lines[int(link.group("line")) - 1], bullet
+    for rule_text, phrase in zip(bullets, CLAUDE_RULES.values(), strict=True):
+        link = LINK.search(rule_text)
+        assert link, rule_text
+        assert phrase in lines[int(link.group("line")) - 1], rule_text
 
 
 def test_project_rules_copy_no_sentence_of_claude_md() -> None:
@@ -218,3 +227,71 @@ def test_project_rules_copy_no_sentence_of_claude_md() -> None:
         for sentence in SENTENCE_END.split(BOLD.sub("", line).strip(" -")):
             if len(sentence.split()) >= MIN_COPY_WORDS:
                 assert sentence not in rules, sentence
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "pointer"),
+    [
+        (
+            "0001",
+            "# The eval smoke suite is the app driver, and `evals` is a required check",
+            (
+                "Changed by `docs/adr/0014`: the `evals` job is off, and the `verify` "
+                "skill runs the smoke suite locally. The suite stays the app driver."
+            ),
+        ),
+        (
+            "0011",
+            "# Engineering rules in three layers, loaded by each step",
+            (
+                "Narrowed by `docs/adr/0016`: for a PR that changes the project "
+                "rules, the review reads the base branch copy of `docs/engineering.md`."
+            ),
+        ),
+    ],
+)
+def test_a_changed_adr_points_to_the_adr_that_changed_it(
+    name: str, title: str, pointer: str
+) -> None:
+    """The line after the unchanged title names the ADR that changed the decision."""
+    lines = adr(name).splitlines()
+    assert lines[0] == title
+    assert lines[2] == pointer
+
+
+def test_smoke_case_rule_states_the_budget() -> None:
+    """The smoke-case rule states the limits of a case, and no cap on local runs."""
+    rule = bullet(project_rules(), "Keep smoke cases in the repo and in budget.")
+    for sentence in (
+        "A smoke case does not reach Linear or GitHub.",
+        "Each smoke case sets `runs: 1`, a low `max_turns`, and a `timeout_seconds`.",
+        "Local runs have no cost cap.",
+        "The `evals` job ran the suite within `--max-cost-usd 1`.",
+        "The cap comes back with the job.",
+    ):
+        assert sentence in rule
+    assert rule.endswith(
+        "Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`, "
+        "`docs/adr/0014-evals-job-is-off.md`."
+    )
+
+
+def imported_test_modules(path: Path) -> list[str]:
+    """Return each test module that the Python file at `path` imports from."""
+    modules = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            modules.append(node.module)
+        elif isinstance(node, ast.Import):
+            modules.extend(alias.name for alias in node.names)
+    return [name for name in modules if TEST_MODULE.fullmatch(name)]
+
+
+def test_no_test_file_imports_another_test_file() -> None:
+    """Shared helpers live in the helper modules, never in a test file."""
+    found = {
+        path.name: imports
+        for path in sorted((ROOT / "tests").rglob("*.py"))
+        if (imports := imported_test_modules(path))
+    }
+    assert found == {}

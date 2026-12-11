@@ -30,6 +30,7 @@ in the span. It prints each span with feedback, after a line
 import json
 import re
 import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -43,6 +44,20 @@ CRAFT = "🤖"
 APPROVE = re.compile(r"\A\s*approve[.!]?\s*\Z", re.IGNORECASE)
 
 type Json = dict[str, Any]  # Parsed JSON from GitHub, Linear, or the audit.
+
+
+def usage(doc: str | None) -> int:
+    """Print `doc`, the usage of a script, and exit 2."""
+    sys.stderr.write(f"{doc}\n")
+    return 2
+
+
+def run_command(
+    commands: Mapping[str, Callable[[list[str]], int]], argv: list[str], doc: str | None
+) -> int:
+    """Run the command that `argv[1]` names, or print the usage `doc` and exit 2."""
+    command = commands.get(argv[1]) if len(argv) > 1 else None
+    return command(argv[2:]) if command else usage(doc)
 
 
 def when(text: str) -> datetime:
@@ -126,30 +141,38 @@ def span_end(rest: list[Comment], gate: str, merged: Comment) -> Comment:
     return merged
 
 
+def span_lines(ordered: list[Comment], index: int, merged: Comment) -> list[str]:
+    """Return the lines of the gate span that starts at `ordered[index]`.
+
+    Return none when the comment opens no span, or the span has no feedback.
+    """
+    comment = ordered[index]
+    gate = GATE.match(comment.body) if comment.source == "Linear" else None
+    if gate is None or comment.at >= merged.at:
+        return []
+    rest = ordered[index + 1 :]
+    end = span_end(rest, gate.group(1), merged)
+    feedback = [c for c in rest if c.at < end.at and c is not end and is_feedback(c)]
+    if not feedback:
+        return []
+    head = f"== {gate.group(1)} gate: {comment.time} to {end.time} ==\n"
+    return [head, *(f"-- {c.time} {c.source} --\n{c.body}\n" for c in feedback)]
+
+
 def gates(linear: list[Json], github: list[Json], merged_at: str) -> str:
     """Return each gate span with feedback, and its comments."""
     merged = Comment(when(merged_at), merged_at, "merge", "")
     ordered = comments(linear, github)
-    out = []
-    for index, comment in enumerate(ordered):
-        gate = GATE.match(comment.body) if comment.source == "Linear" else None
-        if gate is None or comment.at >= merged.at:
-            continue
-        rest = ordered[index + 1 :]
-        end = span_end(rest, gate.group(1), merged)
-        inside = [c for c in rest if c.at < end.at and c is not end]
-        feedback = [c for c in inside if is_feedback(c)]
-        if not feedback:
-            continue
-        out.append(f"== {gate.group(1)} gate: {comment.time} to {end.time} ==\n")
-        out.extend(f"-- {c.time} {c.source} --\n{c.body}\n" for c in feedback)
-    return "".join(out)
+    return "".join(
+        line
+        for index in range(len(ordered))
+        for line in span_lines(ordered, index, merged)
+    )
 
 
-def read(path: str) -> list[Json]:
-    """Return a JSON list from a file."""
-    data: list[Json] = json.loads(Path(path).read_text(encoding="utf-8"))
-    return data
+def read(path: str | Path) -> Any:  # noqa: ANN401 - any JSON value.
+    """Return the JSON value of a file. The audit scripts read JSON with it."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def main(argv: list[str]) -> int:
@@ -166,8 +189,7 @@ def main(argv: list[str]) -> int:
     if command == "gates" and len(args) == 3:  # noqa: PLR2004 - its inputs.
         sys.stdout.write(gates(read(args[0]), read(args[1]), args[2]))
         return 0
-    sys.stderr.write(f"{__doc__}\n")
-    return 2
+    return usage(__doc__)
 
 
 if __name__ == "__main__":

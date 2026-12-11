@@ -8,15 +8,20 @@ with the real radon, coverage, and jscpd. The repo has a `dev` branch and a
 
 import importlib.metadata
 import json
+import os
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, commit_files, git, write_files
+from tests.skill_text import (
+    ROOT,
+    commit_files,
+    git,
+    run_python,
+    write_files,
+)
 
 SCRIPT = ROOT / ".claude" / "skills" / "project-verify" / "scripts" / "metric_report.py"
 PYTEST_SETTINGS = """\
@@ -200,15 +205,14 @@ def small_repo(repo: Path) -> Path:
     )
 
 
-def run(repo: Path, *args: str, script: Path = SCRIPT) -> str:
-    """Run the script in `repo`, check that it exits 0, and return its output."""
-    result = subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(script), *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def run(
+    repo: Path, *args: str, script: Path = SCRIPT, env: dict[str, str] | None = None
+) -> str:
+    """Run the script in `repo`, with `env` added, and return its output.
+
+    It checks that the script exits 0.
+    """
+    result = run_python(script, *args, cwd=repo, env={**os.environ, **(env or {})})
     assert result.returncode == 0, result.stderr
     return result.stdout
 
@@ -398,6 +402,20 @@ def test_the_base_run_has_the_checkouts_node_modules(tmp_path: Path) -> None:
     (repo / "node_modules").mkdir()
     commit_files(repo, {"app.py": APP_CHANGED}, "Change")
     report = run(repo, "--base", "dev")
+    assert "Not measured: crap" not in report
+    assert row("crap", "app.py:grow", "1.0", "2.1") in report
+
+
+def test_an_outer_coverage_setting_does_not_reach_the_runs(tmp_path: Path) -> None:
+    """A `COVERAGE_*` variable of an outer run does not break the `crap` runs.
+
+    `COVERAGE_RCFILE` names a file that does not exist, so coverage would fail
+    if the script passed it on.
+    """
+    repo = small_repo(tmp_path / "repo")
+    commit_files(repo, {"app.py": APP_CHANGED}, "Change")
+    missing = str(tmp_path / "missing.toml")
+    report = run(repo, "--base", "dev", env={"COVERAGE_RCFILE": missing})
     assert "Not measured: crap" not in report
     assert row("crap", "app.py:grow", "1.0", "2.1") in report
 

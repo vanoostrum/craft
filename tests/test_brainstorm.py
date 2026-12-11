@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Brainstorm turns an idea into a brief, and plan turns the brief into tickets."""
 
-from tests.skill_text import SKILLS, numbered_step, section, skill
+from tests.skill_text import numbered_step, section, skill
 
 
 def test_brainstorm_asks_open_questions_before_options() -> None:
@@ -132,5 +132,5 @@ def test_variants_apply_only_to_new_screens_after_a_brief() -> None:
     """After a brainstorm, `design-variants` covers only screens the Look lacks."""
     prototype = numbered_step(skill("design"), "Prototype with the owner.")
     assert "not in the Look" in prototype
-    rules = (SKILLS / "rules" / "SKILL.md").read_text(encoding="utf-8")
+    rules = skill("rules")
     assert "not in the brief's **Look**" in rules

@@ -7,14 +7,12 @@ base commit and a head commit.
 
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import git
+from tests.skill_text import ROOT, commit_files, git, run_python
 
-ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / ".github" / "scripts" / "evals_gate.py"
 KEY = "ANTHROPIC_API_KEY"
 
@@ -24,15 +22,8 @@ def repo_with_change(tmp_path: Path, changed: str) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
-    (repo / "README.md").write_text("base\n", encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "base")
-    base = git(repo, "rev-parse", "HEAD")
-    path = repo / changed
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("head\n", encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "head")
+    base = commit_files(repo, {"README.md": "base\n"}, "base")
+    commit_files(repo, {changed: "head\n"}, "head")
     return repo, base
 
 
@@ -43,14 +34,7 @@ def run_gate(
     output = tmp_path / "github_output"
     output.write_text("", encoding="utf-8")
     env = {**os.environ, KEY: key, "GITHUB_OUTPUT": str(output)}
-    result = subprocess.run(  # noqa: S603 - runs the script under test.
-        [sys.executable, str(GATE), base],
-        cwd=repo,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_python(GATE, base, cwd=repo, env=env)
     return result, output.read_text(encoding="utf-8")
 
 

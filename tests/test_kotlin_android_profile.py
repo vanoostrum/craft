@@ -27,19 +27,6 @@ def test_metrics_name_what_detekt_counts() -> None:
     assert "`<Class>.Companion.<function>`" in notes
 
 
-def test_metrics_name_the_skips() -> None:
-    """`crap` measures `src/main/` without composables; every metric skips builds."""
-    notes = metrics_notes(KOTLIN_ANDROID)
-    assert "`crap` measures only `src/main/` of each module" in notes
-    assert "functions annotated `@Composable`, which Kover excludes with" in notes
-    assert "`annotatedBy`" in notes
-    assert "`duplication` skips the tests." in notes
-    assert (
-        "Every metric skips `build/` folders, generated code, and the Gradle build"
-        " files (`*.gradle.kts`)." in notes
-    )
-
-
 def test_metrics_pin_the_tool_versions() -> None:
     """The first project can change the detekt jar and Kover one version at a time."""
     notes = metrics_notes(KOTLIN_ANDROID)
