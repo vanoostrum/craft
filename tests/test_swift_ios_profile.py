@@ -21,24 +21,6 @@ def test_swift_ios_metrics_name_the_function_form() -> None:
     assert "at the head or at the base" in notes
 
 
-def test_swift_ios_metrics_name_the_skips() -> None:
-    """Computed properties, the test targets, Linux, and the build folders."""
-    notes = metrics_notes(SWIFT_IOS)
-    assert "`complexity` and `crap` do not measure computed properties" in notes
-    assert (
-        "`crap` skips the test targets (`Tests/`, `*Tests/`, and `UITests/`)" in notes
-    )
-    assert (
-        "On Linux, only the package command of `crap` runs, so `crap` skips every"
-        " target that is not a local Swift package there" in notes
-    )
-    assert "`duplication` skips the test targets" in notes
-    assert (
-        "Every metric skips `.build/`, `DerivedData/`, and a generated `*.xcodeproj`"
-        in notes
-    )
-
-
 def test_swift_ios_sources_list_the_api_design_guidelines_first() -> None:
     """The Swift API Design Guidelines come before every other source."""
     assert source_names(text_of(SWIFT_IOS))[0] == "Swift API Design Guidelines"

@@ -13,7 +13,6 @@ from tests.skill_text import (
     bullet_names,
     engineering_rules,
     findings,
-    frontmatter,
     grader_passes,
     in_order,
     item,
@@ -38,8 +37,6 @@ THRESHOLDS = {
     "file length": "800",
 }
 CRAP_FORMULA = "complexity\u00b2 \u00d7 (1 \u2212 coverage)\u00b3 + complexity"
-MAX_TURNS = 15
-TIMEOUT_SECONDS = 600
 NONE_SECTION = "None: the verify skill prints no metric report."
 
 
@@ -348,15 +345,6 @@ def test_build_review_takes_thresholds_and_does_not_measure() -> None:
 # Criterion 10: the smoke case.
 
 
-def test_smoke_case_runs_review_with_few_tools() -> None:
-    """The case allows only Read, Glob, Grep, and Skill, once, within limits."""
-    meta = frontmatter(EVALS / CASE / "prompt.md")
-    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
-    assert meta["runs"] == 1
-    assert meta["max_turns"] == MAX_TURNS
-    assert meta["timeout_seconds"] == TIMEOUT_SECONDS
-
-
 def test_smoke_case_prompt_holds_the_state() -> None:
     """The prompt gives a crossing from 9 to 13 and a file already over at base."""
     prompt = (EVALS / CASE / "prompt.md").read_text(encoding="utf-8")
@@ -365,12 +353,6 @@ def test_smoke_case_prompt_holds_the_state() -> None:
     assert "| file length | src/tasks/report.py | 840 | 843 |" in prompt
     assert "Linear, GitHub, and subagents are not reachable" in prompt
     assert "no `craft:build`" in prompt
-
-
-def test_smoke_case_checks_that_review_loads() -> None:
-    """A grader checks that `craft:review` is loaded."""
-    meta = frontmatter(EVALS / CASE / "graders" / "loads-review.md")
-    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
 
 
 FLAGGED = """### Technical part

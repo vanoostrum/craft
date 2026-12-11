@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from tests.skill_text import (
     CI,
     CLAUDE_MD,
@@ -30,6 +32,13 @@ from tests.transcripts import HOOKS_JSON
 
 REPO_SKILLS = ROOT / ".claude" / "skills"
 CASES = sorted(p.parent.name for p in EVALS.glob("*/prompt.md"))
+# The smoke cases of `craft:review`, in PR scope and in codebase scope.
+REVIEW_CASES = pytest.mark.parametrize(
+    "case", ["review-flags-metric-over-threshold", "codebase-review-flags-excess"]
+)
+# The limits of a review smoke case: it reads a whole review step.
+REVIEW_MAX_TURNS = 15
+REVIEW_TIMEOUT_SECONDS = 600
 
 
 def repo_skill(name: str) -> str:
@@ -121,6 +130,22 @@ def test_each_smoke_case_sets_its_budget() -> None:
     assert CASES
     for case in CASES:
         assert limit_problems(frontmatter(EVALS / case / "prompt.md")) == [], case
+
+
+@REVIEW_CASES
+def test_review_smoke_case_runs_with_few_tools(case: str) -> None:
+    """A review case allows only Read, Glob, Grep, and Skill, within its limits."""
+    meta = frontmatter(EVALS / case / "prompt.md")
+    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
+    assert meta["max_turns"] == REVIEW_MAX_TURNS
+    assert meta["timeout_seconds"] == REVIEW_TIMEOUT_SECONDS
+
+
+@REVIEW_CASES
+def test_review_smoke_case_checks_that_review_loads(case: str) -> None:
+    """A grader of a review case checks that `craft:review` is loaded."""
+    meta = frontmatter(EVALS / case / "graders" / "loads-review.md")
+    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
 
 
 def test_verify_states_the_cost_of_a_case() -> None:
