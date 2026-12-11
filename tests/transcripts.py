@@ -244,11 +244,27 @@ def wait_for_log(tmp_path: Path, done: Callable[[str], bool], message: str) -> s
         time.sleep(0.1)
 
 
-def wait_for_uploads(tmp_path: Path, count: int) -> None:
-    """Wait until the background process has logged `count` uploads."""
+def upload_session(  # noqa: PLR0913 - a hook run and its options.
+    tmp_path: Path,
+    transcript: Path,
+    cwd: Path,
+    *,
+    env: dict[str, str] | None = None,
+    event: str = "Stop",
+    hook: Path = HOOK,
+) -> None:
+    """Run the upload hook on a transcript, and wait for the upload it starts.
+
+    `env` defaults to `configured_env`. The wait ends when the log holds one more
+    upload than before the run, so a second upload waits for its own upload.
+    """
+    before = upload_log(tmp_path).count(" uploaded ")
+    if env is None:
+        env = configured_env(tmp_path)
+    run_hook(env, transcript, cwd, event, hook)
     wait_for_log(
         tmp_path,
-        lambda text: text.count(" uploaded ") >= count,
+        lambda text: text.count(" uploaded ") > before,
         "the upload did not finish",
     )
 
@@ -272,6 +288,11 @@ def bucket(tmp_path: Path) -> Path:
 def read_metadata(folder: Path) -> dict[str, Any]:
     """Return the `metadata.json` of a session folder in the fake bucket."""
     return json.loads((folder / "metadata.json").read_text("utf-8"))
+
+
+def write_metadata(folder: Path, data: dict[str, Any]) -> None:
+    """Write the `metadata.json` of a session folder in the fake bucket."""
+    (folder / "metadata.json").write_text(json.dumps(data), "utf-8")
 
 
 def session_folder(tmp_path: Path, repo: str = "vanoostrum/librag") -> Path:
@@ -352,8 +373,7 @@ def uploaded_segments(
     tmp_path: Path, session: Path, project: Path
 ) -> list[dict[str, Any]]:
     """Run the hook on a session, and return the uploaded segments."""
-    run_hook(configured_env(tmp_path), session, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, project)
     return metadata(tmp_path)["segments"]
 
 

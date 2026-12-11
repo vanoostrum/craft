@@ -33,8 +33,8 @@ from tests.transcripts import (
     slash_command,
     stamp,
     tokens,
+    upload_session,
     wait_for_log,
-    wait_for_uploads,
     write_jsonl,
 )
 
@@ -61,8 +61,7 @@ def test_splits_the_session_into_craft_steps(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
     """A craft step's Skill call starts a segment with its ticket, times, tokens."""
-    run_hook(configured_env(tmp_path), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project)
 
     build, review, merge = metadata(tmp_path)["segments"]
 
@@ -83,8 +82,7 @@ def test_assigns_subagents_to_their_step(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
     """A subagent goes to the step of its `Agent` call, or else of its start time."""
-    run_hook(configured_env(tmp_path), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project)
 
     build, review, merge = metadata(tmp_path)["segments"]
 
@@ -136,8 +134,7 @@ def test_step_without_a_ticket(tmp_path: Path, project: Path) -> None:
     write_jsonl(
         plain, [in_dir(project, reply(1, "m1", OPUS, 9, skill_block("craft:next")))]
     )
-    run_hook(configured_env(tmp_path), plain, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, plain, project)
 
     data = metadata(tmp_path)
     assert data["tickets"] == []
@@ -171,8 +168,7 @@ def test_each_step_skill_starts_a_segment(
     """Each step of the **Flow** table starts a segment with its step name."""
     session = tmp_path / "step.jsonl"
     write_jsonl(session, [in_dir(project, reply(1, "m1", OPUS, 9, skill_block(step)))])
-    run_hook(configured_env(tmp_path), session, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, project)
 
     assert [s["step"] for s in metadata(tmp_path)["segments"]] == [
         step.removeprefix("craft:")
@@ -208,8 +204,7 @@ def test_slash_command_starts_a_segment(
             reply(3, "m2", SONNET, 20, {"type": "text", "text": "Building."}),
         ],
     )
-    run_hook(configured_env(tmp_path), session, outside)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, outside)
 
     segments = metadata(tmp_path)["segments"]
     assert [(s["step"], s["ticket"]) for s in segments] == [
@@ -234,8 +229,7 @@ def test_slash_command_in_text_blocks_starts_a_segment(
             reply(3, "m2", SONNET, 20, {"type": "text", "text": "Building."}),
         ],
     )
-    run_hook(configured_env(tmp_path), session, outside)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, outside)
 
     segments = metadata(tmp_path)["segments"]
     assert [(s["step"], s["ticket"]) for s in segments] == [("build", "CRAFT-12")]
