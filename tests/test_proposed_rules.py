@@ -1,10 +1,9 @@
 # Copyright (C) 2026 Theo van Oostrum
 """A `lesson` becomes a proposed rule at the merge gate, and Watched lens feedback."""
 
-import re
-
 from tests.skill_text import (
     adr,
+    after,
     build_fix,
     build_review,
     bullet,
@@ -15,10 +14,13 @@ from tests.skill_text import (
     in_order,
     item,
     numbered_step,
+    paragraph,
     reviewer_task,
     ripple_check,
+    rules_bullet,
     section,
     skill,
+    table_row,
 )
 
 DOC = "`Watched lens feedback`"
@@ -44,9 +46,7 @@ def watched() -> str:
 
 def lesson() -> str:
     """Return the `lesson` bullet of `## Build review`, with its sub-bullets."""
-    rest = build_review().split("- **`lesson`.**", 1)[1]
-    end = re.search(r"\n\n(?! )", rest)
-    return rest[: end.start()] if end else rest
+    return bullet(build_review(), "`lesson`.")
 
 
 def merge_step(name: str) -> str:
@@ -150,11 +150,10 @@ def test_fix_reads_again_and_creates_only_when_none() -> None:
 
 def test_fix_keeps_its_general_steps_outside_the_watched_entry() -> None:
     """Every fix runs verify, CI, the fix summary, and the follow-up review."""
-    paragraphs = build_fix().split("\n\n")
-    general = next(p for p in paragraphs if "Run steps 4 to 8" in p)
+    general = paragraph(build_fix(), "Run steps 4 to 8")
     assert not general.startswith("**Watched entry.**")
     assert "load `craft:review` again" in general
-    watched_entry = next(p for p in paragraphs if p.startswith("**Watched entry.**"))
+    watched_entry = paragraph(build_fix(), "**Watched entry.**")
     assert "Run steps 4 to 8" not in watched_entry
 
 
@@ -171,9 +170,7 @@ def test_fix_merges_a_second_document_into_the_oldest() -> None:
 def test_lesson_has_three_kinds() -> None:
     """A `lesson` is marked `project`, `stack`, or `shared`."""
     assert "marked `project`, `stack`, or `shared`" in lesson()
-    row = next(
-        line for line in build_review().splitlines() if line.startswith("| `lesson` |")
-    )
+    row = table_row(build_review(), "`lesson`")
     assert "marked `project`, `stack`, or `shared`" in row
 
 
@@ -297,8 +294,9 @@ def test_follow_up_review_copies_forward_or_marks_gone() -> None:
 
 def test_gate_and_fix_say_the_same_about_noted() -> None:
     """**The gate** in `craft:rules` and **Fix** in `craft:build` agree."""
-    gate = skill("rules").split("Any other reply from the owner is feedback.", 1)[1]
-    gate = gate.split("\n- **", 1)[0]
+    gate = after(
+        rules_bullet("The gate"), "Any other reply from the owner is feedback."
+    )
     assert "The `noted` line gives the new wording or the word `dropped`" in gate
     text = build_fix()
     assert "as `noted`, with the new wording or the word `dropped`" in text

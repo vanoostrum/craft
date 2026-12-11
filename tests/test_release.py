@@ -13,6 +13,8 @@ from tests.skill_text import (
     CRAFT_CONFIG,
     RELEASE_PREP,
     ROOT,
+    after,
+    frontmatter,
     glossary_row,
     in_order,
     load_script,
@@ -156,7 +158,7 @@ def test_readme_release_has_rollback_and_hotfix_lines() -> None:
     assert "docs/adr/0002" in release
     assert "Hotfix" in release
     assert "back into `dev`" in release
-    hotfix = release.split("Hotfix", 1)[1]
+    hotfix = after(release, "Hotfix")
     assert "tag it" not in hotfix
     assert "`release` workflow" in hotfix
 
@@ -177,9 +179,9 @@ def release_skill() -> str:
 
 def test_release_skill_is_named_and_says_when_to_use_it() -> None:
     """The skill loads by name, and its description names the message."""
-    head = release_skill().split("---", 2)[1]
-    assert "name: release" in head
-    assert '"release"' in head
+    meta = frontmatter(RELEASE_SKILL)
+    assert meta["name"] == "release"
+    assert '"release"' in meta["description"]
 
 
 def test_release_skill_message_is_approval_for_both_merges() -> None:
@@ -215,19 +217,11 @@ def test_release_skill_steps_are_in_order() -> None:
     assert in_order(text, marks), marks
 
 
-def step(heading: str) -> str:
-    """Return one numbered step of the release skill, up to the next one."""
-    steps = section(release_skill(), "Steps")
-    start = steps.index(f"**{heading}.**")
-    following = re.search(r"\n\d\. \*\*", steps[start:])
-    return steps[start : start + following.start()] if following else steps[start:]
-
-
 def test_release_skill_auto_merges_the_bump_pr_and_waits_for_its_event() -> None:
     """Squash auto-merge on the bump PR, then end the turn until it merges."""
-    bump = step("Bump")
+    bump = numbered_step(release_skill(), "Bump.")
     assert "named `Bump craft to <version>`. Turn on auto-merge with squash." in bump
-    wait = step("Wait for `dev`")
+    wait = numbered_step(release_skill(), "Wait for `dev`.")
     assert "Subscribe to PR activity. End the turn until" in wait
     assert "merge event" in wait
     assert "failed check" in wait
@@ -236,10 +230,10 @@ def test_release_skill_auto_merges_the_bump_pr_and_waits_for_its_event() -> None
 
 def test_release_skill_waits_for_the_tag_in_the_same_turn() -> None:
     """Merge-commit auto-merge on the `dev` to `main` PR, then `wait-tag` in turn."""
-    merge = step("Merge into `main`")
+    merge = numbered_step(release_skill(), "Merge into `main`.")
     assert "auto-merge with a merge commit" in merge
     assert "after the bump pr merged" in merge.lower()
-    tag = step("Tag")
+    tag = numbered_step(release_skill(), "Tag.")
     assert "release_prep.py wait-tag <version>" in tag
     assert "same turn" in tag
     assert "Do not end the turn" in tag
@@ -254,7 +248,7 @@ def test_release_skill_names_the_auto_merge_fallback() -> None:
         "yourself with the same merge method."
     ) in fallback
     assert "docs/adr/0005" in fallback
-    assert "fallback" in step("Reply")
+    assert "fallback" in numbered_step(release_skill(), "Reply.")
 
 
 def test_release_skill_uses_the_script_instead_of_project_verify() -> None:
@@ -263,7 +257,7 @@ def test_release_skill_uses_the_script_instead_of_project_verify() -> None:
     assert "release_prep.py status" in section(text, "Check the start")
     assert "The bump is done" in section(text, "Check the start")
     assert "skip step 1" in section(text, "Check the start")
-    bump = step("Bump")
+    bump = numbered_step(release_skill(), "Bump.")
     assert "release_prep.py bump" in bump
     assert "Do not run `project-verify`" in bump
     assert "Run the `project-verify` skill" not in text
@@ -271,8 +265,8 @@ def test_release_skill_uses_the_script_instead_of_project_verify() -> None:
 
 def test_release_skill_names_one_reason_when_the_tag_wait_fails() -> None:
     """A failed check, an unmerged PR, or a merged PR without a tag."""
-    tag = step("Tag")
-    reasons = tag.split("When `wait-tag` fails", 1)[1]
+    tag = numbered_step(release_skill(), "Tag.")
+    reasons = after(tag, "When `wait-tag` fails")
     assert "A check failed: name that check" in reasons
     assert "did not merge and no check failed" in reasons
     assert "state of each check" in reasons
@@ -282,20 +276,18 @@ def test_release_skill_names_one_reason_when_the_tag_wait_fails() -> None:
 
 def test_release_skill_writes_the_note_while_ci_runs() -> None:
     """The note is written before the tag wait, and gets the time after it."""
-    note = step("Release note")
+    note = numbered_step(release_skill(), "Release note.")
     assert "While CI runs on the `dev` to `main` PR" in note
     assert "/mnt/project-files/releases/craft-v<version>.md" in note
-    assert "add the release time to the note" in step("Tag")
-    assert "owner's message" in step("Tag")
+    assert "add the release time to the note" in numbered_step(release_skill(), "Tag.")
+    assert "owner's message" in numbered_step(release_skill(), "Tag.")
 
 
 def test_release_skill_has_no_account_step() -> None:
     """The reply asks for a check in a new thread instead."""
-    text = release_skill()
-    head = text.split("---", 2)[1]
-    assert "account" not in head
-    assert "Check the account" not in text
-    assert "new thread" in step("Reply")
+    assert "account" not in str(frontmatter(RELEASE_SKILL))
+    assert "Check the account" not in release_skill()
+    assert "new thread" in numbered_step(release_skill(), "Reply.")
 
 
 def test_release_skill_turns_off_auto_merge_on_every_stop() -> None:
@@ -311,7 +303,7 @@ def test_release_skill_reuses_an_open_dev_to_main_pr() -> None:
     start = section(release_skill(), "Check the start")
     assert "already open" in start
     assert "use it in step 3 below. Do not open a second one." in start
-    assert "or use the open one" in step("Merge into `main`")
+    assert "or use the open one" in numbered_step(release_skill(), "Merge into `main`.")
 
 
 def test_release_skill_names_both_merges_in_its_first_message() -> None:
@@ -373,10 +365,15 @@ def reviewer_cases() -> str:
 
 def test_release_waits_for_reviewer_cases_before_auto_merge() -> None:
     """Step 3 opens the PR, waits for the job, and only then turns on auto-merge."""
-    merge = step("Merge into `main`")
-    wait = merge.index("Wait for the `reviewer-cases` job on that PR")
-    assert merge.index("open the `dev` to `main` PR") < wait
-    assert wait < merge.index("turn on auto-merge with a merge commit")
+    merge = numbered_step(release_skill(), "Merge into `main`.")
+    assert in_order(
+        merge,
+        [
+            "open the `dev` to `main` PR",
+            "Wait for the `reviewer-cases` job on that PR",
+            "turn on auto-merge with a merge commit",
+        ],
+    )
     assert "as **Reviewer cases** says" in merge
 
 

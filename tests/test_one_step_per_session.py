@@ -8,7 +8,15 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import rules_bullet, section, skill
+from tests.skill_text import (
+    SKILLS,
+    frontmatter,
+    numbered_step,
+    paragraph,
+    rules_bullet,
+    section,
+    skill,
+)
 from tests.transcripts import (
     ONE_STEP_HOOK,
     call_result,
@@ -165,7 +173,7 @@ def after_approval() -> str:
 
 def spec_gate_step() -> str:
     """Return step 8, Gate, of `craft:spec`."""
-    return skill("spec").split("\n8. **Gate.**", 1)[1].split("\n## ", 1)[0]
+    return numbered_step(skill("spec"), "Gate.")
 
 
 @pytest.mark.parametrize("text", [after_approval, spec_gate_step])
@@ -185,10 +193,7 @@ def one_step_rule() -> str:
 
 def work_on_paragraph() -> str:
     """Return the Flow paragraph of `craft:rules` on "work on"."""
-    flow = section(skill("rules"), "Flow")
-    return next(
-        p for p in flow.split("\n\n") if p.startswith('When asked to "work on"')
-    )
+    return paragraph(section(skill("rules"), "Flow"), 'When asked to "work on"')
 
 
 @pytest.mark.parametrize("text", [one_step_rule, work_on_paragraph])
@@ -210,8 +215,7 @@ def test_one_step_rule_names_the_build_session() -> None:
 
 def test_build_runs_in_a_new_session() -> None:
     """`craft:build` says it runs in a new session, never in the spec session."""
-    text = skill("build")
-    description = text.split("description:", 1)[1].split("\n", 1)[0]
-    for body in (description, section(text, "Input")):
+    description = frontmatter(SKILLS / "build" / "SKILL.md")["description"]
+    for body in (description, section(skill("build"), "Input")):
         assert "new session" in body
         assert "never in the session that ran `craft:spec`" in body
