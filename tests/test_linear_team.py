@@ -18,7 +18,7 @@ import pytest
 
 from tests.skill_text import (
     LINEAR_TEAM,
-    ROOT,
+    README,
     SKILLS,
     numbered_step,
     rules_bullet,
@@ -332,8 +332,7 @@ def test_setup_creates_the_team_before_asking_the_owner() -> None:
     where = numbered_step(skill("setup"), "Where craft works.")
     assert "scripts/linear_team.py" in where
     assert "the Linear team" not in numbered_step(skill("setup"), "Owner checklist.")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "api.linear.app" in readme
+    assert "api.linear.app" in README.read_text(encoding="utf-8")
 
 
 def test_one_linear_project_per_project() -> None:
@@ -364,8 +363,7 @@ def test_several_plans_share_one_linear_project() -> None:
     assert "For each open plan ticket" in nxt
     assert "`<plan name>: <milestone>`" in skill("plan")
     assert "no `Linear project` key" in skill("rules")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Upgrade to 2.3" in readme
+    assert "Upgrade to 2.3" in README.read_text(encoding="utf-8")
 
 
 def test_a_step_refuses_a_ticket_of_another_project() -> None:

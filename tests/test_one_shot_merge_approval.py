@@ -2,8 +2,8 @@
 """A one-shot build thread merges on the owner's merge approval, or escalates."""
 
 from tests.skill_text import (
-    ROOT,
     one_shot,
+    readme_section,
     rules_bullet,
     rules_one_shot,
     section,
@@ -229,7 +229,7 @@ def test_readme_says_only_merge_moves_an_escalated_merge() -> None:
 
     Step 4 of `craft:next` holds the rule, as the test above checks.
     """
-    readme = section((ROOT / "README.md").read_text(encoding="utf-8"), "One-shot mode")
+    readme = readme_section("One-shot mode")
     assert '"merge" in its build thread' in readme
     assert COMMAND in readme
     assert 'not with "fixed" or a change in Linear' in readme

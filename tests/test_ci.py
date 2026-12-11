@@ -12,7 +12,10 @@ from tests.skill_text import (
     CRAFT_CONFIG,
     METRIC_REPORT,
     RELEASE_YML,
+    check_steps,
+    job,
     table_row,
+    workflow,
 )
 
 EVAL_COMMAND = (
@@ -21,24 +24,9 @@ EVAL_COMMAND = (
 )
 
 
-def workflow() -> dict[Any, Any]:
-    """Return the parsed CI workflow."""
-    return yaml.safe_load(CI.read_text(encoding="utf-8"))
-
-
-def job(name: str) -> dict[str, Any]:
-    """Return one job of the CI workflow."""
-    return workflow()["jobs"][name]
-
-
 def step_named(job_steps: list[dict[str, Any]], name: str) -> dict[str, Any]:
     """Return the step called `name`."""
     return next(s for s in job_steps if s.get("name") == name)
-
-
-def check_steps() -> list[str]:
-    """Return the `run` commands of the `checks` job, in order."""
-    return [s["run"] for s in job("checks")["steps"] if "run" in s]
 
 
 def test_checks_uses_shellcheck_from_uv() -> None:

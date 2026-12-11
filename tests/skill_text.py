@@ -2,6 +2,7 @@
 """Helpers for the tests that read the text of craft's skills and rules."""
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -27,6 +28,9 @@ PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 # The stack profiles; a file whose name starts with `_` is a template.
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
+FASTAPI = PROFILES / "python-fastapi.md"
+NEXTJS = PROFILES / "nextjs.md"
+NESTJS = PROFILES / "nestjs.md"
 SWIFT_IOS = PROFILES / "swift-ios.md"
 KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The sections of a stack profile, in order, as `_template.md` has them.
@@ -61,7 +65,7 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 # The stack names that the profiles name, and no other rule text names.
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 # A bullet of `## Sources` in a stack profile, and its short name.
-SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
+SOURCE_ENTRY = re.compile(r"(.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str, date: str | None = None) -> str:
@@ -142,6 +146,12 @@ def write_files(root: Path, files: Files) -> None:
         write_file(root, path, text)
 
 
+def write_plugin_json(root: Path, version: str) -> Path:
+    """Write `plugin.json` under `root` at `version`, in the layout of the real file."""
+    manifest = {"name": "craft", "version": version, "license": "UNLICENSED"}
+    return write_file(root, PLUGIN_JSON, json.dumps(manifest, indent=2) + "\n")
+
+
 def commit_all(repo: Path, message: str) -> str:
     """Commit every change in `repo`, and return the new SHA."""
     git(repo, "add", "-A")
@@ -188,6 +198,21 @@ def unjudged() -> tuple[str, ...]:
     return tuple(str(name) for name in script.UNJUDGED)
 
 
+def workflow() -> dict[Any, Any]:
+    """Return the parsed CI workflow."""
+    return yaml.safe_load(CI.read_text(encoding="utf-8"))
+
+
+def job(name: str) -> dict[str, Any]:
+    """Return one job of the CI workflow."""
+    return workflow()["jobs"][name]
+
+
+def check_steps() -> list[str]:
+    """Return the `run` commands of the `checks` job, in order."""
+    return [s["run"] for s in job("checks")["steps"] if "run" in s]
+
+
 def in_order(text: str, parts: tuple[str, ...] | list[str]) -> bool:
     """Return whether each part is in `text`, in this order."""
     positions = [text.find(part) for part in parts]
@@ -202,6 +227,11 @@ def list_items(text: str) -> list[str]:
 def skill(name: str) -> str:
     """Return the text of a skill's `SKILL.md`."""
     return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+def readme_section(heading: str) -> str:
+    """Return the body of the `## <heading>` section of the README."""
+    return section(README.read_text(encoding="utf-8"), heading)
 
 
 def findings() -> str:
@@ -265,6 +295,11 @@ def after(text: str, marker: str, until: str | None = None) -> str:
     return rest if until is None else rest.split(until, 1)[0]
 
 
+def paragraph(text: str, marker: str) -> str:
+    """Return the first blank-line paragraph of `text` that holds `marker`."""
+    return next(part for part in text.split("\n\n") if marker in part)
+
+
 def intro(text: str) -> str:
     """Return the text of a skill or rule file before its first `## ` section."""
     return text.split("\n## ", 1)[0]
@@ -285,14 +320,18 @@ def item(text: str, name: str) -> str:
 def bullet(text: str, name: str) -> str:
     """Return the top-level bullet of `text` whose bold name is `name`.
 
-    It ends at the next top-level `- ` line, or at the next blank line.
+    It ends at the next top-level `- ` line, or at a blank line that an unindented
+    line follows, so it keeps an indented paragraph after a blank line.
     """
-    return text.split(f"- **{name}**", 1)[1].split("\n- ", 1)[0].split("\n\n", 1)[0]
+    rest = text.split(f"- **{name}**", 1)[1]
+    end = re.search(r"\n(?:- |\n(?![ \t]))", rest)
+    return rest[: end.start()] if end else rest
 
 
 def table_row(text: str, key: str) -> str:
-    """Return the table row of `text` whose first cell is `key`."""
-    return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
+    """Return the table row of `text` whose first cell is `key`, at any indent."""
+    rows = (line.lstrip() for line in text.splitlines())
+    return next(row for row in rows if row.startswith(f"| {key} |"))
 
 
 def table(output: str) -> list[dict[str, str]]:
@@ -478,8 +517,8 @@ def profile_rule(path: Path, name: str) -> str:
 
 def source_entries(text: str) -> list[tuple[str, str]]:
     """Return the short name and the URL of each `## Sources` bullet of a profile."""
-    lines = section(text, "Sources").splitlines()
-    matches = (SOURCE_ENTRY.fullmatch(line) for line in lines)
+    items = list_items(section(text, "Sources"))
+    matches = (SOURCE_ENTRY.fullmatch(entry) for entry in items)
     return [(m.group(1), m.group(2)) for m in matches if m]
 
 

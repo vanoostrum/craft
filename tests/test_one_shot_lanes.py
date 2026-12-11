@@ -4,11 +4,12 @@
 import pytest
 
 from tests.skill_text import (
-    ROOT,
+    README,
     SKILLS,
     item,
     models,
     one_shot,
+    readme_section,
     rules_bullet,
     section,
     skill,
@@ -23,7 +24,7 @@ def texts() -> dict[str, str]:
         for path in SKILLS.glob("*/SKILL.md")
     }
     found["spec-review.md"] = spec_review()
-    found["README.md"] = (ROOT / "README.md").read_text(encoding="utf-8")
+    found["README.md"] = README.read_text(encoding="utf-8")
     return found
 
 
@@ -58,7 +59,7 @@ def test_rules_chat_rule_names_the_needs_human_notice() -> None:
 def test_rules_and_readme_describe_parallel_lanes() -> None:
     """The overview in rules and the README describe both lanes running in parallel."""
     assert "in parallel" in section(skill("rules"), "One-shot mode")
-    readme = section((ROOT / "README.md").read_text(encoding="utf-8"), "One-shot mode")
+    readme = readme_section("One-shot mode")
     assert "while" in readme
     assert "plan gate" in readme
 

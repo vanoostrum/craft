@@ -280,7 +280,7 @@ def imported_test_modules(path: Path) -> list[str]:
     """Return each test module that the Python file at `path` imports from."""
     modules = []
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.ImportFrom) and node.module:
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
             modules.append(node.module)
         elif isinstance(node, ast.Import):
             modules.extend(alias.name for alias in node.names)

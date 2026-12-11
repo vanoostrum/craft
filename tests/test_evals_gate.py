@@ -11,11 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
-    ROOT,
-    git,
-    run_python,
-)
+from tests.skill_text import ROOT, commit_files, git, run_python
 
 GATE = ROOT / ".github" / "scripts" / "evals_gate.py"
 KEY = "ANTHROPIC_API_KEY"
@@ -26,15 +22,8 @@ def repo_with_change(tmp_path: Path, changed: str) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
-    (repo / "README.md").write_text("base\n", encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "base")
-    base = git(repo, "rev-parse", "HEAD")
-    path = repo / changed
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("head\n", encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "head")
+    base = commit_files(repo, {"README.md": "base\n"}, "base")
+    commit_files(repo, {changed: "head\n"}, "head")
     return repo, base
 
 

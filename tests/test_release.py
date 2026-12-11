@@ -17,11 +17,11 @@ from tests.skill_text import (
     in_order,
     load_script,
     numbered_step,
+    readme_section,
     section,
 )
 
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
-README = ROOT / "README.md"
 ADR_0003 = ROOT / "docs" / "adr" / "0003-pin-craft-to-a-release-tag.md"
 ADR_0004 = ROOT / "docs" / "adr" / "0004-main-is-the-release-branch.md"
 ADR_0005 = ROOT / "docs" / "adr" / "0005-release-from-the-owners-message.md"
@@ -125,11 +125,6 @@ def test_ci_runs_on_pushes_to_main_and_dev() -> None:
     """Both long-lived branches get the `checks` job on every push."""
     workflow = yaml.safe_load(CI.read_text(encoding="utf-8"))
     assert set(workflow["on"]["push"]["branches"]) == {"main", "dev"}
-
-
-def readme_section(heading: str) -> str:
-    """Return a `##` section of the README."""
-    return section(README.read_text(encoding="utf-8"), heading)
 
 
 def test_readme_release_steps_are_in_order() -> None:

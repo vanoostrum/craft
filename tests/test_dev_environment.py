@@ -13,17 +13,19 @@ from tests.skill_text import (
     FRONTMATTER,
     LINEAR_TEAM,
     METRIC_REPORT,
+    PLUGIN_JSON,
     README,
     ROOT,
+    check_steps,
     frontmatter,
     in_order,
     limit_problems,
     load_script,
     numbered_step,
+    readme_section,
     section,
     table_row,
 )
-from tests.test_ci import check_steps
 from tests.transcripts import HOOKS_JSON
 
 REPO_SKILLS = ROOT / ".claude" / "skills"
@@ -138,7 +140,7 @@ def test_the_results_folder_is_ignored() -> None:
 
 def test_the_plugin_version_is_semver() -> None:
     """`version` is `X.Y.Z`, so a release bump changes only `plugin.json`."""
-    manifest = ROOT / "plugins" / "craft" / ".claude-plugin" / "plugin.json"
+    manifest = ROOT / PLUGIN_JSON
     version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), version
 
@@ -154,7 +156,7 @@ def test_craft_config_has_the_final_values() -> None:
 def test_claude_md_and_readme_point_to_the_skills() -> None:
     """`CLAUDE.md` and the README Development section name the two skills."""
     claude = CLAUDE_MD.read_text(encoding="utf-8")
-    development = section(README.read_text(encoding="utf-8"), "Development")
+    development = readme_section("Development")
     for name in ("project-verify", "verify"):
         assert f"`{name}`" in claude
         assert f"`{name}`" in development
@@ -196,7 +198,7 @@ def test_project_verify_returns_the_report_text() -> None:
 
 def test_readme_terms_point_to_the_rules() -> None:
     """The `## Terms` section has no table, and names the rules skill."""
-    terms = section(README.read_text(encoding="utf-8"), "Terms")
+    terms = readme_section("Terms")
     assert [line for line in terms.splitlines() if line.startswith("|")] == []
     assert "`plugins/craft/skills/rules/SKILL.md`" in terms
 

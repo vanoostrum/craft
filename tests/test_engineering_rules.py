@@ -3,6 +3,7 @@
 
 from tests.skill_text import (
     EMAIL,
+    GALLERY,
     PROFILES,
     RULES,
     SHARED,
@@ -283,8 +284,8 @@ def test_findings_block_on_a_broken_rule() -> None:
 
 def test_gallery_stage_two_names_the_test_seam_rule() -> None:
     """Stage 2 adds `tests/design/` to the test seam rule in `CLAUDE.md`."""
-    gallery = (RULES / "gallery.md").read_text(encoding="utf-8")
-    row = next(line for line in gallery.splitlines() if line.startswith("| 2. "))
+    stages = section(GALLERY.read_text(encoding="utf-8"), "Rollout stages")
+    row = table_row(stages, "2. Components, patterns, and checks")
     assert "the test seam rule in `CLAUDE.md`" in row
 
 
