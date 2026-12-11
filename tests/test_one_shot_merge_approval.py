@@ -143,19 +143,13 @@ def test_rf2_newer_no_approval_escalation_is_not_resumed() -> None:
 
 def test_rf3_other_plan_repo_or_base_does_not_count() -> None:
     """RF3: an approval for another plan, repo, or base does not count."""
-    assert "names another plan, repo, or base does not count" in numbered_step(
-        skill("merge"), "Check the gate."
-    )
+    assert "names another plan, repo, or base does not count" in merge_check()
 
 
 def test_rf5_terminal_skips_the_check_and_tries() -> None:
     """RF5: a terminal session skips the check and tries the merge."""
-    assert "A terminal session has no message ids" in numbered_step(
-        skill("merge"), "Check the gate."
-    )
-    assert "skips this check and tries the merge" in numbered_step(
-        skill("merge"), "Check the gate."
-    )
+    assert "A terminal session has no message ids" in merge_check()
+    assert "skips this check and tries the merge" in merge_check()
 
 
 # Criterion 5: the merge tool.
