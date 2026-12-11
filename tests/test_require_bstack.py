@@ -3,49 +3,27 @@
 
 import json
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    ROOT,
-    run_python,
+from tests.skill_text import run_python
+from tests.transcripts import (
+    BSTACK_HOOK,
+    HOOKS,
+    call_result,
+    hook_commands,
+    run_skill_hook,
+    skill_call,
+    slash_command,
+    tool_call,
 )
-from tests.transcripts import call_result, tool_call
-
-HOOK = ROOT / "plugins" / "craft" / "hooks" / "require_bstack.py"
-
-
-def skill_call(name: str) -> dict[str, Any]:
-    """Return a transcript entry in which the assistant calls the Skill tool."""
-    block = {"type": "tool_use", "name": "Skill", "input": {"skill": name}}
-    return {"type": "assistant", "message": {"content": [block]}}
-
-
-def slash_command(name: str) -> dict[str, Any]:
-    """Return a transcript entry in which the user types a slash command."""
-    text = f"<command-name>/{name}</command-name>"
-    return {"type": "user", "message": {"content": text}}
 
 
 def run_hook(tmp_path: Path, skill: str, entries: list[dict[str, Any]]) -> str:
-    """Run the hook for a Skill call after `entries`, and return its output."""
-    transcript = tmp_path / "session.jsonl"
-    transcript.write_text(
-        "".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8"
-    )
-    call = {"tool_input": {"skill": skill}, "transcript_path": str(transcript)}
-    result = subprocess.run(  # noqa: S603 - runs the hook under test.
-        [sys.executable, str(HOOK)],
-        input=json.dumps(call),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout
+    """Run the bstack hook for a Skill call after `entries`, and return its output."""
+    return run_skill_hook(BSTACK_HOOK, tmp_path, skill, entries)
 
 
 @pytest.mark.parametrize(
@@ -117,7 +95,7 @@ def test_hook_runs_from_a_copied_plugin(tmp_path: Path, hook: str) -> None:
     It runs from a folder outside the repo, as Claude Code runs a plugin hook.
     """
     hooks = tmp_path / "plugin" / "hooks"
-    shutil.copytree(HOOK.parent, hooks)
+    shutil.copytree(HOOKS, hooks)
     work = tmp_path / "work"
     work.mkdir()
     transcript = work / "session.jsonl"
@@ -150,12 +128,5 @@ def test_other_skills_pass(tmp_path: Path) -> None:
 
 def test_plugin_runs_the_hook_before_each_skill() -> None:
     """The plugin runs the hook before every Skill call, next to other Skill hooks."""
-    hooks_file = HOOK.parent / "hooks.json"
-    groups = json.loads(hooks_file.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
-    commands = [
-        hook["command"]
-        for group in groups
-        if group["matcher"] == "Skill"
-        for hook in group["hooks"]
-    ]
+    commands = hook_commands("PreToolUse", "Skill")
     assert 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/require_bstack.py"' in commands

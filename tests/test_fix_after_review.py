@@ -19,10 +19,19 @@ from tests.skill_text import (
     section,
     skill,
 )
-from tests.test_one_step_per_session import run_hook as run_step_hook
-from tests.test_require_bstack import skill_call
-from tests.test_upload_transcripts import timed, typed, uploaded_segments
-from tests.transcripts import OPUS, SONNET, in_dir, reply, write_jsonl
+from tests.transcripts import (
+    ONE_STEP_HOOK,
+    OPUS,
+    SONNET,
+    in_dir,
+    reply,
+    run_skill_hook,
+    skill_call,
+    timed,
+    typed,
+    uploaded_segments,
+    write_jsonl,
+)
 from tests.transcripts import skill as skill_block
 
 TICKET = "LIBRAG-30"
@@ -68,7 +77,7 @@ def test_a_build_session_loads_build_and_review_again(
 ) -> None:
     """The `one_step_per_session` hook allows a fix round in a build session."""
     entries, step = FIX_ROUNDS[round_name]
-    assert run_step_hook(tmp_path, step, entries) == ""
+    assert run_skill_hook(ONE_STEP_HOOK, tmp_path, step, entries) == ""
 
 
 # The upload hook.

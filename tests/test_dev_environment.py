@@ -24,9 +24,9 @@ from tests.skill_text import (
     table_row,
 )
 from tests.test_ci import check_steps
+from tests.transcripts import HOOKS_JSON
 
 REPO_SKILLS = ROOT / ".claude" / "skills"
-HOOKS = ROOT / "plugins" / "craft" / "hooks" / "hooks.json"
 CASES = sorted(p.parent.name for p in EVALS.glob("*/prompt.md"))
 
 
@@ -77,7 +77,7 @@ def test_verify_maps_every_case_and_every_uncovered_hook() -> None:
     assert CASES
     for case in CASES:
         assert f"`{case}`" in feature_map
-    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
+    hooks = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]
     scripts = {
         Path(hook["command"].split('"')[-2]).name
         for entries in hooks.values()

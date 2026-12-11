@@ -10,7 +10,6 @@ import base64
 import gzip
 import json
 import time
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +34,7 @@ from tests.transcripts import (
     SONNET,
     A,
     B,
+    at,
     call_result,
     configured_env,
     fake_env,
@@ -48,19 +48,16 @@ from tests.transcripts import (
     session_folder,
     skill,
     stamp,
+    timed,
     tool_call,
+    typed,
+    uploaded_segments,
     wait_for_uploads,
     write_jsonl,
 )
 
 BRANCH_TICKET = "LIBRAG-12"
 STATE_ID = "12c9a27c-cde3-413e-a70a-ebdeb48c7f23"
-
-
-def at(seconds: float) -> str:
-    """Return a transcript timestamp `seconds` after 10:00, to the millisecond."""
-    moment = datetime(2026, 11, 2, 10, tzinfo=UTC) + timedelta(seconds=seconds)
-    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def slash_command(minute: int, name: str, args: str = "") -> dict[str, Any]:
@@ -574,15 +571,6 @@ def step_session(tmp_path: Path, project: Path, lines: list[dict[str, Any]]) -> 
     return session
 
 
-def uploaded_segments(
-    tmp_path: Path, session: Path, project: Path
-) -> list[dict[str, Any]]:
-    """Run the hook on a session, and return the uploaded segments."""
-    run_hook(configured_env(tmp_path), session, project)
-    wait_for_uploads(tmp_path, 1)
-    return metadata(tmp_path)["segments"]
-
-
 def test_each_segment_has_the_new_fields(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
@@ -697,16 +685,6 @@ def test_subagent_replies_do_not_change_the_model(
     build, review, merge = uploaded_segments(tmp_path, transcript, project)
 
     assert (build["model"], review["model"], merge["model"]) == (SONNET, OPUS, OPUS)
-
-
-def timed(seconds: float, line: dict[str, Any]) -> dict[str, Any]:
-    """Return a transcript line at `seconds` after 10:00."""
-    return {**line, "timestamp": at(seconds)}
-
-
-def typed(seconds: float, text: str = "Go on.") -> dict[str, Any]:
-    """Return a prompt that the owner types, or a wake as Claude Code writes it."""
-    return {"type": "user", "timestamp": at(seconds), "message": {"content": text}}
 
 
 def queue(seconds: float, operation: str) -> dict[str, Any]:

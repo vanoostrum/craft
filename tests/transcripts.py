@@ -1,27 +1,28 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Helpers for the tests of the upload hook, the re-process, and release metrics.
+"""Transcript builders and hook helpers for the tests of craft's hooks.
 
-A fake `gcloud` on `PATH` stands in for Google Cloud. Its bucket is a local
-folder, so the tests can read what would land in the bucket.
+The tests of the upload hook, the re-process, release metrics, and the Skill
+hooks build their transcripts and run their hooks with these helpers. A fake
+`gcloud` on `PATH` stands in for Google Cloud. Its bucket is a local folder, so
+the tests can read what would land in the bucket.
 """
 
 import json
 import os
-import subprocess
-import sys
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    ROOT,
-    git,
-)
+from tests.skill_text import ROOT, git, run_python
 
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
+HOOKS_JSON = HOOKS / "hooks.json"
 HOOK = HOOKS / "upload_transcripts.py"
+BSTACK_HOOK = HOOKS / "require_bstack.py"
+ONE_STEP_HOOK = HOOKS / "one_step_per_session.py"
 SESSION = "0b1c2d3e-session"
 SECRET = "sk-test-0123456789abcdef"  # noqa: S105 - a fake secret to redact.
 KEY = {"type": "service_account", "client_email": "factory@example.iam"}
@@ -54,6 +55,12 @@ case "$1 $2" in
   dest="$root/${4#gs://}" && mkdir -p "$(dirname "$dest")" && cp "$3" "$dest" ;;
 esac
 """
+
+
+def at(seconds: float) -> str:
+    """Return a transcript timestamp `seconds` after 10:00, to the millisecond."""
+    moment = datetime(2026, 11, 2, 10, tzinfo=UTC) + timedelta(seconds=seconds)
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def stamp(minute: int) -> str:
@@ -91,6 +98,17 @@ def skill(name: str, args: str = "") -> dict[str, Any]:
         "name": "Skill",
         "input": {"skill": name, "args": args},
     }
+
+
+def skill_call(name: str) -> dict[str, Any]:
+    """Return a transcript entry in which the assistant calls the Skill tool."""
+    return {"type": "assistant", "message": {"content": [skill(name)]}}
+
+
+def slash_command(name: str) -> dict[str, Any]:
+    """Return a transcript entry in which the user types a slash command."""
+    text = f"<command-name>/{name}</command-name>"
+    return {"type": "user", "message": {"content": text}}
 
 
 def write_jsonl(path: Path, lines: list[dict[str, Any]]) -> None:
@@ -143,6 +161,17 @@ def configured_env(tmp_path: Path, key: str = json.dumps(KEY)) -> dict[str, str]
     return fake_env(tmp_path, CRAFT_GCS_BUCKET="factory-logs", CRAFT_GCS_KEY=key)
 
 
+def run_hook_call(
+    hook: Path, call: dict[str, Any], env: dict[str, str] | None = None
+) -> str:
+    """Run `hook` as Claude Code does, with `call` on stdin; return its output.
+
+    A hook that fails raises, so a crash never reads as an empty "allowed" output.
+    """
+    result = run_python(hook, input=json.dumps(call), env=env, check=True, timeout=10)
+    return result.stdout
+
+
 def run_hook(
     env: dict[str, str],
     transcript: Path,
@@ -150,21 +179,38 @@ def run_hook(
     event: str = "Stop",
     hook: Path = HOOK,
 ) -> None:
-    """Run the hook as Claude Code does."""
+    """Run the upload hook, or another session hook, on a transcript."""
     payload = {
         "session_id": SESSION,
         "transcript_path": str(transcript),
         "cwd": str(cwd),
         "hook_event_name": event,
     }
-    subprocess.run(  # noqa: S603 - runs the hook under test.
-        [sys.executable, str(hook)],
-        input=json.dumps(payload),
-        text=True,
-        env=env,
-        check=True,
-        timeout=10,
-    )
+    run_hook_call(hook, payload, env)
+
+
+def run_skill_hook(
+    hook: Path, tmp_path: Path, skill_name: str, entries: list[dict[str, Any]]
+) -> str:
+    """Run a Skill hook on a call of `skill_name` after `entries`; return output."""
+    transcript = tmp_path / "session.jsonl"
+    write_jsonl(transcript, entries)
+    call = {"tool_input": {"skill": skill_name}, "transcript_path": str(transcript)}
+    return run_hook_call(hook, call)
+
+
+def hook_commands(event: str, matcher: str | None = None) -> list[str]:
+    """Return the commands that `hooks.json` runs on `event`, in order.
+
+    With `matcher`, only the commands of the groups with that matcher.
+    """
+    groups = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"][event]
+    return [
+        hook["command"]
+        for group in groups
+        if matcher is None or group.get("matcher") == matcher
+        for hook in group["hooks"]
+    ]
 
 
 def wait_for_uploads(tmp_path: Path, count: int) -> None:
@@ -241,3 +287,22 @@ def move(  # noqa: PLR0913 - a move and its result, with their options.
 def prompt(minute: int, text: str) -> dict[str, Any]:
     """Return a prompt that the owner, or `craft:next`, types."""
     return {"type": "user", "timestamp": stamp(minute), "message": {"content": text}}
+
+
+def timed(seconds: float, line: dict[str, Any]) -> dict[str, Any]:
+    """Return a transcript line at `seconds` after 10:00."""
+    return {**line, "timestamp": at(seconds)}
+
+
+def typed(seconds: float, text: str = "Go on.") -> dict[str, Any]:
+    """Return a prompt that the owner types, or a wake as Claude Code writes it."""
+    return {"type": "user", "timestamp": at(seconds), "message": {"content": text}}
+
+
+def uploaded_segments(
+    tmp_path: Path, session: Path, project: Path
+) -> list[dict[str, Any]]:
+    """Run the hook on a session, and return the uploaded segments."""
+    run_hook(configured_env(tmp_path), session, project)
+    wait_for_uploads(tmp_path, 1)
+    return metadata(tmp_path)["segments"]
