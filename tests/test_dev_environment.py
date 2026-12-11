@@ -18,6 +18,7 @@ from tests.skill_text import (
     PLUGIN_JSON,
     README,
     ROOT,
+    after,
     check_steps,
     frontmatter,
     in_order,
@@ -95,7 +96,7 @@ def test_verify_maps_every_case_and_every_uncovered_hook() -> None:
         for entry in entries
         for hook in entry["hooks"]
     }
-    uncovered = feature_map.split("Not covered", 1)[1]
+    uncovered = after(feature_map, "Not covered")
     for script in scripts:
         assert f"`{script}`" in uncovered
 
@@ -194,7 +195,7 @@ def test_claude_md_and_readme_point_to_the_skills() -> None:
 def test_project_verify_runs_the_metric_report_after_pytest() -> None:
     """The report is the last command, after `uv run pytest`."""
     text = repo_skill("project-verify")
-    assert text.index("\nuv run pytest\n") < text.index(f"\n{METRIC_REPORT}\n")
+    assert in_order(text, ["\nuv run pytest\n", f"\n{METRIC_REPORT}\n"])
 
 
 def test_project_verify_names_the_report_scope() -> None:

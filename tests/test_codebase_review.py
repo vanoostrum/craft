@@ -22,6 +22,7 @@ from tests.skill_text import (
     frontmatter,
     glossary_row,
     grader_passes,
+    in_order,
     intro,
     item,
     models,
@@ -525,7 +526,7 @@ def test_end_message() -> None:
 def test_finding_check_runs_before_the_tickets() -> None:
     """Criterion 22: one checker per module, with head, rule files, and report."""
     review = codebase_scope()
-    assert review.index("**Finding check.**") < review.index("**Tickets.**")
+    assert in_order(review, ["**Finding check.**", "**Tickets.**"])
     text = item(codebase_scope(), "Finding check.")
     assert "Start one fresh `finding checker`" in text
     assert "as `## Finding check` in `findings.md` says" in text

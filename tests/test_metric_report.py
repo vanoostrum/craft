@@ -21,6 +21,7 @@ from tests.skill_text import (
     reviewer_task,
     section,
     skill,
+    table,
     table_row,
 )
 
@@ -70,9 +71,9 @@ def test_metrics_table_sets_each_shared_threshold() -> None:
     """Each metric row holds its threshold, after the table header."""
     text = metrics()
     assert "| Metric | Measures | Threshold | Rule |" in text
+    thresholds = {row["Metric"]: row["Threshold"] for row in table(text)}
     for metric, threshold in THRESHOLDS.items():
-        cells = [c.strip() for c in table_row(text, f"`{metric}`").split("|")]
-        assert cells[3] == threshold, metric
+        assert thresholds[f"`{metric}`"] == threshold, metric
 
 
 def test_metrics_table_names_each_metrics_rule() -> None:

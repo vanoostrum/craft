@@ -13,6 +13,7 @@ from tests.skill_text import (
     glossary_row,
     in_order,
     item,
+    list_items,
     numbered_step,
     paragraph,
     reviewer_task,
@@ -480,9 +481,7 @@ def test_glossary_has_the_new_and_changed_terms() -> None:
 
 def test_adrs_name_the_three_kinds_and_a_lesson_source() -> None:
     """ADR 0012 has three kinds and sources; ADR 0011 lets a rule link its PR."""
-    line = next(
-        line for line in adr("0012").splitlines() if line.startswith("- `lesson`:")
-    )
+    line = next(i for i in list_items(adr("0012")) if i.startswith("`lesson`:"))
     assert "marked `project`, `stack`, or `shared`" in line
     assert "from technical owner feedback at the merge gate" in line
     assert "for the second time for the same kind of problem" in line
