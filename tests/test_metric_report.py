@@ -10,10 +10,12 @@ from tests.skill_text import (
     build_fix,
     build_review,
     bullet,
+    bullet_names,
     engineering_rules,
     findings,
     frontmatter,
     grader_passes,
+    in_order,
     item,
     layout,
     numbered_step,
@@ -62,10 +64,9 @@ def metric_report() -> str:
 def test_metrics_sits_between_the_rules_and_the_named_works() -> None:
     """`## Metrics` comes after `## Rules` and before `## Named, not restated`."""
     text = shared_text()
-    rules = text.index("\n## Rules\n")
-    found = text.index("\n## Metrics\n")
-    named = text.index("\n## Named, not restated\n")
-    assert rules < found < named
+    assert in_order(
+        text, ["\n## Rules\n", "\n## Metrics\n", "\n## Named, not restated\n"]
+    )
 
 
 def test_metrics_table_sets_each_shared_threshold() -> None:
@@ -110,15 +111,17 @@ def test_metrics_says_equal_is_not_over_and_who_changes_it() -> None:
 def test_function_rule_follows_the_file_rule() -> None:
     """**Keep a function to one read.** follows the file rule, with its text."""
     rules = section(shared_text(), "Rules")
-    after_file = rules.split("**Keep a file to one read.**", 1)[1]
-    next_rule = after_file.split("\n- ", 1)[1]
-    assert next_rule.startswith(f"**Keep a function to one read.** {FUNCTION_RULE}")
+    names = bullet_names(rules)
+    assert names.index("Keep a function to one read.") == (
+        names.index("Keep a file to one read.") + 1
+    )
+    assert bullet(rules, "Keep a function to one read.").startswith(f" {FUNCTION_RULE}")
 
 
 def test_file_rule_points_to_the_file_length_threshold() -> None:
     """The file rule names the threshold in **Metrics**, not a number."""
     rules = section(shared_text(), "Rules")
-    file_rule = rules.split("**Keep a file to one read.**", 1)[1].split("\n- ", 1)[0]
+    file_rule = bullet(rules, "Keep a file to one read.")
     assert "past the `file length` threshold in **Metrics**" in file_rule
 
 
@@ -218,8 +221,7 @@ def test_project_rules_may_set_thresholds() -> None:
     """`docs/engineering.md` may hold a `## Metrics` table before `## In CLAUDE.md`."""
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "an optional `## Metrics` table `| Metric | Threshold |`" in text
-    metrics_at = text.index("`## Metrics`")
-    assert metrics_at < text.index("`## In CLAUDE.md`")
+    assert in_order(text, ["`## Metrics`", "`## In CLAUDE.md`"])
 
 
 # Criterion 7 and Review focus 1: the build.

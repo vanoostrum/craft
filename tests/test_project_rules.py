@@ -14,6 +14,8 @@ from tests.skill_text import (
     ROOT,
     RULE_NAME,
     adr,
+    after,
+    bullet,
     section,
     table_row,
 )
@@ -109,10 +111,10 @@ def rule_bullets(text: str, heading: str) -> list[str]:
 def all_rule_bullets(text: str) -> list[str]:
     """Return the rule bullets of every section but `## In CLAUDE.md`."""
     return [
-        bullet
+        rule_text
         for heading in headings(text)
         if heading != "In CLAUDE.md"
-        for bullet in rule_bullets(text, heading)
+        for rule_text in rule_bullets(text, heading)
     ]
 
 
@@ -165,9 +167,9 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
 @TEXTS
 def test_each_rule_ends_with_its_source(rules: Callable[[], str]) -> None:
     """Each rule bullet ends with a `Source:` part: a sentence, or a lesson's PR."""
-    for bullet in all_rule_bullets(rules()):
-        assert "Source: " in bullet, bullet
-        assert bullet.endswith(".") or LESSON_SOURCE.search(bullet), bullet
+    for rule_text in all_rule_bullets(rules()):
+        assert "Source: " in rule_text, rule_text
+        assert rule_text.endswith(".") or LESSON_SOURCE.search(rule_text), rule_text
 
 
 @TEXTS
@@ -186,12 +188,12 @@ def test_project_rules_replace_no_rule_and_set_no_threshold(
 @TEXTS
 def test_each_source_path_exists(rules: Callable[[], str]) -> None:
     """Each path in a `Source:` part is a file of the repo; a lesson cites its PR."""
-    for bullet in all_rule_bullets(rules()):
-        if LESSON_SOURCE.search(bullet):
+    for rule_text in all_rule_bullets(rules()):
+        if LESSON_SOURCE.search(rule_text):
             continue
-        sources = bullet.split("Source: ", 1)[1]
+        sources = after(rule_text, "Source: ")
         paths = re.findall(r"`([^`]+)`", sources)
-        assert paths, bullet
+        assert paths, rule_text
         for path in paths:
             assert (ROOT / path).is_file(), path
 
@@ -212,10 +214,10 @@ def test_in_claude_md_links_each_rule_line() -> None:
     names = [m.group(1) for b in bullets if (m := RULE_NAME.match(b))]
     assert names == list(CLAUDE_RULES)
     lines = claude_lines()
-    for bullet, phrase in zip(bullets, CLAUDE_RULES.values(), strict=True):
-        link = LINK.search(bullet)
-        assert link, bullet
-        assert phrase in lines[int(link.group("line")) - 1], bullet
+    for rule_text, phrase in zip(bullets, CLAUDE_RULES.values(), strict=True):
+        link = LINK.search(rule_text)
+        assert link, rule_text
+        assert phrase in lines[int(link.group("line")) - 1], rule_text
 
 
 def test_project_rules_copy_no_sentence_of_claude_md() -> None:
@@ -259,9 +261,7 @@ def test_a_changed_adr_points_to_the_adr_that_changed_it(
 
 def test_smoke_case_rule_states_the_budget() -> None:
     """The smoke-case rule states the limits of a case, and no cap on local runs."""
-    name = "- **Keep smoke cases in the repo and in budget.**"
-    bullets = rule_bullets(project_rules(), "Hooks, scripts, and CI")
-    rule = next(b for b in bullets if b.startswith(name))
+    rule = bullet(project_rules(), "Keep smoke cases in the repo and in budget.")
     for sentence in (
         "A smoke case does not reach Linear or GitHub.",
         "Each smoke case sets `runs: 1`, a low `max_turns`, and a `timeout_seconds`.",

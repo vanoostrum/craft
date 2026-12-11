@@ -13,6 +13,7 @@ import pytest
 
 from tests.skill_text import (
     SKILLS,
+    after,
     build_fix,
     numbered_step,
     rules_bullet,
@@ -178,7 +179,7 @@ def test_fix_run_keeps_the_ticket_state() -> None:
 def test_gate_rule_sends_merge_gate_feedback_to_a_new_build_call() -> None:
     """**The gate**: merge-gate feedback reloads `craft:build`; other gates stay."""
     text = rules_bullet("The gate")
-    feedback = text.split("Any other reply from the owner is feedback", 1)[1]
+    feedback = after(text, "Any other reply from the owner is feedback")
     assert "At the plan gate and the spec gate, go back to the step before" in (
         feedback
     )
@@ -199,7 +200,7 @@ def test_ui_feedback_polish_fix_reloads_build_and_design_rule_stays() -> None:
 
 def test_merge_sends_new_commits_to_a_new_review_call() -> None:
     """`craft:merge` step 1 loads `craft:review` again for commits after the gate."""
-    step = section(skill("merge"), "Steps").split("\n2. ", 1)[0]
+    step = numbered_step(skill("merge"), "Check the gate.")
     assert "go back to `craft:review`." not in step
     assert step.count(RELOAD_REVIEW) == NEW_COMMIT_CHECKS
 

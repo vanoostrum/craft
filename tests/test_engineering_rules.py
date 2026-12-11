@@ -5,14 +5,17 @@ from tests.skill_text import (
     EMAIL,
     GALLERY,
     PROFILES,
-    RULES,
     SHARED,
     SKILLS,
     TEMPLATE,
+    after,
     before_task,
     engineering_rules,
+    findings,
     has_profile_sections,
+    intro,
     item,
+    list_items,
     reviewer_task,
     rules_bullet,
     section,
@@ -45,9 +48,8 @@ NAMED_WORKS = ["Fowler", "Ousterhout", "Google's code review guide", "Beck", "Ma
 def test_shared_rules_hold_the_thirteen_named_rules() -> None:
     """`engineering.md` has 13 rule bullets, each with its bold name, in order."""
     rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
-    bullets = [line for line in rules.splitlines() if line.startswith("- ")]
     assert shared_rule_names() == SHARED_RULE_NAMES
-    assert len(bullets) == len(SHARED_RULE_NAMES)
+    assert len(list_items(rules)) == len(SHARED_RULE_NAMES)
 
 
 def test_shared_rules_name_the_works_without_restating_them() -> None:
@@ -60,8 +62,8 @@ def test_shared_rules_name_the_works_without_restating_them() -> None:
 
 def test_shared_rules_put_the_project_rules_first() -> None:
     """The intro gives the order of the layers and cites the ADR."""
-    intro = SHARED.read_text(encoding="utf-8").split("\n## ", 1)[0]
-    assert "the project rules win over both (`docs/adr/0011`)" in intro
+    shared = intro(SHARED.read_text(encoding="utf-8"))
+    assert "the project rules win over both (`docs/adr/0011`)" in shared
 
 
 # Criterion 2: the profile template.
@@ -74,9 +76,9 @@ def test_profile_template_has_the_sections() -> None:
 
 def test_profile_template_says_it_is_never_in_stacks() -> None:
     """A file whose name starts with `_` is a template, never named in `Stacks`."""
-    intro = TEMPLATE.read_text(encoding="utf-8").split("\n## ", 1)[0]
-    assert "starts with `_` is a template" in intro
-    assert "`Stacks` never names it" in intro
+    template = intro(TEMPLATE.read_text(encoding="utf-8"))
+    assert "starts with `_` is a template" in template
+    assert "`Stacks` never names it" in template
 
 
 def test_rule_files_hold_no_email_address() -> None:
@@ -212,8 +214,7 @@ def test_grill_asks_every_conflict_with_three_options() -> None:
 
 def test_domain_docs_can_change_the_project_rules() -> None:
     """Spec step 5 holds `docs/engineering.md` entries, and build writes them."""
-    steps = section(skill("spec"), "Steps")
-    domain_docs = steps.split("**Domain docs:**", 1)[1].split("\n", 1)[0]
+    domain_docs = after(section(skill("spec"), "Steps"), "**Domain docs:**", "\n")
     assert "`docs/engineering.md`" in domain_docs
     build_docs = item(skill("build"), "Domain docs.")
     assert "`docs/engineering.md`" in build_docs
@@ -272,8 +273,7 @@ def test_review_names_each_skip_in_its_step_comment() -> None:
 
 def test_findings_block_on_a_broken_rule() -> None:
     """A broken engineering rule is blocking, unless the spec has an exception."""
-    findings = (RULES / "findings.md").read_text(encoding="utf-8")
-    blocking = findings.split("**Blocking**", 1)[1].split("**Non-blocking**", 1)[0]
+    blocking = after(findings(), "**Blocking**", "**Non-blocking**")
     assert (
         "a broken engineering rule, unless the spec has an exception for it" in blocking
     )

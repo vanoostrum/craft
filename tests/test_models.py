@@ -25,27 +25,21 @@ MODEL_HEADER = re.compile(
 
 def step_models() -> dict[str, str]:
     """Return the model per craft step skill from the models table."""
-    text = models()
-    steps = text.split("## Steps", 1)[1].split("\n## ", 1)[0]
-    return dict(STEP_ROW.findall(steps))
+    return dict(STEP_ROW.findall(section(models(), "Steps")))
 
 
 def test_every_step_is_in_the_table() -> None:
     """Each skill with a `model:` header is a step with a row in the models table."""
-    skills = {
-        path.parent.name
-        for path in SKILLS.glob("*/SKILL.md")
-        if MODEL_HEADER.search(path.read_text(encoding="utf-8"))
-    }
+    names = (path.parent.name for path in SKILLS.glob("*/SKILL.md"))
+    skills = {name for name in names if MODEL_HEADER.search(skill(name))}
     assert set(step_models()) == skills
 
 
-@pytest.mark.parametrize(("skill", "model"), sorted(step_models().items()))
-def test_step_header_matches_the_table(skill: str, model: str) -> None:
+@pytest.mark.parametrize(("name", "model"), sorted(step_models().items()))
+def test_step_header_matches_the_table(name: str, model: str) -> None:
     """The skill's `model:` header is the model the table names."""
-    text = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
-    header = MODEL_HEADER.search(text)
-    assert header is not None, f"{skill} has no model: header"
+    header = MODEL_HEADER.search(skill(name))
+    assert header is not None, f"{name} has no model: header"
     assert header.group(1) == model
 
 
