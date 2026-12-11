@@ -36,16 +36,15 @@ from tests.transcripts import (
     session_folder,
     skill_block,
     upload_log,
+    upload_session,
     versioned_env,
-    wait_for_uploads,
     write_jsonl,
 )
 
 
 def uploaded_folder(tmp_path: Path, project: Path, transcript: Path) -> Path:
     """Run the hook on the build session, and return its folder in the bucket."""
-    run_hook(configured_env(tmp_path), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project)
     return session_folder(tmp_path)
 
 
@@ -124,8 +123,7 @@ def test_folder_is_named_after_the_origin_remote(
     write_jsonl(
         session, [in_dir(repo, reply(1, "m1", OPUS, 9, skill_block("craft:spec")))]
     )
-    run_hook(configured_env(tmp_path), session, outside)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, outside)
 
     data = metadata(tmp_path, "vanoostrum/craft")
     assert data["repo"] == "vanoostrum/craft"
@@ -149,8 +147,7 @@ def test_first_repo_with_an_origin_wins(
             in_dir(other, reply(4, "m4", OPUS, 9)),
         ],
     )
-    run_hook(configured_env(tmp_path), session, other)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, other)
 
     assert metadata(tmp_path)["repo"] == "vanoostrum/librag"
 
@@ -180,8 +177,7 @@ def test_session_without_a_repo_goes_to_no_repo(
             in_dir(repo, reply(2, "m2", OPUS, 9)),
         ],
     )
-    run_hook(configured_env(tmp_path), session, repo)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, repo)
 
     data = metadata(tmp_path, "no-repo")
     assert data["repo"] == "no-repo"
@@ -194,12 +190,10 @@ def test_skips_a_stop_soon_after_an_upload(
 ) -> None:
     """A Stop within the interval does not upload; a SubagentStop does."""
     env = configured_env(tmp_path)
-    run_hook(env, transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=env)
 
     run_hook(env, transcript, project, "Stop")
-    run_hook(env, transcript, project, "SubagentStop")
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, transcript, project, env=env, event="SubagentStop")
     time.sleep(1)
 
     uploads = upload_log(tmp_path).count(" uploaded ")
@@ -212,10 +206,8 @@ def test_stop_uploads_again_after_the_interval(
 ) -> None:
     """With an interval of 0, every Stop uploads."""
     env = versioned_env(tmp_path)
-    run_hook(env, transcript, project)
-    wait_for_uploads(tmp_path, 1)
-    run_hook(env, transcript, project)
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, transcript, project, env=env)
+    upload_session(tmp_path, transcript, project, env=env)
 
 
 def test_unchanged_files_keep_the_same_bytes(
@@ -223,12 +215,10 @@ def test_unchanged_files_keep_the_same_bytes(
 ) -> None:
     """Two uploads of an unchanged transcript write identical gzip files."""
     env = configured_env(tmp_path)
-    run_hook(env, transcript, project, "SubagentStop")
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=env, event="SubagentStop")
     first = (session_folder(tmp_path) / "session.jsonl.gz").read_bytes()
     time.sleep(1.1)
-    run_hook(env, transcript, project, "SubagentStop")
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, transcript, project, env=env, event="SubagentStop")
 
     assert (session_folder(tmp_path) / "session.jsonl.gz").read_bytes() == first
 
@@ -236,8 +226,7 @@ def test_unchanged_files_keep_the_same_bytes(
 def test_accepts_a_base64_key(tmp_path: Path, project: Path, transcript: Path) -> None:
     """The key can be base64, which fits in a one-line environment variable."""
     key = base64.b64encode(json.dumps(KEY).encode()).decode()
-    run_hook(configured_env(tmp_path, key), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=configured_env(tmp_path, key))
 
     assert any(
         call.startswith("auth activate-service-account")
@@ -249,8 +238,7 @@ def test_ignores_the_sandbox_access_token(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
     """The upload runs as the service account, not with the sandbox token."""
-    run_hook(configured_env(tmp_path), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project)
 
     log = gcloud_calls(tmp_path)
     assert log
@@ -262,8 +250,7 @@ def test_uses_the_proxy_token_without_a_key(
 ) -> None:
     """In a cloud session without a key, gcloud uses the token the proxy adds."""
     env = fake_env(tmp_path, CRAFT_GCS_BUCKET=BUCKET)
-    run_hook(env, transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=env)
 
     log = gcloud_calls(tmp_path)
     assert len(log) == 1
@@ -310,8 +297,7 @@ def test_ignores_the_old_variable_names(
     )
     run_hook(old, transcript, project, "SessionEnd")
     time.sleep(1)
-    run_hook(configured_env(tmp_path), transcript, project, "SessionEnd")
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, event="SessionEnd")
     time.sleep(1)
 
     assert upload_log(tmp_path).count(" uploaded ") == 1

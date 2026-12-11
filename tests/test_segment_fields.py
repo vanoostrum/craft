@@ -20,21 +20,19 @@ from tests.transcripts import (
     SESSION,
     SONNET,
     call_result,
-    configured_env,
     in_dir,
     metadata,
     prompt,
     reply,
-    run_hook,
     session_with,
     skill_block,
     slash_command,
     stamp,
     tokens,
     tool_call,
+    upload_session,
     uploaded_segments,
     versioned_env,
-    wait_for_uploads,
     write_jsonl,
 )
 
@@ -51,8 +49,7 @@ def test_each_segment_has_the_new_fields(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
     """Each segment adds craft version, model, and times to the earlier fields."""
-    run_hook(configured_env(tmp_path), transcript, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project)
 
     data = metadata(tmp_path)
     assert set(data) == {
@@ -286,8 +283,9 @@ def test_craft_version_comes_from_plugin_json(
 ) -> None:
     """Each segment gets the version in the hook's own plugin."""
     hook = plugin_copy(tmp_path, release("3.1.4"))
-    run_hook(versioned_env(tmp_path), transcript, project, hook=hook)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(
+        tmp_path, transcript, project, env=versioned_env(tmp_path), hook=hook
+    )
 
     assert versions(tmp_path) == ["3.1.4", "3.1.4", "3.1.4"]
 
@@ -308,13 +306,11 @@ def test_unknown_craft_version_is_null_until_known(
     """A missing or broken `plugin.json` gives null and stores nothing."""
     env = versioned_env(tmp_path)
     hook = plugin_copy(tmp_path, manifest)
-    run_hook(env, transcript, project, hook=hook)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=env, hook=hook)
     assert versions(tmp_path) == [None, None, None]
 
     set_manifest(hook, release("3.1.4"))
-    run_hook(env, transcript, project, hook=hook)
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, transcript, project, env=env, hook=hook)
     assert versions(tmp_path) == ["3.1.4", "3.1.4", "3.1.4"]
 
 
@@ -327,19 +323,16 @@ def test_a_release_during_a_session_keeps_earlier_versions(
     build = [in_dir(project, reply(1, "m1", SONNET, 9, skill_block("craft:build")))]
     write_jsonl(session, build)
     hook = plugin_copy(tmp_path, release("3.1.4"))
-    run_hook(env, session, project, hook=hook)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, project, env=env, hook=hook)
 
     write_jsonl(session, [*build, reply(5, "m2", OPUS, 9, skill_block("craft:review"))])
     set_manifest(hook, release("3.2.0"))
-    run_hook(env, session, project, hook=hook)
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, session, project, env=env, hook=hook)
     assert versions(tmp_path) == ["3.1.4", "3.2.0"]
 
     for manifest in ("{not json", release("4.0.0")):
         set_manifest(hook, manifest)
-        run_hook(env, session, project, hook=hook)
-    wait_for_uploads(tmp_path, 4)
+        upload_session(tmp_path, session, project, env=env, hook=hook)
     assert versions(tmp_path) == ["3.1.4", "3.2.0"]
 
 
@@ -349,16 +342,14 @@ def test_a_lost_store_takes_the_current_version(
     """In a new container, with no stored version, segments get the current one."""
     env = versioned_env(tmp_path)
     hook = plugin_copy(tmp_path, release("3.1.4"))
-    run_hook(env, transcript, project, hook=hook)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, env=env, hook=hook)
 
     state = tmp_path / "tmp" / "craft-transcripts"
     for stored in state.glob(f"{SESSION}.*"):
         if stored.suffix != ".log":
             stored.unlink()
     set_manifest(hook, release("3.2.0"))
-    run_hook(env, transcript, project, hook=hook)
-    wait_for_uploads(tmp_path, 2)
+    upload_session(tmp_path, transcript, project, env=env, hook=hook)
 
     assert versions(tmp_path) == ["3.2.0", "3.2.0", "3.2.0"]
 

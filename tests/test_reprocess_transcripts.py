@@ -34,12 +34,12 @@ from tests.transcripts import (
     prompt,
     read_metadata,
     reply,
-    run_hook,
     session_folder,
     skill_block,
     stamp,
-    wait_for_uploads,
+    upload_session,
     write_jsonl,
+    write_metadata,
 )
 
 COMMAND = HOOKS / "reprocess_transcripts.py"
@@ -132,7 +132,7 @@ def put_session(  # noqa: PLR0913 - a stored session and its parts.
         text = "".join(json.dumps(line) + "\n" for line in agent_lines)
         target.write_bytes(gzip.compress(text.encode()))
     if data is not None:
-        (folder / "metadata.json").write_text(json.dumps(data), "utf-8")
+        write_metadata(folder, data)
     return folder
 
 
@@ -236,15 +236,14 @@ def test_rebuilds_an_old_session_as_the_hook_uploads_it(
     tmp_path: Path, project: Path, transcript: Path
 ) -> None:
     """The rebuild has the hook's tickets and segments, with the old kept fields."""
-    run_hook(configured_env(tmp_path), transcript, project, event="SessionEnd")
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, transcript, project, event="SessionEnd")
     expected = metadata(tmp_path)
     folder = session_folder(tmp_path)
     old = make_old(
         expected, branch="librag-12/version-endpoint", uploaded_at=OLD_UPLOAD
     )
     old["tickets"] = []
-    (folder / "metadata.json").write_text(json.dumps(old), "utf-8")
+    write_metadata(folder, old)
     # The project is gone: the branch comes from the old metadata only.
     git(project, "checkout", "-q", "-b", "other")
     before = files(tmp_path)
@@ -269,12 +268,11 @@ def test_rebuild_splits_a_one_shot_spec_session(tmp_path: Path, project: Path) -
     lines = one_shot_spec_lines()
     session = tmp_path / f"{SESSION}.jsonl"
     write_jsonl(session, [in_dir(project, lines[0]), *lines[1:]])
-    run_hook(configured_env(tmp_path), session, project)
-    wait_for_uploads(tmp_path, 1)
+    upload_session(tmp_path, session, project)
     expected = metadata(tmp_path)
     one_segment = [{"step": "spec", "ticket": "LIBRAG-12", "started_at": stamp(1)}]
     old = {**expected, "tickets": ["LIBRAG-12"], "segments": one_segment}
-    (session_folder(tmp_path) / "metadata.json").write_text(json.dumps(old), "utf-8")
+    write_metadata(session_folder(tmp_path), old)
 
     result = reprocessed(tmp_path, BEFORE)
 
