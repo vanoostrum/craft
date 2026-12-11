@@ -1,8 +1,10 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Craft has its own project rules in `docs/engineering.md`, and `Stacks` is `none`."""
 
+import ast
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -35,7 +37,7 @@ RULE_SECTIONS = {
         "Fix the lint, do not ignore it.",
         "No extra tokens.",
         "Keep smoke cases in the repo and in budget.",
-        "Share test helpers in `tests/skill_text.py`.",
+        "Share test helpers in the helper modules.",
     ],
 }
 # A rule from an approved lesson, as `craft:merge` writes it (CRAFT-109).
@@ -57,6 +59,8 @@ CLAUDE_RULES = {
     "Unknown skills.": "**Unknown skills.**",
     "Every change through craft.": "Every code change goes through craft.",
 }
+# A test file's module name: a test file never imports from another one.
+TEST_MODULE = re.compile(r"tests\.test_\w+")
 LINK = re.compile(r"\(\.\./CLAUDE\.md\?plain=1#L(?P<line>\d+)\)")
 BOLD = re.compile(r"\*\*.+?\*\*")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -270,3 +274,24 @@ def test_smoke_case_rule_states_the_budget() -> None:
         "Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`, "
         "`docs/adr/0014-evals-job-is-off.md`."
     )
+
+
+def imported_test_modules(path: Path) -> list[str]:
+    """Return each test module that the Python file at `path` imports from."""
+    modules = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            modules.append(node.module)
+        elif isinstance(node, ast.Import):
+            modules.extend(alias.name for alias in node.names)
+    return [name for name in modules if TEST_MODULE.fullmatch(name)]
+
+
+def test_no_test_file_imports_another_test_file() -> None:
+    """Shared helpers live in the helper modules, never in a test file."""
+    found = {
+        path.name: imports
+        for path in sorted((ROOT / "tests").rglob("*.py"))
+        if (imports := imported_test_modules(path))
+    }
+    assert found == {}

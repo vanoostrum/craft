@@ -11,12 +11,8 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    AUDIT_SCRIPTS,
-    FOOTER,
-    comments_file,
-    run_python,
-)
+from tests.audit_fixtures import FOOTER, comments_file
+from tests.skill_text import AUDIT_SCRIPTS, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "labels.py"
 LABELS = (
