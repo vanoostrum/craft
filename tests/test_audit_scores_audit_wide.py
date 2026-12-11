@@ -7,7 +7,7 @@ the projects, tickets, and results are made up (`docs/adr/0009`).
 
 from pathlib import Path
 
-from tests.skill_text import (
+from tests.audit_fixtures import (
     BLIND_SPOTS,
     BLOCKING,
     NO_RUBRIC,
@@ -20,9 +20,9 @@ from tests.skill_text import (
     score_row,
     scores_output,
     searched,
-    table,
     trace,
 )
+from tests.skill_text import table
 
 
 def test_audit_wide_rows_follow_the_rows_per_craft_version(tmp_path: Path) -> None:

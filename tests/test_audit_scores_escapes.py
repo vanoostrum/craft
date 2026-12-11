@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
+from tests.audit_fixtures import (
     BLIND_SPOTS,
     NO_RUBRIC,
     Json,
@@ -22,9 +22,9 @@ from tests.skill_text import (
     score_row,
     scores_output,
     searched,
-    table,
     trace,
 )
+from tests.skill_text import table
 
 
 def escape_rows(out: str) -> list[tuple[str, str, str, str, str, str, str]]:

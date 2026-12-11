@@ -13,16 +13,26 @@ import pytest
 
 from tests.skill_text import (
     SKILLS,
+    after,
     build_fix,
     numbered_step,
     rules_bullet,
     section,
     skill,
 )
-from tests.test_one_step_per_session import run_hook as run_step_hook
-from tests.test_require_bstack import skill_call
-from tests.test_upload_transcripts import timed, typed, uploaded_segments
-from tests.transcripts import OPUS, SONNET, in_dir, reply, write_jsonl
+from tests.transcripts import (
+    ONE_STEP_HOOK,
+    OPUS,
+    SONNET,
+    in_dir,
+    reply,
+    run_skill_hook,
+    skill_call,
+    timed,
+    typed,
+    uploaded_segments,
+    write_jsonl,
+)
 from tests.transcripts import skill as skill_block
 
 TICKET = "LIBRAG-30"
@@ -68,7 +78,7 @@ def test_a_build_session_loads_build_and_review_again(
 ) -> None:
     """The `one_step_per_session` hook allows a fix round in a build session."""
     entries, step = FIX_ROUNDS[round_name]
-    assert run_step_hook(tmp_path, step, entries) == ""
+    assert run_skill_hook(ONE_STEP_HOOK, tmp_path, step, entries) == ""
 
 
 # The upload hook.
@@ -169,7 +179,7 @@ def test_fix_run_keeps_the_ticket_state() -> None:
 def test_gate_rule_sends_merge_gate_feedback_to_a_new_build_call() -> None:
     """**The gate**: merge-gate feedback reloads `craft:build`; other gates stay."""
     text = rules_bullet("The gate")
-    feedback = text.split("Any other reply from the owner is feedback", 1)[1]
+    feedback = after(text, "Any other reply from the owner is feedback")
     assert "At the plan gate and the spec gate, go back to the step before" in (
         feedback
     )
@@ -190,7 +200,7 @@ def test_ui_feedback_polish_fix_reloads_build_and_design_rule_stays() -> None:
 
 def test_merge_sends_new_commits_to_a_new_review_call() -> None:
     """`craft:merge` step 1 loads `craft:review` again for commits after the gate."""
-    step = section(skill("merge"), "Steps").split("\n2. ", 1)[0]
+    step = numbered_step(skill("merge"), "Check the gate.")
     assert "go back to `craft:review`." not in step
     assert step.count(RELOAD_REVIEW) == NEW_COMMIT_CHECKS
 

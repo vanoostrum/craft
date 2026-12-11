@@ -3,10 +3,9 @@
 
 import re
 
-from tests.skill_text import ROOT, section
+from tests.skill_text import GALLERY, ROOT, section, table_row
 
 PLUGIN = ROOT / "plugins" / "craft"
-GALLERY = PLUGIN / "skills" / "rules" / "gallery.md"
 
 OLD_RULES = (
     "exactly one primary action",
@@ -32,7 +31,7 @@ def test_page_rule_allows_at_most_one_primary_action() -> None:
 def test_stage_2_checks_at_most_one_primary_action() -> None:
     """The stage 2 design checks check for at most one primary action."""
     stages = section(GALLERY.read_text(encoding="utf-8"), "Rollout stages")
-    stage_2 = flat(stages.split("| 2. ", 1)[1].split("\n", 1)[0])
+    stage_2 = flat(table_row(stages, "2. Components, patterns, and checks"))
     assert "at most one primary action, which stands out when there is one" in stage_2
 
 

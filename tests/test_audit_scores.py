@@ -9,22 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
+from tests.audit_fixtures import (
     BLOCKING,
     ROUNDS,
     SCORES,
     Json,
     audit_ticket,
     judged,
-    load_script,
     per_version,
     review_checks,
     run_scores,
     score_row,
     scores_output,
-    table,
-    write_file,
 )
+from tests.skill_text import load_script, table, write_file
 
 HEADER = load_script(SCORES).HEADER
 

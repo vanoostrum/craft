@@ -10,16 +10,18 @@ from tests.skill_text import (
     build_fix,
     build_review,
     bullet,
+    bullet_names,
     engineering_rules,
     findings,
-    frontmatter,
     grader_passes,
+    in_order,
     item,
     layout,
     numbered_step,
     reviewer_task,
     section,
     skill,
+    table,
     table_row,
 )
 
@@ -36,8 +38,6 @@ THRESHOLDS = {
     "file length": "800",
 }
 CRAP_FORMULA = "complexity\u00b2 \u00d7 (1 \u2212 coverage)\u00b3 + complexity"
-MAX_TURNS = 15
-TIMEOUT_SECONDS = 600
 NONE_SECTION = "None: the verify skill prints no metric report."
 
 
@@ -62,19 +62,18 @@ def metric_report() -> str:
 def test_metrics_sits_between_the_rules_and_the_named_works() -> None:
     """`## Metrics` comes after `## Rules` and before `## Named, not restated`."""
     text = shared_text()
-    rules = text.index("\n## Rules\n")
-    found = text.index("\n## Metrics\n")
-    named = text.index("\n## Named, not restated\n")
-    assert rules < found < named
+    assert in_order(
+        text, ["\n## Rules\n", "\n## Metrics\n", "\n## Named, not restated\n"]
+    )
 
 
 def test_metrics_table_sets_each_shared_threshold() -> None:
     """Each metric row holds its threshold, after the table header."""
     text = metrics()
     assert "| Metric | Measures | Threshold | Rule |" in text
+    thresholds = {row["Metric"]: row["Threshold"] for row in table(text)}
     for metric, threshold in THRESHOLDS.items():
-        cells = [c.strip() for c in table_row(text, f"`{metric}`").split("|")]
-        assert cells[3] == threshold, metric
+        assert thresholds[f"`{metric}`"] == threshold, metric
 
 
 def test_metrics_table_names_each_metrics_rule() -> None:
@@ -110,15 +109,17 @@ def test_metrics_says_equal_is_not_over_and_who_changes_it() -> None:
 def test_function_rule_follows_the_file_rule() -> None:
     """**Keep a function to one read.** follows the file rule, with its text."""
     rules = section(shared_text(), "Rules")
-    after_file = rules.split("**Keep a file to one read.**", 1)[1]
-    next_rule = after_file.split("\n- ", 1)[1]
-    assert next_rule.startswith(f"**Keep a function to one read.** {FUNCTION_RULE}")
+    names = bullet_names(rules)
+    assert names.index("Keep a function to one read.") == (
+        names.index("Keep a file to one read.") + 1
+    )
+    assert bullet(rules, "Keep a function to one read.").startswith(f" {FUNCTION_RULE}")
 
 
 def test_file_rule_points_to_the_file_length_threshold() -> None:
     """The file rule names the threshold in **Metrics**, not a number."""
     rules = section(shared_text(), "Rules")
-    file_rule = rules.split("**Keep a file to one read.**", 1)[1].split("\n- ", 1)[0]
+    file_rule = bullet(rules, "Keep a file to one read.")
     assert "past the `file length` threshold in **Metrics**" in file_rule
 
 
@@ -218,8 +219,7 @@ def test_project_rules_may_set_thresholds() -> None:
     """`docs/engineering.md` may hold a `## Metrics` table before `## In CLAUDE.md`."""
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "an optional `## Metrics` table `| Metric | Threshold |`" in text
-    metrics_at = text.index("`## Metrics`")
-    assert metrics_at < text.index("`## In CLAUDE.md`")
+    assert in_order(text, ["`## Metrics`", "`## In CLAUDE.md`"])
 
 
 # Criterion 7 and Review focus 1: the build.
@@ -346,15 +346,6 @@ def test_build_review_takes_thresholds_and_does_not_measure() -> None:
 # Criterion 10: the smoke case.
 
 
-def test_smoke_case_runs_review_with_few_tools() -> None:
-    """The case allows only Read, Glob, Grep, and Skill, once, within limits."""
-    meta = frontmatter(EVALS / CASE / "prompt.md")
-    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
-    assert meta["runs"] == 1
-    assert meta["max_turns"] == MAX_TURNS
-    assert meta["timeout_seconds"] == TIMEOUT_SECONDS
-
-
 def test_smoke_case_prompt_holds_the_state() -> None:
     """The prompt gives a crossing from 9 to 13 and a file already over at base."""
     prompt = (EVALS / CASE / "prompt.md").read_text(encoding="utf-8")
@@ -363,12 +354,6 @@ def test_smoke_case_prompt_holds_the_state() -> None:
     assert "| file length | src/tasks/report.py | 840 | 843 |" in prompt
     assert "Linear, GitHub, and subagents are not reachable" in prompt
     assert "no `craft:build`" in prompt
-
-
-def test_smoke_case_checks_that_review_loads() -> None:
-    """A grader checks that `craft:review` is loaded."""
-    meta = frontmatter(EVALS / CASE / "graders" / "loads-review.md")
-    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
 
 
 FLAGGED = """### Technical part

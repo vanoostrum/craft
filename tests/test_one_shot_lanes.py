@@ -4,15 +4,22 @@
 import pytest
 
 from tests.skill_text import (
-    ROOT,
+    README,
     SKILLS,
+    after,
+    in_order,
     item,
     models,
+    numbered_step,
     one_shot,
+    readme_section,
     rules_bullet,
+    rules_one_shot,
     section,
     skill,
+    spec_one_shot_step,
     spec_review,
+    table_row,
 )
 
 
@@ -23,7 +30,7 @@ def texts() -> dict[str, str]:
         for path in SKILLS.glob("*/SKILL.md")
     }
     found["spec-review.md"] = spec_review()
-    found["README.md"] = (ROOT / "README.md").read_text(encoding="utf-8")
+    found["README.md"] = README.read_text(encoding="utf-8")
     return found
 
 
@@ -58,7 +65,7 @@ def test_rules_chat_rule_names_the_needs_human_notice() -> None:
 def test_rules_and_readme_describe_parallel_lanes() -> None:
     """The overview in rules and the README describe both lanes running in parallel."""
     assert "in parallel" in section(skill("rules"), "One-shot mode")
-    readme = section((ROOT / "README.md").read_text(encoding="utf-8"), "One-shot mode")
+    readme = readme_section("One-shot mode")
     assert "while" in readme
     assert "plan gate" in readme
 
@@ -71,11 +78,10 @@ def test_next_sends_the_needs_human_notice_at_once() -> None:
     notice = item(one_shot(), "Needs human notice.")
     for phrase in ("at once", "push notification", "what blocks it", "wait behind it"):
         assert phrase in notice
-    rules = section(skill("rules"), "One-shot mode")
     assert (
         "sends the Needs human notice at once, as **Needs human notice** in "
         "`craft:next` says."
-    ) in rules.split("**Needs human notice.**", 1)[1].split("\n", 1)[0]
+    ) in item(rules_one_shot(), "Needs human notice.")
 
 
 def test_next_defines_stuck_and_left_to_spec() -> None:
@@ -87,7 +93,7 @@ def test_next_defines_stuck_and_left_to_spec() -> None:
 
 def test_next_starts_one_spec_session() -> None:
     """The spec lane is one session, started only by the named callers."""
-    step = one_shot().split("**Spec lane.**", 1)[1].split("\n2. ", 1)[0]
+    step = numbered_step(one_shot(), "Spec lane.")
     assert "`Run craft:spec on the one-shot plan <plan key>.`" in step
     assert "left to spec and none is in **Specifying**" in step
     assert "never" in step
@@ -96,7 +102,7 @@ def test_next_starts_one_spec_session() -> None:
 
 def test_next_runs_the_build_lane_in_parallel() -> None:
     """The build lane starts a ready ticket whose blockers are Done, one at a time."""
-    step = one_shot().split("**Build lane.**", 1)[1].split("\n3. ", 1)[0]
+    step = numbered_step(one_shot(), "Build lane.")
     assert "at the same time" in step
     assert "**Done**" in step
     assert "one ticket of the plan in **Building**" in step
@@ -104,13 +110,18 @@ def test_next_runs_the_build_lane_in_parallel() -> None:
     assert "both directions" in step
 
 
+def claim() -> str:
+    """Return the **Claim.** line of step 1 of `craft:build`."""
+    step = numbered_step(skill("build"), "Check that the ticket is ready.")
+    return after(step, "**Claim.**", "\n")
+
+
 def test_build_claims_a_one_shot_ticket() -> None:
     """A new one-shot build claims its ticket; a retry with a PR skips the claim."""
-    step = skill("build").split("1. **Check that the ticket is ready.**", 1)[1]
-    claim = step.split("**Claim.**", 1)[1].split("\n", 1)[0]
-    assert "build-lane prompt" in claim
-    assert "another ticket of the plan is in **Building**" in claim
-    assert "skips the claim" in claim
+    claim_line = claim()
+    assert "build-lane prompt" in claim_line
+    assert "another ticket of the plan is in **Building**" in claim_line
+    assert "skips the claim" in claim_line
 
 
 def test_spec_loops_over_the_one_shot_plan() -> None:
@@ -127,8 +138,7 @@ def test_spec_loops_over_the_one_shot_plan() -> None:
 
 def loop() -> str:
     """Return step 2 **Loop** of the One-shot section of `craft:spec`."""
-    text = section(skill("spec"), "One-shot")
-    return text.split("2. **Loop.**", 1)[1].split("\n3. **End.**", 1)[0]
+    return numbered_step(section(skill("spec"), "One-shot"), "Loop.")
 
 
 def test_loop_does_not_take_the_next_ticket_early() -> None:
@@ -174,8 +184,7 @@ def test_spec_hands_off_to_scout_and_writer() -> None:
 
 def test_one_shot_spec_gets_the_ticket_scope_review() -> None:
     """A one-shot spec is reviewed in ticket scope before Ready to build."""
-    text = section(skill("spec"), "One-shot")
-    review = text.split("**Review.**", 1)[1].split("\n", 1)[0]
+    review = spec_one_shot_step("Review.")
     assert "ticket scope" in review
     assert "fifth FAIL" in review
     assert "**Needs human**" in review
@@ -190,7 +199,7 @@ def test_spec_reloads_after_compaction() -> None:
 
 def test_next_done_report_is_never_repeated() -> None:
     """The done report waits for the plan-scope review and is never posted twice."""
-    step = one_shot().split("**Done report.**", 1)[1]
+    step = numbered_step(one_shot(), "Done report.")
     assert "no `🤖 one-shot:` comment is newer" in step
     assert "`(default)` decision" in step
     assert "`🤖 one-shot: partial`" in step
@@ -206,7 +215,7 @@ def test_replan_names_the_one_shot_rule() -> None:
 
 def test_next_resumes_a_stuck_ticket() -> None:
     """The owner's "fixed" resumes a stuck ticket with no gates."""
-    step = one_shot().split("**Resume.**", 1)[1].split("\n6. ", 1)[0]
+    step = numbered_step(one_shot(), "Resume.")
     for phrase in (
         '"fixed"',
         '"resume"',
@@ -221,7 +230,7 @@ def test_next_resumes_a_stuck_ticket() -> None:
 
 def test_notice_tells_how_to_resume() -> None:
     """The Needs human notice tells the owner how to resume."""
-    step = one_shot().split("**Needs human notice.**", 1)[1].split("\n5. ", 1)[0]
+    step = numbered_step(one_shot(), "Needs human notice.")
     assert 'reply "fixed"' in step
     assert "waits for the next `craft:next`" in step
 
@@ -229,28 +238,21 @@ def test_notice_tells_how_to_resume() -> None:
 def test_plan_says_builds_start_as_specs_pass() -> None:
     """The plan gate is the last approval, and builds start as specs pass."""
     plan = skill("plan")
-    gate = plan.split("10. **Gate.**", 1)[1].split("\n", 1)[0]
-    assert "builds start as specs pass" in gate
-    after = section(plan, "After approval")
-    assert "done report" in after
+    assert "builds start as specs pass" in numbered_step(plan, "Gate.")
+    assert "done report" in section(plan, "After approval")
 
 
 def test_spec_review_names_both_one_shot_reviews() -> None:
     """`spec-review.md` names the ticket-scope and plan-scope reviews of one-shot."""
     review = spec_review()
-    ticket = review.split("**Ticket scope.**", 1)[1].split("\n", 1)[0]
-    plan = review.split("**Plan scope.**", 1)[1].split("\n", 1)[0]
-    assert "one-shot" in ticket
-    assert "one-shot" in plan
+    assert "one-shot" in item(review, "Ticket scope.")
+    assert "one-shot" in item(review, "Plan scope.")
 
 
 @pytest.mark.parametrize("role", ["spec scout", "spec writer"])
 def test_spec_subagents_have_a_model(role: str) -> None:
     """`models.md` runs the spec scout and the spec writer on opus."""
-    text = models()
-    rows = [line for line in text.splitlines() if line.startswith(f"| {role} |")]
-    assert len(rows) == 1
-    assert rows[0].endswith("| opus |")
+    assert table_row(models(), role).endswith("| opus |")
 
 
 def test_readiness_reads_the_latest_ticket_review() -> None:
@@ -265,29 +267,24 @@ def test_readiness_reads_the_latest_ticket_review() -> None:
 
 def test_spec_loop_reviews_before_success() -> None:
     """The loop posts the ticket-scope review before `🤖 spec: success`."""
-    text = section(skill("spec"), "One-shot")
-    assert text.index("**Review.**") < text.index("**Ready.**")
+    assert in_order(section(skill("spec"), "One-shot"), ["**Review.**", "**Ready.**"])
 
 
 def test_loop_calls_next_for_the_build_lane_only() -> None:
     """The call after each ticket can never start a second spec session."""
-    ready = section(skill("spec"), "One-shot").split("**Ready.**", 1)[1]
-    ready = ready.split("\n", 1)[0]
-    assert "build lane only" in ready
-    step = one_shot().split("**Spec lane.**", 1)[1].split("\n2. ", 1)[0]
+    assert "build lane only" in spec_one_shot_step("Ready.")
+    step = numbered_step(one_shot(), "Spec lane.")
     assert "build lane only" in step
     assert "always keeps one ticket in **Specifying**" not in step
 
 
 def test_failed_check_after_the_claim_releases_the_ticket() -> None:
     """A check that fails after the claim moves the ticket out of Building."""
-    step = skill("build").split("1. **Check that the ticket is ready.**", 1)[1]
-    claim = step.split("**Claim.**", 1)[1].split("\n", 1)[0]
-    assert "back to **Ready to build**" in claim
+    assert "back to **Ready to build**" in claim()
 
 
 def test_plan_scope_problems_stay_off_built_tickets() -> None:
     """A plan-scope problem goes only on tickets that go back to Todo."""
-    step = one_shot().split("**Plan-scope review.**", 1)[1].split("\n4. ", 1)[0]
+    step = numbered_step(one_shot(), "Plan-scope review.")
     assert "post each problem on each ticket it concerns" not in step
     assert "only on the tickets that go back to **Todo**" in step

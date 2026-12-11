@@ -2,44 +2,39 @@
 """A spec session never runs the build: the hook and the skill text say so."""
 
 import json
-import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.skill_text import ROOT, rules_bullet, section, skill
-from tests.test_require_bstack import skill_call, slash_command
-from tests.transcripts import call_result, tool_call
+from tests.skill_text import (
+    SKILLS,
+    frontmatter,
+    numbered_step,
+    paragraph,
+    rules_bullet,
+    section,
+    skill,
+)
+from tests.transcripts import (
+    ONE_STEP_HOOK,
+    call_result,
+    hook_commands,
+    run_hook_call,
+    run_skill_hook,
+    skill_call,
+    slash_command,
+    tool_call,
+)
 
-HOOK = ROOT / "plugins" / "craft" / "hooks" / "one_step_per_session.py"
 BUILD_STEPS = ["craft:build", "craft:review", "craft:merge"]
 COMPACTION = {"subtype": "compact_boundary"}
 
 
 def run_hook(tmp_path: Path, skill_name: str, entries: list[dict[str, Any]]) -> str:
-    """Run the hook for a Skill call after `entries`, and return its output."""
-    transcript = tmp_path / "session.jsonl"
-    transcript.write_text(
-        "".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8"
-    )
-    return run_call(
-        {"tool_input": {"skill": skill_name}, "transcript_path": str(transcript)}
-    )
-
-
-def run_call(call: dict[str, Any]) -> str:
-    """Run the hook with `call` on stdin, and return its output."""
-    result = subprocess.run(  # noqa: S603 - runs the hook under test.
-        [sys.executable, str(HOOK)],
-        input=json.dumps(call),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout
+    """Run the one-step hook for a Skill call after `entries`; return its output."""
+    return run_skill_hook(ONE_STEP_HOOK, tmp_path, skill_name, entries)
 
 
 def user_text(text: str) -> dict[str, Any]:
@@ -124,7 +119,7 @@ def test_without_a_transcript_the_call_is_allowed(
     call: dict[str, Any] = {"tool_input": {"skill": "craft:build"}}
     if path is not None:
         call["transcript_path"] = str(tmp_path / path) if path else ""
-    assert run_call(call) == ""
+    assert run_hook_call(ONE_STEP_HOOK, call) == ""
 
 
 def test_broken_lines_are_skipped(tmp_path: Path) -> None:
@@ -135,7 +130,7 @@ def test_broken_lines_are_skipped(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     call = {"tool_input": {"skill": "craft:build"}, "transcript_path": str(transcript)}
-    assert_denied(run_call(call))
+    assert_denied(run_hook_call(ONE_STEP_HOOK, call))
 
 
 @pytest.mark.parametrize(
@@ -165,15 +160,7 @@ def test_typed_command_without_a_slash_counts(tmp_path: Path) -> None:
 
 def test_plugin_runs_the_hook_before_each_skill() -> None:
     """The plugin runs the hook on PreToolUse for Skill, next to the bstack hook."""
-    hooks_file = HOOK.parent / "hooks.json"
-    groups = json.loads(hooks_file.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
-    commands = [
-        hook["command"]
-        for group in groups
-        if group["matcher"] == "Skill"
-        for hook in group["hooks"]
-    ]
-    assert commands == [
+    assert hook_commands("PreToolUse", "Skill") == [
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/require_bstack.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/one_step_per_session.py"',
     ]
@@ -186,7 +173,7 @@ def after_approval() -> str:
 
 def spec_gate_step() -> str:
     """Return step 8, Gate, of `craft:spec`."""
-    return skill("spec").split("\n8. **Gate.**", 1)[1].split("\n## ", 1)[0]
+    return numbered_step(skill("spec"), "Gate.")
 
 
 @pytest.mark.parametrize("text", [after_approval, spec_gate_step])
@@ -206,10 +193,7 @@ def one_step_rule() -> str:
 
 def work_on_paragraph() -> str:
     """Return the Flow paragraph of `craft:rules` on "work on"."""
-    flow = section(skill("rules"), "Flow")
-    return next(
-        p for p in flow.split("\n\n") if p.startswith('When asked to "work on"')
-    )
+    return paragraph(section(skill("rules"), "Flow"), 'When asked to "work on"')
 
 
 @pytest.mark.parametrize("text", [one_step_rule, work_on_paragraph])
@@ -231,8 +215,7 @@ def test_one_step_rule_names_the_build_session() -> None:
 
 def test_build_runs_in_a_new_session() -> None:
     """`craft:build` says it runs in a new session, never in the spec session."""
-    text = skill("build")
-    description = text.split("description:", 1)[1].split("\n", 1)[0]
-    for body in (description, section(text, "Input")):
+    description = frontmatter(SKILLS / "build" / "SKILL.md")["description"]
+    for body in (description, section(skill("build"), "Input")):
         assert "new session" in body
         assert "never in the session that ran `craft:spec`" in body

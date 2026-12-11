@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from tests.skill_text import (
     CI,
     CLAUDE_MD,
@@ -13,21 +15,31 @@ from tests.skill_text import (
     FRONTMATTER,
     LINEAR_TEAM,
     METRIC_REPORT,
+    PLUGIN_JSON,
     README,
     ROOT,
+    after,
+    check_steps,
     frontmatter,
     in_order,
     limit_problems,
     load_script,
     numbered_step,
+    readme_section,
     section,
     table_row,
 )
-from tests.test_ci import check_steps
+from tests.transcripts import HOOKS_JSON
 
 REPO_SKILLS = ROOT / ".claude" / "skills"
-HOOKS = ROOT / "plugins" / "craft" / "hooks" / "hooks.json"
 CASES = sorted(p.parent.name for p in EVALS.glob("*/prompt.md"))
+# The smoke cases of `craft:review`, in PR scope and in codebase scope.
+REVIEW_CASES = pytest.mark.parametrize(
+    "case", ["review-flags-metric-over-threshold", "codebase-review-flags-excess"]
+)
+# The limits of a review smoke case: it reads a whole review step.
+REVIEW_MAX_TURNS = 15
+REVIEW_TIMEOUT_SECONDS = 600
 
 
 def repo_skill(name: str) -> str:
@@ -77,14 +89,14 @@ def test_verify_maps_every_case_and_every_uncovered_hook() -> None:
     assert CASES
     for case in CASES:
         assert f"`{case}`" in feature_map
-    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
+    hooks = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]
     scripts = {
         Path(hook["command"].split('"')[-2]).name
         for entries in hooks.values()
         for entry in entries
         for hook in entry["hooks"]
     }
-    uncovered = feature_map.split("Not covered", 1)[1]
+    uncovered = after(feature_map, "Not covered")
     for script in scripts:
         assert f"`{script}`" in uncovered
 
@@ -121,6 +133,22 @@ def test_each_smoke_case_sets_its_budget() -> None:
         assert limit_problems(frontmatter(EVALS / case / "prompt.md")) == [], case
 
 
+@REVIEW_CASES
+def test_review_smoke_case_runs_with_few_tools(case: str) -> None:
+    """A review case allows only Read, Glob, Grep, and Skill, within its limits."""
+    meta = frontmatter(EVALS / case / "prompt.md")
+    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
+    assert meta["max_turns"] == REVIEW_MAX_TURNS
+    assert meta["timeout_seconds"] == REVIEW_TIMEOUT_SECONDS
+
+
+@REVIEW_CASES
+def test_review_smoke_case_checks_that_review_loads(case: str) -> None:
+    """A grader of a review case checks that `craft:review` is loaded."""
+    meta = frontmatter(EVALS / case / "graders" / "loads-review.md")
+    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
+
+
 def test_verify_states_the_cost_of_a_case() -> None:
     """**Run the suite** gives the cost of a case and says local runs have no cap."""
     run = section(repo_skill("verify"), "Run the suite")
@@ -138,7 +166,7 @@ def test_the_results_folder_is_ignored() -> None:
 
 def test_the_plugin_version_is_semver() -> None:
     """`version` is `X.Y.Z`, so a release bump changes only `plugin.json`."""
-    manifest = ROOT / "plugins" / "craft" / ".claude-plugin" / "plugin.json"
+    manifest = ROOT / PLUGIN_JSON
     version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), version
 
@@ -154,7 +182,7 @@ def test_craft_config_has_the_final_values() -> None:
 def test_claude_md_and_readme_point_to_the_skills() -> None:
     """`CLAUDE.md` and the README Development section name the two skills."""
     claude = CLAUDE_MD.read_text(encoding="utf-8")
-    development = section(README.read_text(encoding="utf-8"), "Development")
+    development = readme_section("Development")
     for name in ("project-verify", "verify"):
         assert f"`{name}`" in claude
         assert f"`{name}`" in development
@@ -167,7 +195,7 @@ def test_claude_md_and_readme_point_to_the_skills() -> None:
 def test_project_verify_runs_the_metric_report_after_pytest() -> None:
     """The report is the last command, after `uv run pytest`."""
     text = repo_skill("project-verify")
-    assert text.index("\nuv run pytest\n") < text.index(f"\n{METRIC_REPORT}\n")
+    assert in_order(text, ["\nuv run pytest\n", f"\n{METRIC_REPORT}\n"])
 
 
 def test_project_verify_names_the_report_scope() -> None:
@@ -196,7 +224,7 @@ def test_project_verify_returns_the_report_text() -> None:
 
 def test_readme_terms_point_to_the_rules() -> None:
     """The `## Terms` section has no table, and names the rules skill."""
-    terms = section(README.read_text(encoding="utf-8"), "Terms")
+    terms = readme_section("Terms")
     assert [line for line in terms.splitlines() if line.startswith("|")] == []
     assert "`plugins/craft/skills/rules/SKILL.md`" in terms
 

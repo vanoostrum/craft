@@ -22,6 +22,7 @@ from tests.skill_text import (
     frontmatter,
     glossary_row,
     grader_passes,
+    in_order,
     intro,
     item,
     models,
@@ -525,7 +526,7 @@ def test_end_message() -> None:
 def test_finding_check_runs_before_the_tickets() -> None:
     """Criterion 22: one checker per module, with head, rule files, and report."""
     review = codebase_scope()
-    assert review.index("**Finding check.**") < review.index("**Tickets.**")
+    assert in_order(review, ["**Finding check.**", "**Tickets.**"])
     text = item(codebase_scope(), "Finding check.")
     assert "Start one fresh `finding checker`" in text
     assert "as `## Finding check` in `findings.md` says" in text
@@ -666,8 +667,6 @@ def test_glossary_has_no_duplicate_terms() -> None:
 # Criterion 21: the smoke case.
 
 CASE = "codebase-review-flags-excess"
-MAX_TURNS = 15
-TIMEOUT_SECONDS = 600
 REVIEW = """### Technical part
 
 Rule files read: `engineering.md`. Duplicate search: none found.
@@ -683,15 +682,6 @@ split it along its steps.
 - `src/billing/invoice.py`: read in full."""
 
 
-def test_smoke_case_runs_codebase_review_with_few_tools() -> None:
-    """Criterion 21: only Read, Glob, Grep, and Skill, once, within limits."""
-    meta = frontmatter(EVALS / CASE / "prompt.md")
-    assert meta["allowed_tools"] == ["Read", "Glob", "Grep", "Skill"]
-    assert meta["runs"] == 1
-    assert meta["max_turns"] == MAX_TURNS
-    assert meta["timeout_seconds"] == TIMEOUT_SECONDS
-
-
 def test_smoke_case_prompt_holds_an_untouched_excess() -> None:
     """Criterion 21: the codebase form shows a function over its threshold."""
     prompt = (EVALS / CASE / "prompt.md").read_text(encoding="utf-8")
@@ -700,12 +690,6 @@ def test_smoke_case_prompt_holds_an_untouched_excess() -> None:
     assert "| complexity | src/billing/invoice.py:total_due | 13 |" in prompt
     assert "No PR touched `total_due`" in prompt
     assert "Linear, GitHub, Bash, and subagents are not reachable" in prompt
-
-
-def test_smoke_case_checks_that_review_loads() -> None:
-    """Criterion 21: a grader checks that `craft:review` is loaded."""
-    meta = frontmatter(EVALS / CASE / "graders" / "loads-review.md")
-    assert meta == {"type": "tool_used", "tool": "Skill", "input_match": "craft:review"}
 
 
 def test_graders_pass_a_module_review_with_the_finding() -> None:

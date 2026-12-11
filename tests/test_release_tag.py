@@ -5,7 +5,6 @@ Each test runs `release_tag.py` as the `release` workflow does, in a clone of a
 temporary bare repo that stands in for GitHub.
 """
 
-import json
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -13,12 +12,13 @@ from typing import Any
 import yaml
 
 from tests.skill_text import (
-    PLUGIN_JSON,
     RELEASE_YML,
     ROOT,
+    commit_all,
     git,
     origin_clone,
     run_python,
+    write_plugin_json,
 )
 
 SCRIPT = ROOT / ".github" / "scripts" / "release_tag.py"
@@ -27,13 +27,10 @@ WORKFLOW = RELEASE_YML
 
 def commit_version(repo: Path, version: str) -> str:
     """Commit `plugin.json` at `version`, push it, and return the commit SHA."""
-    path = repo / PLUGIN_JSON
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"name": "craft", "version": version}), "utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "--allow-empty", "-m", f"craft {version}")
+    write_plugin_json(repo, version)
+    sha = commit_all(repo, f"craft {version}")
     git(repo, "push", "-q", "origin", "main")
-    return git(repo, "rev-parse", "HEAD")
+    return sha
 
 
 def clone(tmp_path: Path) -> tuple[Path, Path]:

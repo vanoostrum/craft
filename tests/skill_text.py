@@ -28,6 +28,9 @@ PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
 # The stack profiles; a file whose name starts with `_` is a template.
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
+FASTAPI = PROFILES / "python-fastapi.md"
+NEXTJS = PROFILES / "nextjs.md"
+NESTJS = PROFILES / "nestjs.md"
 SWIFT_IOS = PROFILES / "swift-ios.md"
 KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
 # The sections of a stack profile, in order, as `_template.md` has them.
@@ -62,7 +65,7 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 # The stack names that the profiles name, and no other rule text names.
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
 # A bullet of `## Sources` in a stack profile, and its short name.
-SOURCE_ENTRY = re.compile(r"- (.+?): \[.+?\]\((https://\S+)\)")
+SOURCE_ENTRY = re.compile(r"(.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str, date: str | None = None) -> str:
@@ -143,6 +146,12 @@ def write_files(root: Path, files: Files) -> None:
         write_file(root, path, text)
 
 
+def write_plugin_json(root: Path, version: str) -> Path:
+    """Write `plugin.json` under `root` at `version`, in the layout of the real file."""
+    manifest = {"name": "craft", "version": version, "license": "UNLICENSED"}
+    return write_file(root, PLUGIN_JSON, json.dumps(manifest, indent=2) + "\n")
+
+
 def commit_all(repo: Path, message: str) -> str:
     """Commit every change in `repo`, and return the new SHA."""
     git(repo, "add", "-A")
@@ -189,6 +198,21 @@ def unjudged() -> tuple[str, ...]:
     return tuple(str(name) for name in script.UNJUDGED)
 
 
+def workflow() -> dict[Any, Any]:
+    """Return the parsed CI workflow."""
+    return yaml.safe_load(CI.read_text(encoding="utf-8"))
+
+
+def job(name: str) -> dict[str, Any]:
+    """Return one job of the CI workflow."""
+    return workflow()["jobs"][name]
+
+
+def check_steps() -> list[str]:
+    """Return the `run` commands of the `checks` job, in order."""
+    return [s["run"] for s in job("checks")["steps"] if "run" in s]
+
+
 def in_order(text: str, parts: tuple[str, ...] | list[str]) -> bool:
     """Return whether each part is in `text`, in this order."""
     positions = [text.find(part) for part in parts]
@@ -203,6 +227,11 @@ def list_items(text: str) -> list[str]:
 def skill(name: str) -> str:
     """Return the text of a skill's `SKILL.md`."""
     return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+def readme_section(heading: str) -> str:
+    """Return the body of the `## <heading>` section of the README."""
+    return section(README.read_text(encoding="utf-8"), heading)
 
 
 def findings() -> str:
@@ -266,6 +295,11 @@ def after(text: str, marker: str, until: str | None = None) -> str:
     return rest if until is None else rest.split(until, 1)[0]
 
 
+def paragraph(text: str, marker: str) -> str:
+    """Return the first blank-line paragraph of `text` that holds `marker`."""
+    return next(part for part in text.split("\n\n") if marker in part)
+
+
 def intro(text: str) -> str:
     """Return the text of a skill or rule file before its first `## ` section."""
     return text.split("\n## ", 1)[0]
@@ -286,14 +320,18 @@ def item(text: str, name: str) -> str:
 def bullet(text: str, name: str) -> str:
     """Return the top-level bullet of `text` whose bold name is `name`.
 
-    It ends at the next top-level `- ` line, or at the next blank line.
+    It ends at the next top-level `- ` line, or at a blank line that an unindented
+    line follows, so it keeps an indented paragraph after a blank line.
     """
-    return text.split(f"- **{name}**", 1)[1].split("\n- ", 1)[0].split("\n\n", 1)[0]
+    rest = text.split(f"- **{name}**", 1)[1]
+    end = re.search(r"\n(?:- |\n(?![ \t]))", rest)
+    return rest[: end.start()] if end else rest
 
 
 def table_row(text: str, key: str) -> str:
-    """Return the table row of `text` whose first cell is `key`."""
-    return next(line for line in text.splitlines() if line.startswith(f"| {key} |"))
+    """Return the table row of `text` whose first cell is `key`, at any indent."""
+    rows = (line.lstrip() for line in text.splitlines())
+    return next(row for row in rows if row.startswith(f"| {key} |"))
 
 
 def table(output: str) -> list[dict[str, str]]:
@@ -479,8 +517,8 @@ def profile_rule(path: Path, name: str) -> str:
 
 def source_entries(text: str) -> list[tuple[str, str]]:
     """Return the short name and the URL of each `## Sources` bullet of a profile."""
-    lines = section(text, "Sources").splitlines()
-    matches = (SOURCE_ENTRY.fullmatch(line) for line in lines)
+    items = list_items(section(text, "Sources"))
+    matches = (SOURCE_ENTRY.fullmatch(entry) for entry in items)
     return [(m.group(1), m.group(2)) for m in matches if m]
 
 
@@ -503,166 +541,3 @@ REVIEWER_CASE_NOTE = (
     "every repo file, tests and fixtures too, quote only craft's skill text and "
     "summary numbers."
 )
-
-
-# The fixtures of the `scores.py` tests. Every fixture is synthetic: the
-# projects, tickets, and results are made up (`docs/adr/0009`).
-
-type Json = dict[str, object]
-
-SCORES = AUDIT_SCRIPTS / "scores.py"
-ROUNDS = "Findings rounds: Rounds until PASS"
-BLOCKING = "Findings rounds: Blocking per round"
-BLIND_SPOTS = "Blind spots"
-NO_RUBRIC = "No rubric"
-ESCAPE_PHASES = ("plan", "spec", "build", "review")
-
-
-def review_checks(
-    read: str = "pass", criteria: str = "pass", design: str = "fail"
-) -> dict[str, str]:
-    """Return the per-ticket check results of the Review rubric."""
-    return {
-        "Read in context": read,
-        "Criteria evidence": criteria,
-        "Design and maintainability": design,
-    }
-
-
-def judged(
-    version: str,
-    results: dict[str, str] | None = None,
-    rounds: float | None = 1,
-    blocking: float = 0,
-) -> Json:
-    """Return one ticket's results for the Review rubric."""
-    values = {
-        "Rounds until PASS": rounds,
-        "Blocking per round": None if rounds is None else blocking,
-    }
-    return {
-        "craft_version": version,
-        "checks": review_checks() if results is None else results,
-        "measures": {"Findings rounds": values},
-    }
-
-
-def audit_ticket(number: int, review: Json | str, project: str = "Demo") -> Json:
-    """Return one audited ticket."""
-    return {
-        "project": project,
-        "ticket": f"CRAFT-{number}",
-        "pr": number,
-        "rubrics": {"review": review},
-    }
-
-
-def per_version(rubric: str, version: str, result: str) -> Json:
-    """Return the Process logic result of one rubric at one craft version."""
-    return {
-        "rubric": rubric,
-        "craft_version": version,
-        "item": "Process logic",
-        "result": result,
-    }
-
-
-def searched(
-    number: int,
-    version: str = "2.9.2",
-    *,
-    spec: bool = True,
-    **versions: str,
-) -> Json:
-    """Return one searched ticket, at one craft version in every phase."""
-    return {
-        "ticket": f"CRAFT-{number}",
-        "pr": number,
-        "spec": spec,
-        "versions": {phase: versions.get(phase, version) for phase in ESCAPE_PHASES},
-    }
-
-
-def trace(number: int, phase: str = "review", answer: str = "escape") -> Json:
-    """Return one trace of a fix PR candidate."""
-    found: Json = {
-        "ticket": f"CRAFT-{number}",
-        "source": f"vanoostrum/demo#{number + 100}",
-        "answer": answer,
-    }
-    if answer == "escape":
-        found["phase"] = phase
-    else:
-        found["reason"] = "planned change"
-    return found
-
-
-def escapes_key(tickets: list[Json], traces: list[Json]) -> Json:
-    """Return the `escapes` key of `audit.json`."""
-    return {"searched": tickets, "traces": traces}
-
-
-def run_scores(  # noqa: PLR0913 - each argument is one part of the fixture.
-    tmp_path: Path,
-    tickets: list[Json],
-    *,
-    per_version: list[Json] | None = None,
-    previous: str | None = None,
-    rubrics: list[str] | None = None,
-    rubrics_dir: Path | None = None,
-    escapes: Json | None = None,
-) -> subprocess.CompletedProcess[str]:
-    """Run `scores.py` on an audit file and an optional previous report."""
-    audit = tmp_path / "audit.json"
-    content: Json = {
-        "rubrics": rubrics or ["review"],
-        "tickets": tickets,
-        "per_version": per_version or [],
-    }
-    if escapes is not None:
-        content["escapes"] = escapes
-    audit.write_text(json.dumps(content), encoding="utf-8")
-    args = [] if rubrics_dir is None else ["--rubrics", str(rubrics_dir)]
-    args.append(str(audit))
-    if previous is not None:
-        old = tmp_path / "previous.md"
-        old.write_text(previous, encoding="utf-8")
-        args.append(str(old))
-    return run_python(SCORES, *args)
-
-
-def scores_output(tmp_path: Path, tickets: list[Json], **kwargs: Any) -> str:  # noqa: ANN401 - passed on to `run_scores`.
-    """Run `scores.py`, check that it passed, and return its output."""
-    result = run_scores(tmp_path, tickets, **kwargs)
-    assert result.returncode == 0, result.stderr
-    return result.stdout
-
-
-def score_row(
-    output: str, version: str, item: str, rubric: str = "Review"
-) -> dict[str, str]:
-    """Return the `## Scores` row of one rubric, craft version, and item."""
-    rows = [
-        r
-        for r in table(output)
-        if (r["Rubric"], r["Craft version"], r["Item"]) == (rubric, version, item)
-    ]
-    assert len(rows) == 1, (version, item, output)
-    return rows[0]
-
-
-# The fixtures of the `labels.py` and `rounds.py` tests.
-
-# The footer that ends a review comment.
-FOOTER = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
-
-
-def comments_file(tmp_path: Path, *bodies: str) -> Path:
-    """Write `comments.json` with one `created_at` per body, in order; return it."""
-    path = tmp_path / "comments.json"
-    comments = [
-        {"body": body, "created_at": f"2026-11-20T10:{i:02d}:00Z"}
-        for i, body in enumerate(bodies)
-    ]
-    path.write_text(json.dumps(comments), encoding="utf-8")
-    return path
