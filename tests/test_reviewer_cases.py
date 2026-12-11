@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """`reviewer_cases.py` decides, scores, and compares runs of the reviewer set.
 
-CRAFT-126 criteria 3, 5, and 6. Each test runs the script as the
+Each test runs the script as the
 `reviewer-cases` job and the release thread do: in a folder that stands for
 the repo root, with result files in the form that `claude plugin eval --json`
 writes.
@@ -14,20 +14,20 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_text import REVIEWER_CASES as SCRIPT
+from tests.skill_text import REVIEWER_EVALS as CASES
+from tests.skill_text import VERIFY_SKILL as VERIFY
 from tests.skill_text import (
-    PLUGIN_JSON,
     commit_all,
     git,
     origin_clone,
     run_python,
     write_file,
+    write_plugin_json,
 )
-from tests.skill_text import REVIEWER_CASES as SCRIPT
-from tests.skill_text import REVIEWER_EVALS as CASES
-from tests.skill_text import VERIFY_SKILL as VERIFY
 
 KEY = "ANTHROPIC_API_KEY"
-# A watched path of Decision 1 that is not a case folder.
+# A watched path of the gate that is not a case folder.
 REVIEW_SKILL = "plugins/craft/skills/review/SKILL.md"
 
 
@@ -38,7 +38,7 @@ def run(
     return run_python(SCRIPT, *args, cwd=cwd, env={**os.environ, **(env or {})})
 
 
-# Criterion 3: `gate`.
+# `gate`: whether a PR runs the set, and which cases.
 
 
 def new_repo(tmp_path: Path, name: str) -> Path:
@@ -104,7 +104,7 @@ def test_a_release_without_a_reviewer_change_does_not_run(repo: Path) -> None:
 
 
 def test_a_release_with_an_empty_set_does_not_run(repo: Path) -> None:
-    """Review focus 1: a reviewer change, but the set has no cases: no run."""
+    """A reviewer change, but the set has no cases: no run."""
     write_file(repo, REVIEW_SKILL)
     write_file(repo, CASES / "README.md")
     write_file(repo, CASES / "results" / "x" / "aggregate-result.json")
@@ -148,7 +148,7 @@ def test_a_release_with_a_reviewer_change_runs_every_case(repo: Path) -> None:
     ],
 )
 def test_each_watched_path_starts_a_release_run(repo: Path, watched: str) -> None:
-    """Decision 1: a change to any watched path runs the set before a release."""
+    """A change to any watched path runs the set before a release."""
     write_file(repo, CASES / "a-case" / "prompt.md")
     commit_all(repo, "case")
     tag(repo, "v2.11.0")
@@ -202,7 +202,7 @@ def test_a_release_before_the_first_tag_runs_every_case(tmp_path: Path) -> None:
 
 
 def test_a_pr_to_dev_runs_only_the_changed_cases(repo: Path) -> None:
-    """Decision 7: on a PR to `dev`, only the case folders that the PR changes run."""
+    """On a PR to `dev`, only the case folders that the PR changes run."""
     write_file(repo, CASES / "old-case" / "prompt.md")
     base = commit_all(repo, "old case")
     write_file(repo, CASES / "new-case" / "prompt.md")
@@ -270,7 +270,7 @@ def test_an_empty_secret_is_fine_when_no_run_is_due(repo: Path) -> None:
     assert outputs(output)["run"] == "false"
 
 
-# Criterion 5: `score`.
+# `score`: the section of a run, its counts, and its exit status.
 
 KINDS = """\
 # verify
@@ -344,7 +344,7 @@ def test_score_prints_each_case_and_the_counts(root: Path, tmp_path: Path) -> No
 
 
 def test_a_second_run_that_passes_counts(root: Path, tmp_path: Path) -> None:
-    """Review focus 3: a case that misses once and passes on its second run passes."""
+    """A case that misses once and passes on its second run passes."""
     first = result_file(
         tmp_path,
         "first.json",
@@ -383,7 +383,7 @@ def test_one_error_and_one_miss_is_a_miss(root: Path, tmp_path: Path) -> None:
 
 
 def test_an_expected_case_without_a_result_is_error(root: Path, tmp_path: Path) -> None:
-    """Review focus 6: a case that the cost cap left out is `error`, not missing."""
+    """A case that the cost cap left out is `error`, not missing."""
     first = result_file(tmp_path, "first.json", {"escape-one": [eval_run(score=1)]})
     result = score(root, "escape-one,clean-one", first)
     assert "- clean-one: error\n" in result.stdout
@@ -417,7 +417,7 @@ def rerun(root: Path, expected: str, *files: str) -> subprocess.CompletedProcess
 
 
 def test_rerun_lists_each_case_that_did_not_pass(root: Path, tmp_path: Path) -> None:
-    """CRAFT-305 review focus 1: missed, blocked, all-error, and missing cases."""
+    """Missed, blocked, all-error, and missing cases."""
     first = result_file(
         tmp_path,
         "first.json",
@@ -437,7 +437,7 @@ def test_rerun_lists_each_case_that_did_not_pass(root: Path, tmp_path: Path) -> 
 def test_rerun_lists_a_case_with_an_error_and_a_miss_once(
     root: Path, tmp_path: Path
 ) -> None:
-    """CRAFT-305 review focus 2: one error run and one miss give one line."""
+    """One error run and one miss give one line."""
     first = result_file(
         tmp_path,
         "first.json",
@@ -453,7 +453,7 @@ def test_rerun_lists_a_case_with_an_error_and_a_miss_once(
 
 
 def test_rerun_needs_a_table_row_for_each_case(root: Path, tmp_path: Path) -> None:
-    """CRAFT-305 review focus 3: a case without a kind fails, so no pass is skipped."""
+    """A case without a kind fails, so no pass is skipped."""
     first = result_file(tmp_path, "first.json", {"stray": [eval_run(score=0)]})
     result = rerun(root, "stray", first)
     assert result.returncode == UNKNOWN_CASE
@@ -461,7 +461,7 @@ def test_rerun_needs_a_table_row_for_each_case(root: Path, tmp_path: Path) -> No
     assert result.stdout == ""
 
 
-# Criterion 4: `budget`, the job's $3 cap over every run (Decision 2).
+# `budget`: the job's $3 cap over every run.
 
 
 def budget(
@@ -503,7 +503,7 @@ def test_budget_without_a_results_folder_gives_the_whole_cap(tmp_path: Path) -> 
     assert (result.returncode, result.stdout) == (0, "3.00\n")
 
 
-# Criterion 6: `compare`.
+# `compare`: a regression or an error against the last scored release.
 
 PREVIOUS = """\
 # Craft 2.11.0
@@ -522,7 +522,7 @@ Clean cases passed: 1 of 1 (last: —)
 """
 
 
-def section(*lines: str, escape: str, clean: str) -> str:
+def score_section(*lines: str, escape: str, clean: str) -> str:
     """Return a `score` section with case `lines` and the two count lines."""
     body = "".join(f"{line}\n" for line in lines)
     return (
@@ -551,7 +551,7 @@ def compare(
     `PREVIOUS_VERSION`. Without `previous`, the notes folder holds only the
     notes that the test wrote.
     """
-    write_file(root, PLUGIN_JSON, json.dumps({"version": CURRENT_VERSION}))
+    write_plugin_json(root, CURRENT_VERSION)
     write_file(root, "current.md", current)
     if previous is not None:
         write_note(root, PREVIOUS_VERSION, previous)
@@ -568,7 +568,7 @@ def cases_root(root: Path) -> Path:
 
 def test_compare_without_a_change_exits_0(cases_root: Path) -> None:
     """No regression and no error: the section and the last counts, exit 0."""
-    current = section(
+    current = score_section(
         "- clean-one: passed",
         "- escape-one: caught",
         "- escape-two: caught",
@@ -589,7 +589,7 @@ def test_compare_without_a_change_exits_0(cases_root: Path) -> None:
 
 def test_compare_names_each_regression_and_exits_1(cases_root: Path) -> None:
     """A case that passed last time and misses now is a regression."""
-    current = section(
+    current = score_section(
         "- clean-one: blocked",
         "- escape-one: missed",
         "- escape-two: missed",
@@ -606,7 +606,7 @@ def test_compare_names_each_regression_and_exits_1(cases_root: Path) -> None:
 
 def test_compare_names_each_error_and_exits_1(cases_root: Path) -> None:
     """An `error` stops the release like a regression."""
-    current = section(
+    current = score_section(
         "- clean-one: passed",
         "- escape-one: error",
         escape="0 of 1",
@@ -620,7 +620,7 @@ def test_compare_names_each_error_and_exits_1(cases_root: Path) -> None:
 
 def test_compare_marks_a_new_case_that_does_not_pass(cases_root: Path) -> None:
     """A new case that misses is `<status> (new)`, and no regression."""
-    current = section(
+    current = score_section(
         "- clean-one: passed",
         "- escape-one: caught",
         "- escape-three: missed",
@@ -637,7 +637,7 @@ def test_compare_lists_only_cases_without_a_folder_as_removed(
     cases_root: Path,
 ) -> None:
     """A previous case with a folder but no result now is not `Removed:`."""
-    current = section("- clean-one: passed", escape="0 of 0", clean="1 of 1")
+    current = score_section("- clean-one: passed", escape="0 of 0", clean="1 of 1")
     result = compare(cases_root, current, PREVIOUS)
     assert "Removed: gone-case\n" in result.stdout
     assert "escape-one" not in result.stdout.split("Removed:", 1)[1]
@@ -647,8 +647,8 @@ def test_compare_lists_only_cases_without_a_folder_as_removed(
 def test_compare_without_previous_case_lines_has_no_last(
     cases_root: Path, previous: str | None
 ) -> None:
-    """Review focus 2: at the first scored release, no regression and `last: —`."""
-    current = section(
+    """At the first scored release, no regression and `last: —`."""
+    current = score_section(
         "- clean-one: blocked", "- escape-one: missed", escape="0 of 1", clean="0 of 1"
     )
     result = compare(cases_root, current, previous)
@@ -661,8 +661,8 @@ def test_compare_without_previous_case_lines_has_no_last(
 def test_compare_still_stops_on_an_error_at_the_first_release(
     cases_root: Path,
 ) -> None:
-    """Decision 15: an `error` stops the release also without a previous note."""
-    current = section("- escape-one: error", escape="0 of 1", clean="0 of 0")
+    """An `error` stops the release also without a previous note."""
+    current = score_section("- escape-one: error", escape="0 of 1", clean="0 of 0")
     result = compare(cases_root, current, None)
     assert result.returncode == 1
     assert "Error: escape-one\n" in result.stdout
@@ -676,13 +676,13 @@ def scored_note(version: str, escape_one: str) -> str:
     )
 
 
-MISSED_NOW = section("- escape-one: missed", escape="0 of 1", clean="0 of 0")
+MISSED_NOW = score_section("- escape-one: missed", escape="0 of 1", clean="0 of 0")
 
 
 def test_compare_takes_the_highest_scored_version_not_the_name_order(
     cases_root: Path,
 ) -> None:
-    """Review focus 1: 2.11.0 is the last scored release, not 2.9.0."""
+    """2.11.0 is the last scored release, not 2.9.0."""
     write_note(cases_root, "2.9.0", scored_note("2.9.0", "missed"))
     write_note(cases_root, "2.11.0", scored_note("2.11.0", "caught"))
     result = compare(cases_root, MISSED_NOW, None)
@@ -691,7 +691,7 @@ def test_compare_takes_the_highest_scored_version_not_the_name_order(
 
 
 def test_compare_skips_the_note_of_the_current_release(cases_root: Path) -> None:
-    """Review focus 2: the note at the `plugin.json` version is not the last one."""
+    """The note at the `plugin.json` version is not the last one."""
     write_note(cases_root, CURRENT_VERSION, scored_note(CURRENT_VERSION, "caught"))
     write_note(cases_root, "2.11.0", scored_note("2.11.0", "missed"))
     result = compare(cases_root, MISSED_NOW, None)
@@ -700,7 +700,7 @@ def test_compare_skips_the_note_of_the_current_release(cases_root: Path) -> None
 
 
 def test_compare_skips_a_newer_note_without_case_lines(cases_root: Path) -> None:
-    """Review focus 3: a `not run` note is passed over for the older scored one."""
+    """A `not run` note is passed over for the older scored one."""
     write_note(cases_root, "2.9.0", scored_note("2.9.0", "caught"))
     not_run = "# Craft 2.11.0\n\nReviewer cases: not run — no reviewer change\n"
     write_note(cases_root, "2.11.0", not_run)
@@ -710,8 +710,8 @@ def test_compare_skips_a_newer_note_without_case_lines(cases_root: Path) -> None
 
 
 def test_compare_without_a_notes_folder_has_no_last(cases_root: Path) -> None:
-    """Review focus 4: a missing notes folder counts as empty."""
-    current = section("- escape-one: error", escape="0 of 1", clean="0 of 0")
+    """A missing notes folder counts as empty."""
+    current = score_section("- escape-one: error", escape="0 of 1", clean="0 of 0")
     result = compare(cases_root, current, None)
     assert not (cases_root / NOTES).exists()
     assert result.returncode == 1
@@ -721,7 +721,7 @@ def test_compare_without_a_notes_folder_has_no_last(cases_root: Path) -> None:
 
 def test_compare_output_reads_back_as_a_previous_section(cases_root: Path) -> None:
     """The release note holds the `compare` output, which the next release reads."""
-    current = section(
+    current = score_section(
         "- clean-one: passed",
         "- escape-one: caught",
         "- escape-three: missed",
@@ -729,7 +729,7 @@ def test_compare_output_reads_back_as_a_previous_section(cases_root: Path) -> No
         clean="1 of 1",
     )
     note = "## Reviewer cases\n\n" + compare(cases_root, current, PREVIOUS).stdout
-    again = section(
+    again = score_section(
         "- clean-one: passed",
         "- escape-one: missed",
         "- escape-three: missed",

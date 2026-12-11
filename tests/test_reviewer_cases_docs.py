@@ -1,9 +1,18 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""CRAFT-126 criterion 10: the glossary, ADR 0015, the rule, and the docs."""
+"""The docs of the reviewer set: the glossary, ADR 0015, the rule, and the README."""
 
-from tests.skill_text import CLAUDE_MD, GLOSSARY, ROOT, bullet, glossary_row, section
+from tests.skill_text import (
+    CLAUDE_MD,
+    GLOSSARY,
+    PROJECT_RULES,
+    adr,
+    after,
+    bullet,
+    glossary_row,
+    readme_section,
+    section,
+)
 
-ADR = ROOT / "docs" / "adr" / "0015-reviewer-cases-run-before-a-release.md"
 TERMS = (
     "Reviewer set",
     "Reviewer case",
@@ -17,9 +26,7 @@ def test_the_glossary_has_the_reviewer_set_terms_after_feature_map() -> None:
     """The five new rows follow **Feature map**, in order."""
     lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
     start = lines.index(glossary_row("Feature map")) + 1
-    assert [line.split(" | ", 1)[0][2:] for line in lines[start : start + 5]] == list(
-        TERMS
-    )
+    assert lines[start : start + len(TERMS)] == [glossary_row(t) for t in TERMS]
     assert "The CI job `reviewer-cases` runs them before a release" in glossary_row(
         "Reviewer set"
     )
@@ -35,7 +42,7 @@ def test_the_glossary_has_the_reviewer_set_terms_after_feature_map() -> None:
 
 def test_adr_0015_records_when_reviewer_cases_run() -> None:
     """The ADR says when the set runs, what it scores, and what a regression does."""
-    text = ADR.read_text(encoding="utf-8")
+    text = adr("0015")
     assert text.startswith("# Reviewer cases run before a release\n")
     for phrase in (
         "runs the whole set on the `dev` to `main` PR of a release",
@@ -57,8 +64,7 @@ def test_adr_0015_records_when_reviewer_cases_run() -> None:
 
 def test_the_project_rules_keep_reviewer_cases_in_the_repo() -> None:
     """The new rule comes right after the rule on smoke cases."""
-    text = (ROOT / "docs" / "engineering.md").read_text(encoding="utf-8")
-    hooks = section(text, "Hooks, scripts, and CI")
+    hooks = section(PROJECT_RULES.read_text(encoding="utf-8"), "Hooks, scripts, and CI")
     assert hooks.index("**Keep smoke cases in the repo and in budget.**") < (
         hooks.index("**Keep reviewer cases in the repo.**")
     )
@@ -81,9 +87,7 @@ def test_claude_md_names_the_reviewer_set() -> None:
 
 def test_readme_names_the_reviewer_cases_wait_and_the_verify_skill() -> None:
     """Release step 3 and the **Development** line on the `verify` skill."""
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
-    release = section(text, "Release")
-    step_3 = release.split("\n3. ", 1)[1].split("\n4. ", 1)[0]
+    step_3 = after(readme_section("Release"), "\n3. ", "\n4. ")
     assert (
         "The thread waits for the `reviewer-cases` job on that PR before it turns on "
         "auto-merge. A case that passed at the last scored release and misses now "
@@ -93,4 +97,4 @@ def test_readme_names_the_reviewer_cases_wait_and_the_verify_skill() -> None:
         "Prove a change in a real session with the `verify` skill. It runs the smoke "
         "suite in `plugins/craft/evals/`, says how to add and run a reviewer case in "
         "`plugins/craft/reviewer-evals/`, and says how to try a step by hand."
-    ) in section(text, "Development")
+    ) in readme_section("Development")

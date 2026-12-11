@@ -23,6 +23,7 @@ GALLERY = RULES / "gallery.md"
 GLOSSARY = ROOT / "GLOSSARY.md"
 README = ROOT / "README.md"
 CLAUDE_MD = ROOT / "CLAUDE.md"
+PROJECT_RULES = ROOT / "docs" / "engineering.md"
 PYPROJECT = ROOT / "pyproject.toml"
 PROFILES = RULES / "profiles"
 TEMPLATE = PROFILES / "_template.md"
@@ -417,6 +418,23 @@ def plan_review_step() -> str:
 def ripple_check() -> str:
     """Return the **Ripple check** section of `findings.md`."""
     return section(findings(), "Ripple check")
+
+
+def non_blocking_list() -> str:
+    """Return the **Non-blocking** list of the findings section of `findings.md`."""
+    return after(
+        section(findings(), "Blocking and non-blocking findings"), "**Non-blocking**"
+    )
+
+
+def checked_line() -> str:
+    """Return the "List what you checked" line of **Full review** in `findings.md`."""
+    full = section(findings(), "Full review")
+    return next(line for line in full.splitlines() if "List what you checked" in line)
+
+
+# The fixed escalation comment of a build step back that blames the spec.
+SPEC_APPROACH = "`🤖 build: escalated — spec approach"
 
 
 def build_fix() -> str:

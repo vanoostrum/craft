@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The reviewer set: its folder, the **Reviewer cases** section, and the case format.
 
-CRAFT-126 criteria 1 and 2. `case_problems` is the case-format check. It runs
+`case_problems` is the case-format check. It runs
 on every case folder of the set, and on a case folder in a temporary
 directory, because the set starts empty.
 """
@@ -21,6 +21,7 @@ from tests.skill_text import (
     limit_problems,
     list_items,
     load_script,
+    paragraph,
     section,
     subsection,
 )
@@ -101,7 +102,7 @@ LLM = "---\ntype: llm\n---\nDid it fail?\n"
 ROW = "| `escape-x` | escape | `rule` **Reuse before you write.** | CRAFT-900 |\n"
 
 
-# Criterion 1.
+# The folder of the set.
 
 
 def test_the_reviewer_set_folder_has_a_readme_and_no_case() -> None:
@@ -118,11 +119,11 @@ def test_local_results_are_ignored() -> None:
     assert "plugins/craft/reviewer-evals/results/" in ignored
 
 
-# Criterion 2: the section.
+# The **Reviewer cases** section of the `verify` skill.
 
 
 def test_the_section_gives_the_case_format() -> None:
-    """Decisions 9 to 11 and the front matter of a case."""
+    """The case format: its files, its graders, and its front matter."""
     text = subsection(reviewer_cases(), "Case format")
     assert (
         "`runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, "
@@ -151,13 +152,13 @@ def test_the_section_names_the_app_evidence_of_a_case_pr() -> None:
 
 
 def test_the_section_lists_the_watched_paths_of_the_gate() -> None:
-    """Decision 1: the section lists exactly the paths that the gate watches.
+    """The section lists exactly the paths that the gate watches.
 
     The gate's `WATCHED` is the one list; the gate tests check each path. A
     path added to or dropped from only one of the two lists fails this test.
     """
     watched = list(load_script(REVIEWER_CASES).WATCHED)
-    block = after(reviewer_cases(), "Watched paths:\n\n").split("\n\n", 1)[0]
+    block = paragraph(after(reviewer_cases(), "Watched paths:"), "- ")
     assert [item.strip("`") for item in list_items(block)] == watched
 
 
@@ -174,7 +175,7 @@ def test_the_case_table_has_its_columns_and_no_rows() -> None:
     assert table_cases(text) == []
 
 
-# Criterion 2: the case-format check.
+# The case-format check.
 
 
 def test_every_case_of_the_set_keeps_the_format() -> None:

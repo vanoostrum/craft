@@ -9,9 +9,14 @@ import pytest
 from tests.skill_text import (
     GLOSSARY,
     SKILLS,
+    SPEC_APPROACH,
+    after,
+    build_fix,
+    checked_line,
     findings,
     follow_up_review,
     item,
+    non_blocking_list,
     numbered_step,
     plan_review_step,
     reviewer_task,
@@ -30,26 +35,13 @@ def one_shot_spec() -> str:
     return section(skill("spec"), "One-shot")
 
 
-# Criterion 1: the complete pass.
-
-
-def test_findings_asks_for_one_complete_pass() -> None:
-    """A reviewer checks every criterion, focus line, path, and changed part."""
-    text = section(findings(), "Full review")
-    assert "one complete pass" in text
-    for part in ("acceptance criterion", "Review focus", "**Paths**", "changed file"):
-        assert part in text
-    assert "all findings at once" in text
-    assert "List what you checked" in text
-
-
-# Criterion 2: blocking and non-blocking findings, and the verdict.
+# Blocking and non-blocking findings, and the verdict.
 
 
 def test_findings_defines_blocking_findings() -> None:
-    """The blocking list holds every kind from Decision 1."""
+    """The blocking list holds every kind of blocking problem."""
     text = section(findings(), "Blocking and non-blocking findings")
-    blocking = text.split("**Blocking**", 1)[1].split("**Non-blocking**", 1)[0]
+    blocking = after(text, "**Blocking**", "**Non-blocking**")
     for kind in (
         "not met or cannot be tested",
         "Review focus",
@@ -67,11 +59,10 @@ def test_findings_defines_blocking_findings() -> None:
 
 
 def test_findings_defines_non_blocking_findings() -> None:
-    """The non-blocking list holds the kinds from CRAFT-122, and doubt blocks."""
-    text = section(findings(), "Blocking and non-blocking findings")
-    non_blocking = text.split("**Non-blocking**", 1)[1]
+    """The non-blocking list holds its kinds, and doubt blocks."""
     for kind in ("an edge case", "wording", "a test that would let"):
-        assert kind in non_blocking
+        assert kind in non_blocking_list()
+    text = section(findings(), "Blocking and non-blocking findings")
     assert "When in doubt, a finding is blocking" in text
 
 
@@ -83,12 +74,72 @@ def test_findings_fails_only_on_a_blocking_finding() -> None:
 
 
 def test_a_review_with_no_findings_passes() -> None:
-    """Review focus 5: no findings is PASS, and the gate may say none."""
+    """No findings is PASS, and the gate may say none."""
     assert "with no findings at all" in section(findings(), "Verdict")
     assert "**Non-blocking findings:** none" in section(findings(), "At the gate")
 
 
-# Criterion 3: the follow-up review.
+# **Full review** of `findings.md`.
+
+
+def test_findings_asks_for_one_complete_pass() -> None:
+    """A reviewer checks every criterion, focus line, path, and changed part."""
+    text = section(findings(), "Full review")
+    assert "one complete pass" in text
+    for part in ("acceptance criterion", "Review focus", "**Paths**", "changed file"):
+        assert part in text
+    assert "all findings at once" in text
+    assert "List what you checked" in text
+
+
+def test_full_review_searches_the_repo_and_lists_the_places() -> None:
+    """Each changed rule, term, format, or value is searched in every kind of place."""
+    text = section(findings(), "Full review")
+    assert "Search the repo for what the spec, the plan, or the PR adds" in text
+    assert "For each rule, term, format, or value" in text
+    for place in (
+        "the glossary",
+        "the ADRs",
+        "the skills",
+        "the code",
+        "the tests",
+        "the docs",
+        "the ticket text",
+        "the other specs",
+    ):
+        assert place in text, place
+    assert "List the places you checked" in text
+    assert "and the places of the repo search" in text
+
+
+def test_full_review_checks_siblings_and_the_places_table() -> None:
+    """Each finding is checked in sibling steps, and each Places row is checked."""
+    text = section(findings(), "Full review")
+    assert "check the same pattern in the sibling steps or files" in text
+    assert "name each place in the same finding" in text
+    assert "each row of the **Places** table" in text
+
+
+def test_findings_lists_each_changed_file_of_a_pr_in_craft_review() -> None:
+    """The clause is scoped to `craft:review`, not the plan review."""
+    line = checked_line()
+    assert (
+        "For a PR in `craft:review`, list each changed file with whether you read"
+        " it in full" in line
+    )
+    assert "craft:plan" not in line
+
+
+def test_full_review_after_a_spec_approach_escalation() -> None:
+    """`findings.md` **Full review**."""
+    assert (
+        "The first review of a spec, a plan, or a PR is a full review, and so is "
+        f"the first review of a PR after a {SPEC_APPROACH}` comment."
+        in section(findings(), "Full review")
+    )
+
+
+# **Follow-up review** of `findings.md`.
 
 
 def test_findings_defines_the_follow_up_review() -> None:
@@ -103,13 +154,13 @@ def test_findings_defines_the_follow_up_review() -> None:
 
 
 def test_follow_up_searches_the_changed_rule_itself() -> None:
-    """Review focus 1: the reviewer does not trust the fix summary's list."""
+    """The reviewer does not trust the fix summary's list."""
     text = follow_up_review()
     assert "Search for them yourself" in text
 
 
 def test_follow_up_never_loses_a_disputed_finding() -> None:
-    """Review focus 2: a disputed finding is dropped with a reason, or stays."""
+    """A disputed finding is dropped with a reason, or stays."""
     text = follow_up_review()
     assert "disputes" in text
     assert "drop it" in text
@@ -118,14 +169,78 @@ def test_follow_up_never_loses_a_disputed_finding() -> None:
 
 
 def test_follow_up_after_a_re_spec() -> None:
-    """Decision 16: after a re-spec, both reviews are follow-up reviews."""
+    """After a re-spec, both reviews are follow-up reviews."""
     text = follow_up_review()
     assert "re-spec" in text
     assert "plan-scope findings on that ticket" in text
     assert "next plan-scope review" in text
 
 
-# Criterion 4: the ripple check and the fix summary.
+def test_follow_up_review_carries_open_items_forward() -> None:
+    """The latest review holds every open item of the gate cycle."""
+    text = follow_up_review()
+    assert (
+        "A spec or plan follow-up review copies forward each open item of the "
+        "earlier reviews in the same gate cycle" in text
+    )
+    assert "each `decide` finding with its recommended answer" in text
+    assert "each `fix` finding left after the round for `fix` findings" in text
+    assert "each item under **For the replan check**" in text
+    assert "drops one only when a fix fixed it or removed the text" in text
+    assert "for the gate and for the replan check" in text
+
+
+def test_follow_up_review_reviews_each_new_decision() -> None:
+    """The follow-up review checks each new decision as a full review would."""
+    text = follow_up_review()
+    assert "each item under **New decisions** in the fix summaries" in text
+    assert "as a full review would check it" in text
+
+
+def test_follow_up_review_holds_the_stop_rule() -> None:
+    """After gate feedback, only the fix's own text."""
+    text = follow_up_review()
+    assert (
+        "After owner feedback at a gate, report a new non-blocking finding only "
+        "when it is about the text or the code that the fix changed" in text
+    )
+    assert "Report nothing else that is non-blocking" in text
+    assert "A blocking problem still counts anywhere" in text
+
+
+def test_stop_rule_does_not_touch_lessons_or_copied_items() -> None:
+    """Lessons from feedback and copied items are exempt."""
+    text = follow_up_review()
+    assert (
+        "This rule does not touch a `lesson` that you write from owner feedback, "
+        "or a finding or **For the replan check** item that you copy forward" in text
+    )
+    assert "writes the new lessons of the owner feedback" in text
+
+
+def test_follow_up_checks_each_finding_the_step_back_lists() -> None:
+    """An older finding that the fix opened again is blocking."""
+    assert (
+        "- after a step back, each blocking finding and each item of owner "
+        "feedback that the **Step back** section lists: fixed or not. An older "
+        "finding that the fix opened again is a blocking finding." in follow_up_review()
+    )
+
+
+def test_follow_up_review_excepts_the_review_after_the_escalation() -> None:
+    """The first sentence of **Follow-up review**."""
+    assert (
+        follow_up_review()
+        .strip()
+        .startswith(
+            "Each later review of the same spec, plan, or PR, in the same scope, is a "
+            "follow-up review, except the first review of a PR after a "
+            f"{SPEC_APPROACH}` comment."
+        )
+    )
+
+
+# **Ripple check** of `findings.md`.
 
 
 def test_findings_defines_the_ripple_check() -> None:
@@ -147,14 +262,77 @@ def test_ripple_check_posts_a_fix_summary() -> None:
     assert "PR comment" in text
 
 
-def test_build_fix_never_fixes_a_non_blocking_finding_on_its_own() -> None:
-    """Only owner feedback turns a build review's non-blocking finding into a fix."""
+def test_ripple_check_fixes_fix_findings_in_spec_and_plan_fixes() -> None:
+    """A spec or plan fix fixes `fix` findings; a build fix still does not."""
     text = ripple_check()
+    assert "A spec fix and a plan fix also fix each `fix` finding" in text
     assert "A build fix never fixes a non-blocking finding on its own" in text
-    assert "turns it into feedback" in text
+    assert "only when the owner turns it into feedback" in text
+    assert "Never fix a non-blocking finding on your own" not in text
 
 
-# Criterion 5: the review tasks and their calling steps.
+def test_ripple_check_defines_the_gate_cycle_and_its_round() -> None:
+    """One fix and one follow-up review per gate cycle."""
+    text = ripple_check()
+    assert (
+        "A gate cycle runs from the first spec or plan text, or from owner "
+        "feedback at a gate, to the next gate, or to **Ready to build** in "
+        "one-shot mode" in text
+    )
+    assert (
+        "gets one fix, which covers the `fix` findings and the owner's answers" in text
+    )
+    assert "and one follow-up review" in text
+    assert "are the round for `fix` findings" in text
+    assert "After the round, a passing review's `fix` findings go to the gate" in text
+    assert 'with the recommended answer "fix"' in text
+    assert "a fix of `ask` answers covers the answers only" in text
+    assert "A fix after a FAIL still fixes the `fix` findings" in text
+
+
+def test_ripple_check_counts_answers_as_owner_feedback() -> None:
+    """The owner's answer to an `ask` finding is owner feedback."""
+    text = ripple_check()
+    assert "An `ask` finding goes to the owner before the gate" in text
+    assert "the answer counts as owner feedback" in text
+
+
+def test_ripple_check_holds_the_consequence_check() -> None:
+    """Each new decision of a spec or plan fix gets its states and edge cases."""
+    text = ripple_check()
+    assert "for each new decision that the fix adds" in text
+    assert "list the new states and edge cases that it creates" in text
+    assert (
+        "add a **Paths** row or an acceptance criterion for each one, or name "
+        "it under **Out of scope**" in text
+    )
+    assert (
+        "name each one in the plan document, under **Decisions** or **Out of "
+        "scope**, or leave it to the grill of the ticket it concerns" in text
+    )
+    assert "A spec or plan fix summary also has a **New decisions** list" in text
+
+
+def test_consequence_check_comes_after_the_search() -> None:
+    """The consequence check is step 3; the fix summary is step 4."""
+    text = ripple_check()
+    assert "\n3. In a spec fix or a plan fix, for each new decision" in text
+    assert "\n4. Post a fix summary" in text
+    assert "which steps 1 and 4 note" in text
+
+
+def test_fix_summary_starts_with_the_step_back_section() -> None:
+    """Ripple check step 4 gives the line forms and the findings by cause."""
+    assert (
+        "After a step back, the fix summary starts with a **Step back** section: "
+        "the line `**Step back:** kept — <why>` or "
+        "`**Step back:** changed — <what changed and why>`, then each blocking "
+        "finding and each item of owner feedback so far, grouped by cause, with "
+        "the link of its review." in ripple_check()
+    )
+
+
+# The review tasks and the steps that call them.
 
 
 @pytest.mark.parametrize(
@@ -200,7 +378,7 @@ def test_build_review_marks_its_checks() -> None:
 def test_calling_steps_pass_the_follow_up_inputs(
     name: str, text: Callable[[], str]
 ) -> None:
-    """Decision 15: a follow-up reviewer gets the previous review and fix summaries."""
+    """A follow-up reviewer gets the previous review and the fix summaries."""
     assert "the previous review" in text(), name
     assert "fix summaries" in text(), name
 
@@ -219,11 +397,11 @@ def test_plan_scope_follow_up_gets_each_tickets_fix_summary() -> None:
     ],
 )
 def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) -> None:
-    """Decision 11: each `🤖 spec review:` template names the counts."""
+    """Each `🤖 spec review:` template names the counts."""
     assert "<n> blocking, <m> non-blocking" in text(), name
 
 
-# Criteria 6 and 8: the fix steps, and the plan-scope FAIL.
+# The fix steps, and the plan-scope FAIL.
 
 
 @pytest.mark.parametrize(
@@ -245,8 +423,7 @@ def test_fix_steps_run_the_ripple_check(name: str, text: Callable[[], str]) -> N
 
 def test_build_fixes_review_fails_and_merge_gate_feedback() -> None:
     """`craft:build` runs the ripple check after a review FAIL and gate feedback."""
-    text = skill("build")
-    fix = text.split("**Fix.**", 1)[1].split("\n## ", 1)[0]
+    fix = build_fix()
     assert "review FAIL" in fix
     assert "merge gate" in fix
     assert "PR comment" in fix
@@ -267,7 +444,7 @@ def test_spec_feedback_includes_a_plan_scope_review() -> None:
 
 
 def test_plan_scope_fail_acts_on_blocking_findings_only() -> None:
-    """Review focus 3: only blocking findings send a ticket back to Todo."""
+    """Only blocking findings send a ticket back to Todo."""
     text = numbered_step(skill("next"), "Plan-scope review.")
     assert "blocking finding" in text
     assert "A ticket with only non-blocking findings stays" in text
@@ -279,7 +456,7 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
     assert "A blocking finding in a ticket" in text
 
 
-# Criterion 7: the gates and the done report.
+# The gates and the done report.
 
 
 @pytest.mark.parametrize(
@@ -318,7 +495,7 @@ def test_done_report_counts_non_blocking_findings() -> None:
     assert "per ticket" in report
 
 
-# Criterion 9: the Paths table and the split proposal.
+# The Paths table and the split proposal.
 
 
 def test_spec_writes_a_paths_table() -> None:
@@ -337,7 +514,7 @@ def test_split_proposal_above_ten_criteria() -> None:
     assert "never splits" in numbered_step(skill("spec"), "Gate.")
 
 
-# Criterion 10: the glossary.
+# The glossary.
 
 
 def test_glossary_has_the_review_terms() -> None:
@@ -353,18 +530,18 @@ def test_glossary_has_the_review_terms() -> None:
         assert term in glossary
 
 
-# CRAFT-95: the reviewer reads each changed file in full.
+# The reviewer task reads each changed file in full.
 
 
 def files_read_text() -> str:
     """Return the part of the reviewer task that defines **Files read**."""
-    task = reviewer_task()
-    start = task.index("add a **Files read** list")
-    return task[start : task.index("End with the verdict line", start)]
+    return after(
+        reviewer_task(), "add a **Files read** list", "End with the verdict line"
+    )
 
 
 def test_reviewer_opens_each_changed_file_in_full() -> None:
-    """Criterion 1, Review focus 4: every changed file, test files too, in full."""
+    """Every changed file, test files too, in full."""
     task = reviewer_task()
     assert "open each changed file of the PR in full on the PR branch" in task
     assert "test files too" in task
@@ -372,7 +549,7 @@ def test_reviewer_opens_each_changed_file_in_full() -> None:
 
 
 def test_review_lists_files_read_before_the_verdict() -> None:
-    """Criterion 2: **Files read** comes before the verdict line, each file marked."""
+    """**Files read** comes before the verdict line, each file marked."""
     task = reviewer_task()
     assert "Before the verdict line, add a **Files read** list" in task
     assert task.index("**Files read**") < task.index("End with the verdict line")
@@ -382,7 +559,7 @@ def test_review_lists_files_read_before_the_verdict() -> None:
 
 
 def test_follow_up_files_read_holds_the_files_the_fix_changed() -> None:
-    """Criterion 2: a follow-up review lists the files that the fix changed."""
+    """A follow-up review lists the files that the fix changed."""
     text = files_read_text()
     assert (
         "in a follow-up review, each file that the fix changed since the previous"
@@ -391,7 +568,7 @@ def test_follow_up_files_read_holds_the_files_the_fix_changed() -> None:
 
 
 def test_reviewer_may_skip_deleted_binary_lock_and_generated_files() -> None:
-    """Criterion 3, Review focus 1 and 2: the skips, each with its reason."""
+    """The skips, each with its reason."""
     task = reviewer_task()
     assert (
         "You may skip a deleted file, a binary file, a lock file, and a generated"
@@ -401,36 +578,22 @@ def test_reviewer_may_skip_deleted_binary_lock_and_generated_files() -> None:
 
 
 def test_follow_up_review_opens_the_files_the_fix_changed() -> None:
-    """Criterion 4, Review focus 3: a follow-up opens the fix's files in full."""
+    """A follow-up opens the fix's files in full."""
     assert (
         "In a follow-up review, open in full each file that the fix changed since"
         " the previous review" in reviewer_task()
     )
 
 
-def test_findings_lists_each_changed_file_of_a_pr_in_craft_review() -> None:
-    """Criterion 5: the clause is scoped to `craft:review`, not the plan review."""
-    line = next(
-        line
-        for line in section(findings(), "Full review").splitlines()
-        if "List what you checked" in line
-    )
-    assert (
-        "For a PR in `craft:review`, list each changed file with whether you read"
-        " it in full" in line
-    )
-    assert "craft:plan" not in line
-
-
 def test_reviewer_task_keeps_the_spec_diff_and_verdict() -> None:
-    """Criterion 6: the task still reads the spec and diff, and ends the review."""
+    """The task still reads the spec and diff, and ends the review."""
     task = reviewer_task()
     assert "Read the `## Spec` of the Linear ticket and the PR diff" in task
     assert task.rstrip().endswith("such as `PASS — 0 blocking, 2 non-blocking`.")
 
 
 def test_reviewer_opens_and_lists_the_file_of_each_cited_test() -> None:
-    """Criterion 8, Review focus 5: a cited test's file is opened and listed."""
+    """A cited test's file is opened and listed."""
     task = reviewer_task()
     assert (
         "open in full the file that holds each test that you cite as evidence for"
