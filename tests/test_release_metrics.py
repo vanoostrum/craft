@@ -27,10 +27,9 @@ from tests.skill_text import (
     run_python,
     write_file,
 )
-from tests.transcripts import fake_env
+from tests.transcripts import BUCKET, bucket, fake_env, gcloud_calls
 
 SCRIPT = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_metrics.py"
-BUCKET = "factory-logs"
 PREFIX = Path("vanoostrum") / "craft" / "releases"
 CATEGORIES = (
     "lock",
@@ -118,7 +117,7 @@ def worktrees(repo: Path) -> int:
 
 def stored(tmp_path: Path, tag: str) -> Path:
     """Return the path of a tag's `metrics.json` in the fake bucket."""
-    return tmp_path / "gcs" / BUCKET / PREFIX / tag / "metrics.json"
+    return bucket(tmp_path) / PREFIX / tag / "metrics.json"
 
 
 def bucket_env(tmp_path: Path, **extra: str) -> dict[str, str]:
@@ -358,7 +357,7 @@ def test_publish_does_nothing_without_a_bucket(tmp_path: Path) -> None:
     assert last_line(result) == (
         "Release metrics: not run — CRAFT_GCS_BUCKET is not set"
     )
-    assert not (tmp_path / "gcloud.log").exists()
+    assert gcloud_calls(tmp_path) == []
 
 
 # Criterion 7: every error ends in the failed line.
@@ -375,7 +374,7 @@ def test_publish_fails_without_a_key_or_the_proxy_token(tmp_path: Path) -> None:
     assert last_line(result) == (
         f"{FAILED}set CRAFT_GCS_KEY, or run where the cloud proxy adds the token"
     )
-    assert not (tmp_path / "gcloud.log").exists()
+    assert gcloud_calls(tmp_path) == []
 
 
 def test_a_bucket_error_keeps_the_tags_written_before_it(tmp_path: Path) -> None:
@@ -401,7 +400,7 @@ def test_a_failed_listing_writes_nothing(tmp_path: Path) -> None:
 
     assert result.returncode == 1
     assert last_line(result).startswith(f"{FAILED}cannot list gs://{BUCKET}/")
-    assert not (tmp_path / "gcs").exists()
+    assert not bucket(tmp_path).exists()
 
 
 def test_a_git_error_fails_the_run(tmp_path: Path) -> None:
@@ -413,4 +412,4 @@ def test_a_git_error_fails_the_run(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert last_line(result).startswith(f"{FAILED}git fetch failed: ")
     assert "Traceback" not in result.stdout + result.stderr
-    assert not (tmp_path / "gcs").exists()
+    assert not bucket(tmp_path).exists()
