@@ -13,7 +13,7 @@ from tests.transcripts import (
     git_repo,
     in_dir,
     reply,
-    skill,
+    skill_block,
     stamp,
     write_jsonl,
 )
@@ -66,9 +66,9 @@ def transcript(tmp_path: Path, project: Path, outside: Path) -> Path:
             in_dir(outside, first),
             # One reply written as two lines, each with the same usage.
             reply(1, "m1", SONNET, 100, {"type": "text", "text": "Building."}),
-            reply(1, "m1", SONNET, 100, skill("craft:build", "LIBRAG-12")),
+            reply(1, "m1", SONNET, 100, skill_block("craft:build", "LIBRAG-12")),
             # Loading the rules, or any other craft skill, starts no segment.
-            reply(1, "m1", SONNET, 100, skill("craft:rules")),
+            reply(1, "m1", SONNET, 100, skill_block("craft:rules")),
             reply(2, "m2", SONNET, 20, agent_call),
             {
                 "type": "user",
@@ -79,9 +79,10 @@ def transcript(tmp_path: Path, project: Path, outside: Path) -> Path:
                 },
             },
             in_dir(
-                project, reply(10, "m3", OPUS, 300, skill("craft:review", "LIBRAG-12"))
+                project,
+                reply(10, "m3", OPUS, 300, skill_block("craft:review", "LIBRAG-12")),
             ),
-            reply(20, "m4", OPUS, 7, skill("craft:merge")),
+            reply(20, "m4", OPUS, 7, skill_block("craft:merge")),
             reply(21, "m5", OPUS, 5, {"type": "text", "text": "Merged."}),
         ],
     )

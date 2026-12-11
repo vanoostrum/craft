@@ -11,6 +11,7 @@ import pytest
 from tests.skill_text import (
     CLAUDE_MD,
     CRAFT_CONFIG,
+    PROJECT_RULES,
     ROOT,
     RULE_NAME,
     adr,
@@ -20,7 +21,6 @@ from tests.skill_text import (
     table_row,
 )
 
-PROJECT_RULES = ROOT / "docs" / "engineering.md"
 RULE_SECTIONS = {
     "Skill text": [
         "One word for a concept.",

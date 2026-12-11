@@ -3,11 +3,15 @@
 
 from tests.skill_text import (
     PROFILE_FILES,
-    ROOT,
+    README,
     SKILLS,
     STACKS,
+    after,
     item,
     numbered_step,
+    paragraph,
+    readme_section,
+    rules_bullet,
     section,
     skill,
     table_row,
@@ -110,12 +114,6 @@ def test_v1_offers_the_deploy_setup() -> None:
     assert "craft:setup deploy" in section(skill("next"), "Milestone checkpoint")
 
 
-def rules_steering() -> str:
-    """Return the Steering rule in `craft:rules`."""
-    rules = skill("rules")
-    return rules.split("- **Steering.**", 1)[1].split("- **The gate.**", 1)[0]
-
-
 def test_setup_offers_only_a_note_at_approval() -> None:
     """The environment plan runs gated, so setup asks only for a note."""
     approval = section(skill("setup"), "Approval")
@@ -148,13 +146,11 @@ def test_plan_runs_an_environment_brief_gated() -> None:
 
 def test_rules_say_what_the_brief_approval_asks() -> None:
     """Brainstorm asks for plan arguments, setup for a note; briefs hold only those."""
-    steering = rules_steering()
+    steering = rules_bullet("Steering")
     assert "take only `note=`" not in steering
     assert "brief approval" in steering
     assert "only the arguments the owner gave" in steering
-    mode_row = next(
-        line for line in steering.splitlines() if line.strip().startswith("| `mode=")
-    )
+    mode_row = table_row(steering, "`mode=<gated|one-shot>`")
     assert "environment brief" in mode_row
 
 
@@ -187,11 +183,10 @@ def test_plan_writes_the_craft_only_rule_to_claude_md() -> None:
 
 def test_the_readme_lists_the_craft_only_rule() -> None:
     """A project set up by hand, or upgraded, gets the same rule."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert CRAFT_ONLY_RULE in readme
+    assert CRAFT_ONLY_RULE in README.read_text(encoding="utf-8")
 
 
-# CRAFT-115: setup picks the profiles and first project rules, and plan writes them.
+# Setup picks the profiles and first project rules, and plan writes them.
 
 
 def wiring_item(name: str) -> str:
@@ -322,8 +317,9 @@ def test_plan_says_in_the_pr_body_when_it_writes_no_rules() -> None:
 
 def walking_skeleton() -> str:
     """Return the walking skeleton bullet of step 4 of `craft:plan`."""
-    tickets = numbered_step(skill("plan"), "Slice the work")
-    return next(line for line in tickets.splitlines() if "**walking skeleton**" in line)
+    return after(
+        numbered_step(skill("plan"), "Slice the work"), "**walking skeleton**", "\n"
+    )
 
 
 def test_the_walking_skeleton_prints_the_metric_report() -> None:
@@ -352,7 +348,7 @@ def test_the_plan_reviewer_checks_the_rules_files() -> None:
 def test_rules_say_plan_writes_the_stacks_row_and_the_rules_file() -> None:
     """A project new to craft gets its `Stacks` row and rules from the plan PR."""
     files = section(skill("rules"), "Files of the project and of craft")
-    new = next(line for line in files.splitlines() if "A project new to craft" in line)
+    new = paragraph(files, "A project new to craft")
     assert "with its `Stacks` row, and `docs/engineering.md`, in its PR" in new
 
 
@@ -364,9 +360,7 @@ def test_profile_tickets_live_in_the_craft_project() -> None:
 
 def test_the_readme_names_the_rules_that_the_plan_writes() -> None:
     """The README's setup section names the `Stacks` row and the rules file."""
-    readme = section(
-        (ROOT / "README.md").read_text(encoding="utf-8"), "Set up a project"
-    )
+    readme = readme_section("Set up a project")
     assert "with the `Stacks` row, `docs/engineering.md`, and the test seam line" in (
         readme
     )

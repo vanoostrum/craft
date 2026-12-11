@@ -1,34 +1,23 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Each ticket's spec runs in a fresh session that gets a brief of its blockers."""
 
-from tests.skill_text import skill
-
-
-def lane_row(lane: str) -> str:
-    """Return the row of the lanes table in `craft:next` for `lane`."""
-    rows = [
-        line for line in skill("next").splitlines() if line.startswith(f"| {lane} |")
-    ]
-    assert len(rows) == 1
-    return rows[0]
+from tests.skill_text import numbered_step, section, skill, table_row
 
 
 def test_spec_lane_runs_in_a_new_session() -> None:
     """The spec lane starts `craft:spec` in a new session, like the build lane."""
-    row = lane_row("Spec")
+    row = table_row(section(skill("next"), "Lanes"), "Spec")
     assert "new session" in row
     assert "this session" not in row
 
 
 def test_spec_lane_passes_a_blocker_brief() -> None:
     """The spec lane's prompt carries a brief of the tickets that block the ticket."""
-    step = skill("next").split("**Spec lane.**", 1)[1].split("\n5. ", 1)[0]
+    step = numbered_step(section(skill("next"), "Steps"), "Spec lane.")
     assert "Brief:" in step
     assert "blocks" in step
 
 
 def test_spec_reads_the_brief() -> None:
     """`craft:spec` takes the brief of the blocking tickets as input."""
-    text = skill("spec")
-    inputs = text.split("## Input", 1)[1].split("\n## ", 1)[0]
-    assert "brief" in inputs
+    assert "brief" in section(skill("spec"), "Input")

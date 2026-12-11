@@ -19,29 +19,30 @@ from tests.skill_text import (
     run_python,
 )
 from tests.transcripts import (
+    BUCKET,
     HOOKS,
+    ONE_SHOT_SEGMENTS,
     OPUS,
-    PLAN,
     SESSION,
-    A,
-    B,
+    bucket,
     configured_env,
     fake_env,
+    gcloud_calls,
     in_dir,
     metadata,
-    move,
+    one_shot_spec_lines,
     prompt,
+    read_metadata,
     reply,
     run_hook,
     session_folder,
-    skill,
+    skill_block,
     stamp,
     wait_for_uploads,
     write_jsonl,
 )
 
 COMMAND = HOOKS / "reprocess_transcripts.py"
-BUCKET = "factory-logs"
 NEW_FIELDS = ("craft_version", "model", "work_seconds", "wait_seconds", "brief")
 KEPT = ("repo", "branch", "session_id", "event", "uploaded_at")
 OLD_UPLOAD = "2026-11-02T10:30:00+00:00"
@@ -75,11 +76,6 @@ def run_command(
     return run_python(COMMAND, *args, cwd=cwd, env=env, timeout=60)
 
 
-def bucket(tmp_path: Path) -> Path:
-    """Return the local folder of the fake bucket."""
-    return tmp_path / "gcs" / BUCKET
-
-
 def files(tmp_path: Path) -> dict[str, bytes]:
     """Return every file in the fake bucket, by path."""
     root = bucket(tmp_path)
@@ -90,14 +86,22 @@ def files(tmp_path: Path) -> dict[str, bytes]:
     }
 
 
-def gcloud_calls(tmp_path: Path) -> list[str]:
-    """Return the fake `gcloud` calls so far, one line each."""
-    log = tmp_path / "gcloud.log"
-    return log.read_text("utf-8").splitlines() if log.exists() else []
+def changed_files(before: dict[str, bytes], after: dict[str, bytes]) -> set[str]:
+    """Return the bucket files that are new or changed in `after`."""
+    return {name for name in after if after[name] != before.get(name)}
+
+
+def bucket_writes(tmp_path: Path) -> list[str]:
+    """Return the fake `gcloud` calls that write to the bucket."""
+    return [
+        call
+        for call in gcloud_calls(tmp_path)
+        if call.startswith(("storage rsync", "storage cp"))
+    ]
 
 
 def make_old(data: dict[str, Any], **changes: Any) -> dict[str, Any]:  # noqa: ANN401 - any metadata value.
-    """Return metadata as a hook before CRAFT-72 wrote it: without the new fields."""
+    """Return metadata as an old hook wrote it: without the newer segment fields."""
     segments = [
         {key: value for key, value in segment.items() if key not in NEW_FIELDS}
         for segment in data["segments"]
@@ -132,11 +136,6 @@ def put_session(  # noqa: PLR0913 - a stored session and its parts.
     return folder
 
 
-def stored(tmp_path: Path, path: str) -> dict[str, Any]:
-    """Return the `metadata.json` of a stored session."""
-    return json.loads((bucket(tmp_path) / path / "metadata.json").read_text("utf-8"))
-
-
 OLD_SEGMENT = {"step": "build", "ticket": "LIBRAG-12", "started_at": stamp(1)}
 
 
@@ -159,9 +158,9 @@ def old_metadata(
 
 BUILD_LINES = [
     prompt(0, "Build it."),
-    reply(1, "m1", OPUS, 10, skill("craft:build", "LIBRAG-12")),
+    reply(1, "m1", OPUS, 10, skill_block("craft:build", "LIBRAG-12")),
     reply(5, "m2", OPUS, 10, {"type": "text", "text": "Built."}),
-    reply(10, "m3", OPUS, 10, skill("craft:review")),
+    reply(10, "m3", OPUS, 10, skill_block("craft:review")),
     reply(12, "m4", OPUS, 10, {"type": "text", "text": "Reviewed."}),
 ]
 BUILD_PATH = "vanoostrum/librag/sessions/build"
@@ -185,7 +184,7 @@ def reprocessed(
     return run_command(env, craft_checkout(tmp_path, tags))
 
 
-# Criterion 9: sign-in and bucket.
+# Sign-in and bucket.
 
 
 @pytest.mark.parametrize(
@@ -222,7 +221,7 @@ def test_signs_in_with_the_key(tmp_path: Path) -> None:
     assert all(call.endswith("token=none") for call in calls)
 
 
-# Criteria 1 and 2: the rebuild.
+# The rebuild of a stored session.
 
 
 def without_versions(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -259,22 +258,15 @@ def test_rebuilds_an_old_session_as_the_hook_uploads_it(
     assert {key: data[key] for key in KEPT} == {key: old[key] for key in KEPT}
     assert list(data) == list(expected)
     after = files(tmp_path)
-    changed = {name for name in after if after[name] != before.get(name)}
-    assert changed == {f"vanoostrum/librag/sessions/{SESSION}/metadata.json"}
+    assert changed_files(before, after) == {
+        f"vanoostrum/librag/sessions/{SESSION}/metadata.json"
+    }
     assert set(after) == set(before)
 
 
 def test_rebuild_splits_a_one_shot_spec_session(tmp_path: Path, project: Path) -> None:
     """A craft 2.8 one-shot spec session splits per ticket, as the hook does now."""
-    lines = [
-        prompt(0, f"Run craft:spec on the one-shot plan {PLAN}."),
-        reply(1, "m1", OPUS, 1, skill("craft:spec")),
-        *move(2, A, "Specifying"),
-        *move(7, A, "Ready to build"),
-        reply(9, "m9", OPUS, 5, skill("craft:next")),
-        *move(10, B, "Specifying"),
-        reply(12, "m12", OPUS, 7, {"type": "text", "text": "Grill B."}),
-    ]
+    lines = one_shot_spec_lines()
     session = tmp_path / f"{SESSION}.jsonl"
     write_jsonl(session, [in_dir(project, lines[0]), *lines[1:]])
     run_hook(configured_env(tmp_path), session, project)
@@ -288,13 +280,7 @@ def test_rebuild_splits_a_one_shot_spec_session(tmp_path: Path, project: Path) -
 
     assert result.returncode == 0, result.stderr
     data = metadata(tmp_path)
-    assert [(s["step"], s["ticket"]) for s in data["segments"]] == [
-        ("spec", PLAN),
-        ("spec", A),
-        ("spec", PLAN),
-        ("next", PLAN),
-        ("spec", B),
-    ]
+    assert [(s["step"], s["ticket"]) for s in data["segments"]] == ONE_SHOT_SEGMENTS
     assert without_versions(data) == without_versions(expected)
 
 
@@ -307,7 +293,7 @@ def test_rebuilds_a_session_without_a_repo(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert f"{path}: rebuilt" in result.stdout.splitlines()
-    data = stored(tmp_path, path)
+    data = read_metadata(bucket(tmp_path) / path)
     assert [(s["step"], s["ticket"]) for s in data["segments"]] == [
         ("build", "LIBRAG-12"),
         ("review", None),
@@ -328,13 +314,13 @@ def test_rebuild_gives_subagents_to_their_step(tmp_path: Path) -> None:
     result = reprocessed(tmp_path, BEFORE)
 
     assert result.returncode == 0, result.stderr
-    build, review = stored(tmp_path, BUILD_PATH)["segments"]
+    build, review = read_metadata(bucket(tmp_path) / BUILD_PATH)["segments"]
     assert build["subagents"] == []
     assert [s["agent_id"] for s in review["subagents"]] == ["x1"]
     assert review["ticket"] == "LIBRAG-12"
 
 
-# Criterion 3: up to date.
+# A session that is up to date.
 
 
 def full_segment(step: str, started_at: str) -> dict[str, Any]:
@@ -367,11 +353,7 @@ def test_up_to_date_session_is_not_downloaded_or_written(tmp_path: Path) -> None
         "0 rebuilt, 1 up to date, 0 failed",
     ]
     assert files(tmp_path) == before
-    assert not [
-        c
-        for c in gcloud_calls(tmp_path)
-        if c.startswith(("storage rsync", "storage cp"))
-    ]
+    assert bucket_writes(tmp_path) == []
 
 
 def test_second_run_writes_nothing(tmp_path: Path) -> None:
@@ -382,21 +364,17 @@ def test_second_run_writes_nothing(tmp_path: Path) -> None:
     first = run_command(env, checkout)
     assert f"{BUILD_PATH}: rebuilt" in first.stdout
     after_first = files(tmp_path)
-    calls = len(gcloud_calls(tmp_path))
+    writes = len(bucket_writes(tmp_path))
 
     second = run_command(env, checkout)
 
     assert second.returncode == 0, second.stderr
     assert f"{BUILD_PATH}: up to date" in second.stdout
     assert files(tmp_path) == after_first
-    assert not [
-        c
-        for c in gcloud_calls(tmp_path)[calls:]
-        if c.startswith(("storage rsync", "storage cp"))
-    ]
+    assert bucket_writes(tmp_path)[writes:] == []
 
 
-# Criteria 4, 5, and 6: the craft version.
+# The craft version from the release tags.
 
 VERSIONS = {
     "release before the session": (
@@ -436,7 +414,7 @@ def test_craft_version_from_release_times(
     result = reprocessed(tmp_path, tags)
 
     assert result.returncode == 0, result.stderr
-    segments = stored(tmp_path, BUILD_PATH)["segments"]
+    segments = read_metadata(bucket(tmp_path) / BUILD_PATH)["segments"]
     assert [s["craft_version"] for s in segments] == expected
 
 
@@ -453,7 +431,7 @@ def test_a_recorded_version_is_kept(tmp_path: Path) -> None:
     result = reprocessed(tmp_path, {**BEFORE, "v2.9.0": "2026-11-02T10:07:00Z"})
 
     assert result.returncode == 0, result.stderr
-    segments = stored(tmp_path, BUILD_PATH)["segments"]
+    segments = read_metadata(bucket(tmp_path) / BUILD_PATH)["segments"]
     # The review started at 10:10, so the old 10:09 version is another segment.
     assert [s["craft_version"] for s in segments] == ["2.9.0", None]
 
@@ -471,7 +449,7 @@ def test_stops_without_release_tags(tmp_path: Path) -> None:
     assert files(tmp_path) == before
 
 
-# Criteria 7 and 8: the report, failures, and the dry run.
+# The report, failed sessions, and the dry run.
 
 
 def put_mixed_bucket(tmp_path: Path) -> None:
@@ -492,7 +470,7 @@ def put_mixed_bucket(tmp_path: Path) -> None:
     put_session(
         tmp_path,
         "a/b/sessions/no-step",
-        [prompt(0, "Hello."), reply(1, "m1", OPUS, 1, skill("craft:rules"))],
+        [prompt(0, "Hello."), reply(1, "m1", OPUS, 1, skill_block("craft:rules"))],
         old_metadata(branch),
     )
 
@@ -517,9 +495,7 @@ def test_failed_sessions_do_not_stop_the_others(tmp_path: Path) -> None:
 
     assert result.returncode == 1
     assert result.stdout.splitlines() == MIXED_REPORT
-    after = files(tmp_path)
-    changed = {name for name in after if after[name] != before.get(name)}
-    assert changed == {f"{BUILD_PATH}/metadata.json"}
+    assert changed_files(before, files(tmp_path)) == {f"{BUILD_PATH}/metadata.json"}
 
 
 def test_dry_run_reports_and_writes_nothing(tmp_path: Path) -> None:

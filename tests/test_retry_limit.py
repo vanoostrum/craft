@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import SKILLS, rules_bullet, skill
+from tests.skill_text import SKILLS, item, one_shot, rules_bullet, skill
 
 
 def test_rules_retries_allow_five_failed_attempts() -> None:
@@ -31,9 +31,8 @@ def test_spec_reviews_stop_at_the_fifth_fail(name: str) -> None:
 
 def test_next_done_report_waits_for_the_fifth_fail() -> None:
     """Both the plan-scope review and the done report in `craft:next` use 5."""
-    review, report = skill("next").split("**Done report.**", 1)
-    assert "fifth FAIL" in review
-    assert "fifth FAIL" in report.split("\n", 1)[0]
+    assert "fifth FAIL" in item(one_shot(), "Plan-scope review.")
+    assert "fifth FAIL" in item(one_shot(), "Done report.")
 
 
 @pytest.mark.parametrize(

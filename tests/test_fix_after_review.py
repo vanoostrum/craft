@@ -23,17 +23,17 @@ from tests.skill_text import (
 from tests.transcripts import (
     ONE_STEP_HOOK,
     OPUS,
+    SECOND,
     SONNET,
     in_dir,
+    prompt,
     reply,
     run_skill_hook,
+    skill_block,
     skill_call,
-    timed,
-    typed,
     uploaded_segments,
     write_jsonl,
 )
-from tests.transcripts import skill as skill_block
 
 TICKET = "LIBRAG-30"
 RELOAD_BUILD = "load `craft:build` again with the Skill tool, with the ticket key"
@@ -99,9 +99,9 @@ def fix_session(tmp_path: Path, project: Path, steps: list[str]) -> Path:
         call = skill_block(f"craft:{step}", TICKET)
         call["id"] = f"call-{number}"
         lines += [
-            typed(base - 1, f"Wake {number}."),
-            timed(base, reply(0, f"c{number}", model, 9, call)),
-            timed(base + WORK[step], reply(0, f"w{number}", model, 9)),
+            prompt((base - 1) * SECOND, f"Wake {number}."),
+            reply(base * SECOND, f"c{number}", model, 9, call),
+            reply((base + WORK[step]) * SECOND, f"w{number}", model, 9),
         ]
     lines[0] = in_dir(project, lines[0])
     session = tmp_path / "fix.jsonl"
