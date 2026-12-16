@@ -38,6 +38,8 @@ FIND = (
 FINDINGS = """# Findings log
 
 The sweep reads this log.
+- #0 · a line that is not an entry
+* #5 · 2026-12-01 · PR 4 · open · lens · a · b · too many fields
 
 * #1 · 2026-12-01 · PR 3 · open · lens · Long function in b.py
 * #2 · 2026-12-02 · codebase review · open · rule candidate · Name the helper
@@ -45,6 +47,7 @@ The sweep reads this log.
 DECISIONS = """* #1 · 2026-12-01 · ABC-1 · answer · Keep · confidence high · stakes low
 * #4 · 2026-12-02 · ABC-2 · agent · Use JSON · confidence medium · stakes medium
 * #6 · 2026-12-03 · Abc app · merge approval · m1 · confidence n/a · stakes n/a
+* #8 · 2026-12-04 · ABC-3 · agent · No prefix · high · low
 """
 WRITES = {"CreateDocument", "UpdateDocument"}
 REWRITES = 3
@@ -71,7 +74,7 @@ def rival(times: int) -> Callable[[Json], None]:
         if left[0] == 0:
             return
         left[0] -= 1
-        last = max(int(n) for n in re.findall(r"#(\d+) · ", document["content"]))
+        last = re.findall(r"#(\d+) · ", document["content"].splitlines()[-1])[0]
         rival_line = (
             f"- #{last} · {TODAY} · ABC-9 · agent · Rival · confidence low · stakes low"
         )
@@ -373,3 +376,13 @@ def test_read_refuses_a_filter_the_log_has_not(
         url, "log", "read", "finding", "--kind", "agent", cwd=craft_checkout
     )
     assert result.returncode == 1
+
+
+def test_a_log_of_a_missing_project_exits_1(craft_checkout: Path, board: Board) -> None:
+    """A Linear project that the team does not have is named, and nothing is written."""
+    fake, url = board
+    fake.team("ABC")["projects"].remove(CLI_PROJECT)
+    result = run_craft(url, *FIND, cwd=craft_checkout)
+    assert result.returncode == 1
+    assert f"no Linear project {CLI_PROJECT}" in result.stderr
+    assert writes(fake) == []

@@ -168,13 +168,11 @@ def append(
         document = find(*where, log)
         # A rewrite first takes out this run's entry under its old number.
         lines = [line for line in document.lines if line_entry(log, line) != (n, text)]
-        held = entries(log, lines)
         if attempt == 0 and check is not None:
-            check(held)
-        n = max((int(e["n"]) for e in held), default=0) + 1
+            check(entries(log, lines))
+        n = max((int(e["n"]) for e in entries(log, lines)), default=0) + 1
         save(document, log, [*lines, f"- #{n}{SEP}{text}"])
-        same = [e for e in read(*where, log) if e["n"] == n]
-        if len(same) == 1 and log.text(same[0]) == text:
+        if [log.text(e) for e in read(*where, log) if e["n"] == n] == [text]:
             return n
     message = f"{log.title}: entry #{n} ({text}) has no number of its own"
     raise LogError(message)
@@ -186,22 +184,26 @@ def line_entry(log: Log, line: str) -> tuple[int, str] | None:
     return None if entry is None else (int(entry["n"]), log.text(entry))
 
 
+def finding(lines: list[str], n: int) -> tuple[int, Entry]:
+    """Return the index and the entry of Findings log entry `#<n>`, or refuse."""
+    for index, line in enumerate(lines):
+        entry = FINDING.parse(line)
+        if entry is not None and entry["n"] == n:
+            return index, entry
+    message = f"{FINDING.title} has no entry #{n}"
+    raise LogError(message)
+
+
 def set_status(where: tuple[str, str], n: int, status: str) -> None:
     """Rewrite the status of Findings log entry `#<n>`, and check it holds."""
     for _ in range(1 + REWRITES):
         document = find(*where, FINDING)
         lines = list(document.lines)
-        found = [(i, FINDING.parse(line)) for i, line in enumerate(lines)]
-        hit = next(((i, e) for i, e in found if e is not None and e["n"] == n), None)
-        if hit is None:
-            message = f"{FINDING.title} has no entry #{n}"
-            raise LogError(message)
-        index, entry = hit
+        index, entry = finding(lines, n)
         bullet = lines[index][: lines[index].index("#")]
         lines[index] = f"{bullet}#{n}{SEP}{FINDING.text({**entry, 'status': status})}"
         save(document, FINDING, lines)
-        after = next((e for e in read(*where, FINDING) if e["n"] == n), None)
-        if after is not None and after["status"] == status:
+        if finding(find(*where, FINDING).lines, n)[1]["status"] == status:
             return
     message = f"{FINDING.title}: entry #{n} does not hold status {status}"
     raise LogError(message)

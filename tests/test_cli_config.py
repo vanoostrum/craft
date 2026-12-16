@@ -38,7 +38,8 @@ PADDED = """# Craft config
 
 ## Standing notes
 
-* Run the checks before each push.
+* Run the checks before each
+  push.
 * The cloud agents run on Linux.
 """
 NO_NOTES = """| Key | Value |
@@ -71,7 +72,7 @@ def test_config_prints_each_key_stacks_and_notes(craft_checkout: Path) -> None:
 
 
 def test_a_padded_table_gives_the_same_json(craft_checkout: Path) -> None:
-    """A table formatted with padding, and `* ` bullets, read the same."""
+    """A padded table, and `* ` bullets that wrap, read the same."""
     write_config(craft_checkout, PADDED)
     assert config(craft_checkout) == EXPECTED
 
@@ -138,3 +139,21 @@ def test_a_bad_value_exits_1(
     assert result.returncode == 1
     assert result.stderr.startswith("craft: ")
     assert fake.mutations == []
+
+
+def test_outside_a_git_checkout_exits_1(tmp_path: Path) -> None:
+    """The CLI finds the config through git, and says when there is no checkout."""
+    result = run_craft(NO_URL, "config", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "not in a git checkout" in result.stderr
+
+
+def test_a_missing_config_key_is_named(
+    craft_checkout: Path, board: tuple[FakeLinear, str]
+) -> None:
+    """A command that needs a key the config lacks names the key."""
+    _, url = board
+    write_config(craft_checkout, NO_NOTES)
+    result = run_craft(url, "next", cwd=craft_checkout)
+    assert result.returncode == 1
+    assert "`Linear project`" in result.stderr
