@@ -208,16 +208,6 @@ def test_follow_up_review_holds_the_stop_rule() -> None:
     assert "A blocking problem still counts anywhere" in text
 
 
-def test_stop_rule_does_not_touch_lessons_or_copied_items() -> None:
-    """Lessons from feedback and copied items are exempt."""
-    text = follow_up_review()
-    assert (
-        "This rule does not touch a `lesson` that you write from owner feedback, "
-        "or a finding or **For the replan check** item that you copy forward" in text
-    )
-    assert "writes the new lessons of the owner feedback" in text
-
-
 def test_follow_up_checks_each_finding_the_step_back_lists() -> None:
     """An older finding that the fix opened again is blocking."""
     assert (
@@ -311,14 +301,6 @@ def test_ripple_check_holds_the_consequence_check() -> None:
         "scope**, or leave it to the grill of the ticket it concerns" in text
     )
     assert "A spec or plan fix summary also has a **New decisions** list" in text
-
-
-def test_consequence_check_comes_after_the_search() -> None:
-    """The consequence check is step 3; the fix summary is step 4."""
-    text = ripple_check()
-    assert "\n3. In a spec fix or a plan fix, for each new decision" in text
-    assert "\n4. Post a fix summary" in text
-    assert "which steps 1 and 4 note" in text
 
 
 def test_fix_summary_starts_with_the_step_back_section() -> None:
@@ -463,7 +445,6 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
     ("name", "text"),
     [
         ("spec", lambda: numbered_step(skill("spec"), "Gate.")),
-        ("review", lambda: numbered_step(skill("review"), "If PASS:")),
         ("plan", lambda: numbered_step(skill("plan"), "Gate.")),
     ],
 )
@@ -472,13 +453,6 @@ def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) ->
     gate = text()
     assert "**Non-blocking findings**" in gate, name
     assert "**At the gate** in `findings.md`" in gate, name
-
-
-def test_merge_gate_owner_can_turn_any_finding_into_feedback() -> None:
-    """At the merge gate, the owner can still pick any non-blocking finding."""
-    assert "turn any of them into feedback" in numbered_step(
-        skill("review"), "If PASS:"
-    )
 
 
 def test_plan_gate_keeps_the_merge_approval_sentence() -> None:

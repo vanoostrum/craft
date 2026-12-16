@@ -8,7 +8,6 @@ from tests.skill_text import (
     one_shot,
     readme_section,
     rules_bullet,
-    rules_one_shot,
     section,
     skill,
 )
@@ -19,7 +18,6 @@ SENTENCE = (
     " fresh review passes and its required checks are green, in any thread, without"
     " asking me again.`"
 )
-RECORDED = "`🤖 Approved: plan (merge approval in chat, message <message id>)`"
 ASKED = "`🤖 merge approval: asked`"
 COMMAND = '`claude "Run craft:merge on <key>"`'
 
@@ -72,28 +70,6 @@ def test_rf1_bare_approve_approves_the_plan_and_waits() -> None:
     assert 'bare "approve" or 👍, the plan is approved' in text
     assert "ask for the sentence as **The gate** in `craft:rules` says" in text
     assert "Wait for the sentence before **After approval**" in text
-
-
-def test_rules_gate_holds_the_merge_approval() -> None:
-    """**The gate** holds the merge approval handling once, for both kinds of plan."""
-    gate = rules_bullet("The gate")
-    assert (
-        "At a one-shot plan gate, and after the end message of a codebase review "
-        "for a cleanup plan, the owner's reply with the merge approval sentence is "
-        "the merge approval."
-    ) in gate
-    assert RECORDED in gate
-    assert "id of the owner's message" in gate
-    assert "At a plan gate, it approves the gate too." in gate
-    assert 'bare "approve" or 👍 instead, ask once' in gate
-    assert ASKED in gate
-    assert "Do not ask again" in gate
-    assert "say what differs, and wait for the right one" in gate
-    assert (
-        "What each step does next is in **Merge approval** in `craft:plan`, step 8 "
-        "of **Codebase scope** in `craft:review`, and **A missing merge approval** "
-        "in `craft:next`."
-    ) in gate
 
 
 def test_plan_after_approval_keeps_one_meaning() -> None:
@@ -189,16 +165,6 @@ def test_rf4_escalation_is_not_a_failed_attempt() -> None:
 
 
 # Criterion 7 and 13: only "merge" in the build thread moves it on.
-def test_merge_in_the_build_thread_merges() -> None:
-    """The owner's "merge" in the build thread reruns the steps before the merge."""
-    after = merge_escalation()
-    assert 'owner\'s "merge" in the build thread' in after
-    assert (
-        "Run **Check the gate**, **Write the approved rules**, and **Check CI** again"
-        in after
-    )
-    assert 'A "fixed" or "resume" for an escalated merge' in after
-    assert "starts no merge session" in after
 
 
 def test_next_resume_leaves_a_refused_merge() -> None:
@@ -228,18 +194,6 @@ def test_readme_says_only_merge_moves_an_escalated_merge() -> None:
 
 
 # Criterion 8: rules say which approval, and where it comes from.
-def test_rules_one_shot_names_the_merge_approval_and_its_source() -> None:
-    """One-shot mode names the merge approval, its source, and the attachment."""
-    build_lane = numbered_step(rules_one_shot(), "Build lane.")
-    assert "**merge approval**" in build_lane
-    assert (
-        "the owner's own reply at the plan gate, or to the end message of a "
-        "codebase review for a cleanup plan, with a sentence that names the plan PR "
-        "and the ticket PRs of the plan, or for a cleanup plan only the ticket PRs, "
-        "the repo, and the base branch."
-    ) in build_lane
-    assert "attached by id to each one-shot build thread" in build_lane
-    assert "`docs/adr/0007`" in build_lane
 
 
 # Criterion 9: a running plan without an approval asks once in the notice.

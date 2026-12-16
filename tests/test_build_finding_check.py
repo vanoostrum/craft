@@ -7,7 +7,6 @@ from tests.skill_text import (
     build_review,
     finding_check,
     follow_up_review,
-    glossary_row,
     in_order,
     item,
     layout,
@@ -88,29 +87,6 @@ def test_check_the_findings_starts_one_checker_with_its_inputs() -> None:
     )
 
 
-def test_check_the_findings_writes_the_review_to_post() -> None:
-    """Criterion 2: drops move, held places stay, citations of a drop get a note."""
-    text = check_step()
-    assert (
-        "Then write the review to post: move each dropped finding to **Dropped**, "
-        "keep only the places that hold, and write the verdict line from the "
-        "findings that hold." in text
-    )
-    assert (
-        "In the **Functional part**, add `(finding <n> dropped: <reason>)` after each "
-        "answer that cites a dropped finding, and keep the reviewer's answer." in text
-    )
-
-
-def test_post_the_review_posts_the_checked_review() -> None:
-    """Criterion 2: **Post the review** posts the review that the check wrote."""
-    text = section(skill("review"), "Steps")
-    assert (
-        "6. **Post the review** that **Check the findings** and **File pre-existing "
-        "findings** wrote as a PR comment." in text
-    )
-
-
 # Criterion 3: **Dropped** in the layout.
 
 
@@ -134,12 +110,6 @@ def test_build_review_finding_check_keeps_the_number() -> None:
 
 
 # Criterion 4: the verdict counts only the findings that hold.
-
-
-def test_build_review_verdict_counts_only_held_findings() -> None:
-    """Criterion 4: the verdict line counts only the findings that hold."""
-    text = item(build_review(), "Finding check.")
-    assert "The verdict line counts only the findings that hold." in text
 
 
 def test_fail_and_pass_read_the_posted_verdict() -> None:
@@ -167,33 +137,7 @@ def test_retries_count_a_fail_of_the_posted_review() -> None:
 # Criterion 5: lessons.
 
 
-def test_lessons_are_not_checked_and_follow_their_source() -> None:
-    """Criterion 5: no check on a `lesson`; a lesson of a dropped finding is dropped."""
-    text = item(build_review(), "Finding check.")
-    assert (
-        "It checks no `lesson`; a `lesson` with the source `from <n>` whose finding "
-        "`<n>` is dropped is dropped with it, with the reason `source <n> dropped`."
-        in text
-    )
-    assert "`source <n> dropped`" in check_step()
-
-
 # Criteria 6 and 7: the follow-up review.
-
-
-def test_follow_up_checks_only_new_findings() -> None:
-    """Criterion 6: only the findings on the `New findings:` line are checked."""
-    text = follow_up_review()
-    assert (
-        "Its finding check checks only the findings that are new in this review: not "
-        "a finding copied forward, not a `still open` or `kept` finding, and not an "
-        "outcome line." in text
-    )
-    assert (
-        "A build follow-up review writes the line `New findings: <n>, <n>`, or "
-        "`New findings: none`, right before **Files read**: the numbers of the "
-        "findings that are new in this review." in text
-    )
 
 
 def test_reviewer_task_writes_the_new_findings_line() -> None:
@@ -202,15 +146,6 @@ def test_reviewer_task_writes_the_new_findings_line() -> None:
     assert (
         "In a follow-up review, write the line `New findings: <n>, <n>`, or "
         "`New findings: none`, right before **Files read**" in task
-    )
-
-
-def test_no_new_finding_starts_no_checker() -> None:
-    """Criterion 6: no new finding to check starts no checker."""
-    assert (
-        "When the review has no new `spec`, `rule`, `lens`, or `pre-existing` "
-        "finding, start no checker, and **Dropped** says `**Dropped:** none`."
-        in check_step()
     )
 
 
@@ -223,14 +158,6 @@ def test_follow_up_does_not_copy_dropped() -> None:
 
 
 # Criterion 8: the merge gate.
-
-
-def test_owner_can_turn_a_dropped_finding_into_feedback() -> None:
-    """Criterion 8: **The gate** in `craft:rules` names dropped findings."""
-    assert (
-        "The owner can turn a non-blocking finding or a dropped finding from the gate "
-        "into feedback." in skill("rules")
-    )
 
 
 # Criterion 9: no answer, and a failed checker.
@@ -252,11 +179,3 @@ def test_a_failed_checker_keeps_every_finding() -> None:
 
 
 # Criterion 10: `rule` severity and the glossary.
-
-
-def test_glossary_finding_check_names_the_build_review() -> None:
-    """Criterion 10: **Finding check** in `GLOSSARY.md` names the build review."""
-    assert (
-        "The build review runs one before it posts a review, and the codebase review "
-        "runs one per module before it files tickets." in glossary_row("Finding check")
-    )

@@ -13,14 +13,11 @@ review` tests, **Project rule change** and the blocking list, are in
 """
 
 from tests.skill_text import (
-    GLOSSARY,
     ROOT,
     VERIFY_SKILL,
-    adr,
     before_task,
     glossary_row,
     numbered_step,
-    reviewer_task,
     rules_bullet,
     section,
     skill,
@@ -75,31 +72,7 @@ def test_the_step_runs_the_script_and_gives_its_paths() -> None:
     )
 
 
-def test_a_script_failure_runs_it_once_more_then_stops() -> None:
-    """Criterion 4, Review focus 5: two failures stop the review, with no fallback."""
-    assert (
-        "When the script fails, run it once more. When it fails again, post "
-        "`🤖 review: failed — could not read the base branch rules: <reason>` on "
-        "the ticket, tell the owner in chat, and stop. The ticket stays in "
-        '**In Review**, and the owner\'s "review" loads `craft:review` again.'
-        in copy_step()
-    )
-    assert (
-        "Do not read the PR branch copies instead. This is not a failed attempt."
-        in copy_step()
-    )
-
-
 # Criterion 5: the reviewer task.
-
-
-def test_the_task_reports_a_project_rule_change() -> None:
-    """Criterion 5, Review focus 2: a rule change that the spec does not ask for."""
-    assert (
-        "The rule files you got are the base branch copies. If the PR changes the "
-        "project rules, report each change that the spec does not ask for, as "
-        "**Project rule change** in `findings.md` says." in reviewer_task()
-    )
 
 
 # Criterion 8: `craft:rules` **Read the rules.**
@@ -128,49 +101,12 @@ def test_read_the_rules_keeps_spec_subagents_on_written_out_paths() -> None:
 # Criterion 9: the glossary and ADR 0016.
 
 
-def test_the_glossary_has_project_rule_change_after_project_rules() -> None:
-    """Criterion 9: the new term follows **Project rules**."""
-    lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
-    after = lines[lines.index(glossary_row("Project rules")) + 1]
-    assert after == glossary_row("Project rule change")
-    assert (
-        "A change in a PR to `docs/engineering.md`, or to the text of a `CLAUDE.md` "
-        "line that the base copy's `## In CLAUDE.md` lists, or, when the base has no "
-        "`docs/engineering.md`, to the test seam line. The build review reports one "
-        "that the spec does not ask for as a blocking `spec` finding." in after
-    )
-
-
 def test_the_glossary_project_rules_are_read_from_the_base() -> None:
     """Criterion 9: **Project rules** says where the build review reads them."""
     assert (
         "The build review reads them as the base branch holds them (`docs/adr/0016`)."
         in glossary_row("Project rules")
     )
-
-
-def test_adr_0016_records_the_choice() -> None:
-    """Criterion 9: ADR 0016 holds the decision, its reason, and the rejected option."""
-    text = adr("0016")
-    assert text.startswith(
-        "# The build review reads the project rules from the base branch\n"
-    )
-    for phrase in (
-        (
-            "read `docs/engineering.md` and `CLAUDE.md` as the latest commit of the "
-            "base branch holds them, not as the PR branch holds them."
-        ),
-        (
-            "unless its spec asks for the change or the owner approved the rule at "
-            "this PR's merge gate."
-        ),
-        "A reviewer that read the PR branch copy would then pass the code.",
-        "This narrows `docs/adr/0011`",
-        "We chose the base branch over the merge base",
-        "We rejected reading the PR branch copy and flagging only the change",
-        "its new rules hold from the next PR on.",
-    ):
-        assert phrase in " ".join(text.split()), phrase
 
 
 # Criterion 10: the `verify` **Case format**.

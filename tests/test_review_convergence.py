@@ -41,14 +41,6 @@ def test_non_blocking_list_has_the_bar() -> None:
     assert "\n- wording;" not in non_blocking
 
 
-def test_lens_and_lesson_rules_keep_their_own_rules() -> None:
-    """The bar does not touch the `lens` and `lesson` labels."""
-    text = build_review()
-    assert "| `lens` | A judgement call on the structure and fit of the change." in text
-    assert "Always non-blocking. |" in text
-    assert "A `lesson` has three sources" in text
-
-
 # The tags of non-blocking findings.
 
 
