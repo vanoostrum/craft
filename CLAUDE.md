@@ -7,6 +7,7 @@
 | Path | What |
 |---|---|
 | `plugins/craft/` | The plugin: step skills, hooks, and scripts. This is the product. |
+| `plugins/craft/cli/` | The `craft` CLI: `craft.py` and its modules, Python 3.12 with the standard library only. A skill runs `python3 <craft>/cli/craft.py <command>` (`docs/adr/0018`). |
 | `.claude-plugin/marketplace.json` | The marketplace that projects install craft and pstack from. |
 | `plugins/craft/evals/` | The smoke suite: `claude plugin eval` cases that run the plugin in a real session. |
 | `plugins/craft/reviewer-evals/` | The reviewer set: `claude plugin eval` cases that score `craft:review`. The CI job `reviewer-cases` runs them before a release (`docs/adr/0015`). |

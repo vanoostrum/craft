@@ -15,40 +15,28 @@ run. When the fetch or a read fails, it prints the git error on stderr, writes
 no copy, and exits 1.
 """
 
-import subprocess
 import sys
 from pathlib import Path
+
+# The `craft` CLI runs git the same way: one runner for both.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "cli"))
+from repo import GitError, git
 
 FILES = (Path("docs") / "engineering.md", Path("CLAUDE.md"))
 # The arguments, in order.
 ARGS = ("BASE", "OUT")
 
 
-class GitError(Exception):
-    """A git command failed; the message is its error output."""
-
-
-def git(*args: str) -> str:
-    """Run git in the current folder and return its output."""
-    result = subprocess.run(  # noqa: S603 - runs git with fixed commands.
-        ["git", *args],  # noqa: S607 - git is on PATH in every session.
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise GitError(result.stderr.strip() or f"git {' '.join(args)} failed")
-    return result.stdout
-
-
 def base_files(base: str) -> tuple[str, dict[Path, str | None]]:
     """Fetch `base`, and return its commit and the text of each file, or None."""
     git("fetch", "--quiet", "origin", f"refs/heads/{base}")
-    sha = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
+    sha = git("rev-parse", "--verify", "FETCH_HEAD^{commit}")
     texts: dict[Path, str | None] = {}
     for path in FILES:
-        found = git("ls-tree", "--name-only", sha, "--", path.as_posix()).strip()
-        texts[path] = git("show", f"{sha}:{path.as_posix()}") if found else None
+        found = git("ls-tree", "--name-only", sha, "--", path.as_posix())
+        texts[path] = (
+            git("show", f"{sha}:{path.as_posix()}", strip=False) if found else None
+        )
     return sha, texts
 
 

@@ -43,12 +43,13 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import NamedTuple
 
+# The `craft` CLI reads `Stacks` the same way: one parser for both.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "cli"))
+from config import CONFIG, parse_stacks
+
 LIMIT = 8000
 ROOT = "/"
 FILES = " (files)"
-CONFIG = Path(".claude") / "craft.md"
-STACKS_ROW = re.compile(r"^\|[ \t]*Stacks[ \t]*\|(.*)\|[ \t]*$", re.MULTILINE)
-STACKS_PAIR = re.compile(r"`([^`]+)`\s*→\s*`([^`]+)`")
 PACKED_NAME = re.compile(r"^(.*) \(files (.+) to (.+)\)$")
 # Lock files that tools write: no reviewer reads them.
 LOCK_FILES = frozenset(
@@ -160,12 +161,6 @@ class Module:
 def read_stacks() -> dict[str, str]:
     """Return each `Stacks` path of the repo's config with its profile."""
     return parse_stacks(CONFIG.read_text(encoding="utf-8")) if CONFIG.is_file() else {}
-
-
-def parse_stacks(config: str) -> dict[str, str]:
-    """Return each `Stacks` path with its profile; empty for `none` or no key."""
-    row = STACKS_ROW.search(config)
-    return dict(STACKS_PAIR.findall(row.group(1))) if row else {}
 
 
 def text_files() -> list[File]:
