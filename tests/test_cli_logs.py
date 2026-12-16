@@ -66,7 +66,11 @@ def writes(fake: FakeLinear) -> list[str]:
     return [m for m in fake.mutations if m in WRITES]
 
 
-def rival(times: int) -> Callable[[Json], None]:
+RIVAL_DECISION = "ABC-9 · agent · Rival · confidence low · stakes low"
+RIVAL_FINDING = "PR 9 · open · lens · Rival"
+
+
+def rival(times: int, fields: str = RIVAL_DECISION) -> Callable[[Json], None]:
     """Return a hook that adds an entry with the CLI's new number, `times` times."""
     left = [times]
 
@@ -75,10 +79,7 @@ def rival(times: int) -> Callable[[Json], None]:
             return
         left[0] -= 1
         last = re.findall(r"#(\d+) · ", document["content"].splitlines()[-1])[0]
-        rival_line = (
-            f"- #{last} · {TODAY} · ABC-9 · agent · Rival · confidence low · stakes low"
-        )
-        document["content"] += "\n" + rival_line
+        document["content"] += f"\n- #{last} · {TODAY} · {fields}"
 
     return hook
 
@@ -94,7 +95,7 @@ def test_decision_creates_the_log_with_entry_1(
     line = (
         f"- #1 · {TODAY} · ABC-7 · agent · Use argparse · confidence high · stakes low"
     )
-    assert log(fake, "Decision log") == line
+    assert log(fake, "Decision log") == FakeLinear.stored(line)
     assert fake.documents[0]["project"] == CLI_PROJECT
 
 
@@ -175,10 +176,8 @@ def test_finding_creates_the_log_with_an_open_entry(
     result = run_craft(url, *FIND, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #1\n"
-    assert (
-        log(fake, "Findings log")
-        == f"- #1 · {TODAY} · PR 12 · open · lens · Dup in a.py"
-    )
+    line = f"- #1 · {TODAY} · PR 12 · open · lens · Dup in a.py"
+    assert log(fake, "Findings log") == FakeLinear.stored(line)
 
 
 def test_a_status_change_keeps_every_other_line(
@@ -192,7 +191,7 @@ def test_a_status_change_keeps_every_other_line(
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #2: fixed\n"
     expected = FINDINGS.replace("review · open ·", "review · fixed ·").rstrip("\n")
-    assert log(fake, "Findings log") == expected
+    assert log(fake, "Findings log") == FakeLinear.stored(expected)
 
 
 @pytest.mark.parametrize(
@@ -335,7 +334,7 @@ def test_reads_and_writes_use_the_oldest_of_two_logs(
     assert [e["n"] for e in read_log(url, craft_checkout, "finding")] == [1, 2]
     result = run_craft(url, *FIND, cwd=craft_checkout)
     assert result.stdout == "Findings log #3\n"
-    assert log(fake, "Findings log").endswith("· PR 12 · open · lens · Dup in a.py")
+    assert read_log(url, craft_checkout, "finding")[-1]["what"] == "Dup in a.py"
     assert newer["content"].startswith("- #9")
     assert "Dup in a.py" not in newer["content"]
 
@@ -386,3 +385,50 @@ def test_a_log_of_a_missing_project_exits_1(craft_checkout: Path, board: Board) 
     assert result.returncode == 1
     assert f"no Linear project {CLI_PROJECT}" in result.stderr
     assert writes(fake) == []
+
+
+# A finding whose fields Linear rewrites: a URL, a file name, `_x_`, and one backtick.
+PR_URL = "https://github.com/owner/abc/pull/12"
+REWRITTEN = ("log", "finding", "--source", PR_URL, "--label", "lens")
+WHAT = "Dup in a.py and _b_ with one ` tick"
+
+
+def test_an_entry_that_linear_rewrites_is_written_once(
+    craft_checkout: Path, board: Board
+) -> None:
+    """An entry passes the check after Linear links and escapes its fields."""
+    fake, url = board
+    result = run_craft(url, *REWRITTEN, "--what", WHAT, cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "Findings log #1\n"
+    assert f"[{PR_URL}](<{PR_URL}>)" in log(fake, "Findings log")
+    assert len(writes(fake)) == 1
+
+
+def test_a_read_takes_out_linear_s_links_and_escapes(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A read gives the URL and the file name back, and `--ticket` matches the URL."""
+    _, url = board
+    run_craft(url, *REWRITTEN, "--what", WHAT, cwd=craft_checkout)
+    held = read_log(url, craft_checkout, "finding", "--ticket", PR_URL)
+    assert [(e["source"], e["what"]) for e in held] == [
+        (PR_URL, "Dup in a.py and *b* with one ` tick")
+    ]
+
+
+def test_a_rewritten_entry_is_renumbered_once(
+    craft_checkout: Path, board: Board
+) -> None:
+    """After a rival takes its number, the rewritten entry has one copy, renumbered."""
+    fake, url = board
+    fake.after_document_write.append(rival(1, RIVAL_FINDING))
+    result = run_craft(url, *REWRITTEN, "--what", WHAT, cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "Findings log #2\n"
+    assert log(fake, "Findings log").count(PR_URL) == 2  # noqa: PLR2004 - one link, its text and its target.
+    result = run_craft(
+        url, "log", "finding", "--entry", "2", "--status", "fixed", cwd=craft_checkout
+    )
+    assert result.returncode == 0, result.stderr
+    assert read_log(url, craft_checkout, "finding", "--status", "fixed")[0]["n"] == 2  # noqa: PLR2004 - the renumbered entry.

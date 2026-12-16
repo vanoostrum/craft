@@ -6,6 +6,12 @@ Each entry is one bullet `- #<n> · <date> · ...`, in the formats of
 when its entry is missing or another entry has its number, it renumbers and
 writes again, up to REWRITES times. A status change checks its entry the same
 way.
+
+Linear rewrites Markdown when it stores a document: it turns a URL or a file
+name such as `a.py` into a link, escapes some characters, turns `_x_` into
+`*x*`, and writes `* ` bullets. A read takes the links and the escapes out of
+each field, and a check compares entries by `same()`, which also ignores the
+emphasis marks.
 """
 
 import re
@@ -18,6 +24,10 @@ from linear import gql
 
 SEP = " · "
 ENTRY = re.compile(r"^\s*[-*] #(\d+) · (.*)$")
+LINK = re.compile(r"\[([^\]]*)\]\(<?[^)>]*>?\)")
+ESCAPE = re.compile(r"\\(.)")
+# The marks that Linear may add, drop, or swap in stored text.
+MARKS = re.compile(r"[*_\\\s]")
 REWRITES = 3
 LEVELS = ("low", "medium", "high")
 KINDS = ("answer", "agent", "criterion", "overturned", "merge approval")
@@ -54,7 +64,7 @@ class Log:
         match = ENTRY.match(line)
         if match is None:
             return None
-        parts = match.group(2).split(SEP)
+        parts = [plain(part) for part in match.group(2).split(SEP)]
         if len(parts) != 1 + len(self.fields):
             return None
         entry: Entry = {"n": int(match.group(1)), "date": parts[0]}
@@ -79,6 +89,16 @@ DECISION = Log(
 )
 FINDING = Log("Findings log", ("source", "status", "label", "what"))
 LOGS = {"decision": DECISION, "finding": FINDING}
+
+
+def plain(text: str) -> str:
+    """Return a field as written, without the links and escapes Linear adds."""
+    return ESCAPE.sub(r"\1", LINK.sub(r"\1", text))
+
+
+def same(one: str, other: str) -> bool:
+    """Return whether two entry texts match, apart from Linear's rewrites."""
+    return MARKS.sub("", plain(one)) == MARKS.sub("", plain(other))
 
 
 def check_fields(values: dict[str, str]) -> None:
@@ -167,21 +187,22 @@ def append(
     for attempt in range(1 + REWRITES):
         document = find(*where, log)
         # A rewrite first takes out this run's entry under its old number.
-        lines = [line for line in document.lines if line_entry(log, line) != (n, text)]
+        lines = [line for line in document.lines if not ours(log, line, n, text)]
         if attempt == 0 and check is not None:
             check(entries(log, lines))
         n = max((int(e["n"]) for e in entries(log, lines)), default=0) + 1
         save(document, log, [*lines, f"- #{n}{SEP}{text}"])
-        if [log.text(e) for e in read(*where, log) if e["n"] == n] == [text]:
+        held = [log.text(e) for e in read(*where, log) if e["n"] == n]
+        if len(held) == 1 and same(held[0], text):
             return n
     message = f"{log.title}: entry #{n} ({text}) has no number of its own"
     raise LogError(message)
 
 
-def line_entry(log: Log, line: str) -> tuple[int, str] | None:
-    """Return the number and the text of an entry line, or None."""
+def ours(log: Log, line: str, n: int, text: str) -> bool:
+    """Return whether a line is entry `#<n>` with this text."""
     entry = log.parse(line)
-    return None if entry is None else (int(entry["n"]), log.text(entry))
+    return entry is not None and int(entry["n"]) == n and same(log.text(entry), text)
 
 
 def finding(lines: list[str], n: int) -> tuple[int, Entry]:

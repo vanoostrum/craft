@@ -5,7 +5,6 @@ The fake Linear of `tests/cli_fakes.py` stands in for Linear, so the tests can
 read what the script made.
 """
 
-import os
 import subprocess
 from http import HTTPStatus
 from typing import Any
@@ -15,6 +14,7 @@ from tests.skill_text import (
     LINEAR_TEAM,
     README,
     SKILLS,
+    linear_env,
     numbered_step,
     rules_bullet,
     run_python,
@@ -28,11 +28,7 @@ def run(
     url: str, *args: str, key: str | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run the script against the fake Linear."""
-    env = {k: v for k, v in os.environ.items() if k != "LINEAR_API_KEY"}
-    env["LINEAR_API_URL"] = url
-    if key is not None:
-        env["LINEAR_API_KEY"] = key
-    return run_python(LINEAR_TEAM, *args, env=env)
+    return run_python(LINEAR_TEAM, *args, env=linear_env(url, key))
 
 
 def started_order(team: dict[str, Any]) -> list[str]:

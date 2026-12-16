@@ -14,7 +14,6 @@ The CLI checks every value itself, after parsing, and exits 1 on a bad one.
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +22,7 @@ from typing import Any
 import config
 import logs
 from linear import LinearError, gql
+from repo import GitError, git, has_ref
 
 TODO = "Todo"
 BUILDING = "Building"
@@ -101,28 +101,6 @@ def slug(title: str) -> str:
     return words[:SLUG_LENGTH].strip("-") or "ticket"
 
 
-def git(*args: str) -> str:
-    """Run git here; return its output, or fail with git's message."""
-    done = subprocess.run(  # noqa: S603 - git with the CLI's own arguments.
-        ["git", *args],  # noqa: S607 - git is on PATH in every session.
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if done.returncode != 0:
-        raise CliError(done.stderr.strip() or f"git {args[0]} failed")
-    return done.stdout.strip()
-
-
-def has_ref(ref: str) -> bool:
-    """Return whether the checkout has this ref."""
-    try:
-        git("rev-parse", "--verify", "--quiet", ref)
-    except CliError:
-        return False
-    return True
-
-
 def check_out(branch: str, base: str) -> None:
     """Check out the ticket branch, or create it from the latest base branch."""
     git("fetch", "origin")
@@ -189,7 +167,7 @@ def cmd_start(args: argparse.Namespace) -> None:
     branch = f"{ticket['identifier'].lower()}/{slug(ticket['title'])}"
     try:
         check_out(branch, config.value(cfg, "Base branch"))
-    except CliError as error:
+    except GitError as error:
         move(ticket, TODO)
         message = f"{ticket['identifier']} is back in {TODO}: {error}"
         raise CliError(message) from error

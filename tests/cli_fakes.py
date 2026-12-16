@@ -9,6 +9,7 @@ on a local port, and its `board` fixture adds the team of the CLI tests.
 """
 
 import json
+import re
 import threading
 from collections.abc import Callable, Iterator
 from http import HTTPStatus
@@ -43,6 +44,13 @@ CRAFT_STATES = {
     "Canceled": "canceled",
     "Duplicate": "duplicate",
 }
+# Linear turns a URL, or a word that looks like a host such as `a.py`, into a
+# link when it stores a document.
+LINKED = re.compile(
+    r"(?<![\[<(/\w.])(https?://[^\s)>\]]+|[\w-]+\.(?:py|md|com)\b)(?![\]>(])"
+)
+EMPHASIS = re.compile(r"(?<!\w)_([^_\s][^_]*?)_(?!\w)")
+UNESCAPED_TICK = re.compile(r"(?<!\\)`")
 # Linear's names of the priority numbers.
 PRIORITY_LABELS = {0: "No priority", 1: "Urgent", 2: "High", 3: "Medium", 4: "Low"}
 
@@ -137,6 +145,27 @@ class FakeLinear:
         }
         self.documents.append(document)
         return document
+
+    @staticmethod
+    def stored(content: str) -> str:
+        """Return content as Linear stores it, with the rewrites seen in real logs.
+
+        `- ` bullets become `* `, URLs and host-like words become links, `_x_`
+        becomes `*x*`, and a line with an odd number of backticks gets them
+        escaped. A second store changes nothing more.
+        """
+        lines = []
+        for line in content.split("\n"):
+            text = re.sub(r"^(\s*)- ", r"\1* ", line)
+            text = LINKED.sub(
+                lambda m: f"[{m[1]}](<{m[1] if '://' in m[1] else 'http://' + m[1]}>)",
+                text,
+            )
+            text = EMPHASIS.sub(r"*\1*", text)
+            if len(UNESCAPED_TICK.findall(text)) % 2:
+                text = UNESCAPED_TICK.sub(r"\`", text)
+            lines.append(text)
+        return "\n".join(lines)
 
     def handle(self, operation: str, variables: Json) -> Reply:
         """Run one named operation and return its GraphQL response."""
@@ -301,14 +330,15 @@ class FakeLinear:
         given = variables["input"]
         project = given["projectId"].removeprefix("project-")
         created = f"2026-12-31T00:00:{len(self.documents):02d}Z"
-        document = self.add_document(given["title"], given["content"], project, created)
+        content = self.stored(given["content"])
+        document = self.add_document(given["title"], content, project, created)
         self.wrote(document)
         return {"data": {"documentCreate": {"success": True}}}
 
     def op_UpdateDocument(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """Replace the content of a document, given by its id."""
         document = next(d for d in self.documents if d["id"] == variables["id"])
-        document["content"] = variables["input"]["content"]
+        document["content"] = self.stored(variables["input"]["content"])
         self.wrote(document)
         return {"data": {"documentUpdate": {"success": True}}}
 

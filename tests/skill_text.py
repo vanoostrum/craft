@@ -135,6 +135,15 @@ def run_python(  # noqa: PLR0913 - one argument per option of `subprocess.run`.
     )
 
 
+def linear_env(url: str, key: str | None = None) -> dict[str, str]:
+    """Return this environment pointed at the Linear at `url`, with `key` if given."""
+    env = {k: v for k, v in os.environ.items() if k != "LINEAR_API_KEY"}
+    env["LINEAR_API_URL"] = url
+    if key is not None:
+        env["LINEAR_API_KEY"] = key
+    return env
+
+
 def run_craft(
     url: str,
     *args: str,
@@ -142,9 +151,7 @@ def run_craft(
     input: str | None = None,  # noqa: A002 - the name of the `subprocess.run` option.
 ) -> subprocess.CompletedProcess[str]:
     """Run the `craft` CLI in `cwd` against the Linear at `url`."""
-    env = {k: v for k, v in os.environ.items() if k != "LINEAR_API_KEY"}
-    env["LINEAR_API_URL"] = url
-    return run_python(CRAFT_CLI, *args, cwd=cwd, env=env, input=input)
+    return run_python(CRAFT_CLI, *args, cwd=cwd, env=linear_env(url), input=input)
 
 
 def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path, Path]:

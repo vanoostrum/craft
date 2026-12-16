@@ -2,8 +2,9 @@
 """The project's craft config: `.claude/craft.md` at the root of the checkout."""
 
 import re
-import subprocess
 from pathlib import Path
+
+from repo import GitError, git
 
 CONFIG = Path(".claude") / "craft.md"
 STACKS_ROW = re.compile(r"^\|[ \t]*Stacks[ \t]*\|(.*)\|[ \t]*$", re.MULTILINE)
@@ -28,16 +29,11 @@ def parse_stacks(config: str) -> dict[str, str]:
 
 def root() -> Path:
     """Return the root of the git checkout that holds the working directory."""
-    found = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 - git is on PATH in every session.
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if found.returncode != 0:
-        message = f"not in a git checkout: {found.stderr.strip()}"
-        raise ConfigError(message)
-    return Path(found.stdout.strip())
+    try:
+        return Path(git("rev-parse", "--show-toplevel"))
+    except GitError as error:
+        message = f"not in a git checkout: {error}"
+        raise ConfigError(message) from error
 
 
 def table(text: str) -> dict[str, str]:
