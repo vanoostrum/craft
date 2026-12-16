@@ -8,10 +8,14 @@ has a network secret for `api.linear.app`. In a terminal, set `LINEAR_API_KEY`.
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from typing import Any
 
+# A backslash that Linear puts before ASCII punctuation, the characters that
+# Markdown can escape.
+ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
 URL = os.environ.get("LINEAR_API_URL", "https://api.linear.app/graphql")
 # The cloud proxy replaces this value with the real key.
 PLACEHOLDER_KEY = "set-by-the-cloud-proxy"
@@ -65,3 +69,8 @@ def gql(query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
     if errors:
         raise LinearError(error_message(errors))
     return out["data"]
+
+
+def unescape(text: str) -> str:
+    """Return stored text without the Markdown escapes that Linear adds."""
+    return ESCAPED.sub(r"\1", text)

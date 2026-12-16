@@ -432,3 +432,34 @@ def test_a_rewritten_entry_is_renumbered_once(
     )
     assert result.returncode == 0, result.stderr
     assert read_log(url, craft_checkout, "finding", "--status", "fixed")[0]["n"] == 2  # noqa: PLR2004 - the renumbered entry.
+
+
+# A field with a link that the writer typed, and a field with backslashes.
+TYPED_LINK = f"Dup, see [the PR]({PR_URL})"
+BACKSLASHES = r"Path C:\tmp\x in a test"
+
+
+def test_a_status_change_keeps_a_link_that_the_writer_typed(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A status change keeps the target of a typed link; a read gives the link back."""
+    fake, url = board
+    run_craft(url, *FIND[:-1], TYPED_LINK, cwd=craft_checkout)
+    result = run_craft(
+        url, "log", "finding", "--entry", "1", "--status", "fixed", cwd=craft_checkout
+    )
+    assert result.returncode == 0, result.stderr
+    line = f"- #1 · {TODAY} · PR 12 · fixed · lens · {TYPED_LINK}"
+    assert log(fake, "Findings log") == FakeLinear.stored(line)
+    held = read_log(url, craft_checkout, "finding", "--status", "fixed")
+    assert [e["what"] for e in held] == [TYPED_LINK]
+
+
+def test_a_backslash_in_a_field_reads_back(craft_checkout: Path, board: Board) -> None:
+    """A backslash before a letter is no escape: a read gives the field as written."""
+    _, url = board
+    result = run_craft(url, *FIND[:-1], BACKSLASHES, cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert [e["what"] for e in read_log(url, craft_checkout, "finding")] == [
+        BACKSLASHES
+    ]

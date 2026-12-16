@@ -9,9 +9,9 @@ way.
 
 Linear rewrites Markdown when it stores a document: it turns a URL or a file
 name such as `a.py` into a link, escapes some characters, turns `_x_` into
-`*x*`, and writes `* ` bullets. A read takes the links and the escapes out of
-each field, and a check compares entries by `same()`, which also ignores the
-emphasis marks.
+`*x*`, and writes `* ` bullets. A read takes Linear's own links and its
+escapes out of each field, and keeps a link that the writer typed. A check
+compares entries by `same()`, which also ignores the emphasis marks.
 """
 
 import re
@@ -20,12 +20,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from linear import gql
+from linear import gql, unescape
 
 SEP = " · "
 ENTRY = re.compile(r"^\s*[-*] #(\d+) · (.*)$")
-LINK = re.compile(r"\[([^\]]*)\]\(<?[^)>]*>?\)")
-ESCAPE = re.compile(r"\\(.)")
+# A Markdown link, with or without `<>` around its target.
+LINK = re.compile(r"\[([^\]]*)\]\(<?([^)>]*)>?\)")
+# The schemes that Linear puts before a URL or a host-like word that it links.
+SCHEMES = re.compile(r"^(?:https?://|mailto:)")
 # The marks that Linear may add, drop, or swap in stored text.
 MARKS = re.compile(r"[*_\\\s]")
 REWRITES = 3
@@ -92,8 +94,20 @@ LOGS = {"decision": DECISION, "finding": FINDING}
 
 
 def plain(text: str) -> str:
-    """Return a field as written, without the links and escapes Linear adds."""
-    return ESCAPE.sub(r"\1", LINK.sub(r"\1", text))
+    """Return a field as written, without the links and escapes Linear adds.
+
+    Linear links a URL or a host-like word to itself. A link to another target
+    is the writer's, and stays, without `<>` around its target.
+    """
+    return unescape(LINK.sub(unlink, text))
+
+
+def unlink(link: re.Match[str]) -> str:
+    """Return a link's text when Linear made the link, else the link."""
+    text, target = str(link[1]), str(link[2])
+    if SCHEMES.sub("", target) in {text, SCHEMES.sub("", text)}:
+        return text
+    return f"[{text}]({target})"
 
 
 def same(one: str, other: str) -> bool:
