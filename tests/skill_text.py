@@ -26,23 +26,9 @@ CLAUDE_MD = ROOT / "CLAUDE.md"
 PROJECT_RULES = ROOT / "docs" / "engineering.md"
 PYPROJECT = ROOT / "pyproject.toml"
 PROFILES = RULES / "profiles"
-TEMPLATE = PROFILES / "_template.md"
 # The stack profiles; a file whose name starts with `_` is a template.
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
-FASTAPI = PROFILES / "python-fastapi.md"
-NEXTJS = PROFILES / "nextjs.md"
-NESTJS = PROFILES / "nestjs.md"
 SWIFT_IOS = PROFILES / "swift-ios.md"
-KOTLIN_ANDROID = PROFILES / "kotlin-android.md"
-# The sections of a stack profile, in order, as `_template.md` has them.
-PROFILE_SECTIONS = [
-    "Structure",
-    "Naming",
-    "Libraries",
-    "Error handling",
-    "Metrics",
-    "Sources",
-]
 # The reviewer set and the `verify` skill, relative to a repo root (docs/adr/0015).
 REVIEWER_EVALS = Path("plugins") / "craft" / "reviewer-evals"
 PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
@@ -86,8 +72,6 @@ RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 # The stack names that the profiles name, and no other rule text names.
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
-# A bullet of `## Sources` in a stack profile, and its short name.
-SOURCE_ENTRY = re.compile(r"(.+?): \[.+?\]\((https://\S+)\)")
 
 
 def git(repo: Path, *args: str, date: str | None = None) -> str:
@@ -553,42 +537,9 @@ def bullet_names(text: str) -> list[str]:
     return [match.group(1) for match in RULE_NAME.finditer(text)]
 
 
-def shared_rule_names() -> list[str]:
-    """Return the bold names of the rules in `engineering.md`, in order."""
-    return bullet_names(section(SHARED.read_text(encoding="utf-8"), "Rules"))
-
-
-def has_profile_sections(text: str) -> bool:
-    """Return whether `text` holds each section of a stack profile, in order."""
-    return in_order(text, [f"\n## {name}\n" for name in PROFILE_SECTIONS])
-
-
 def text_of(path: Path) -> str:
     """Return the text of a profile file."""
     return path.read_text(encoding="utf-8")
-
-
-def profile_rule(path: Path, name: str) -> str:
-    """Return the text of one rule of a profile after its bold name."""
-    return bullet(text_of(path), name).strip()
-
-
-def source_entries(text: str) -> list[tuple[str, str]]:
-    """Return the short name and the URL of each `## Sources` bullet of a profile."""
-    items = list_items(section(text, "Sources"))
-    matches = (SOURCE_ENTRY.fullmatch(entry) for entry in items)
-    return [(m.group(1), m.group(2)) for m in matches if m]
-
-
-def source_names(text: str) -> list[str]:
-    """Return the short names that `## Sources` of a profile lists."""
-    return [name for name, _ in source_entries(text)]
-
-
-def metrics_notes(path: Path) -> str:
-    """Return the text of `## Metrics` below its table."""
-    lines = section(text_of(path), "Metrics").splitlines()
-    return "\n".join(line for line in lines if not line.startswith("|"))
 
 
 # The `docs/adr/0009` note on an audit's reviewer case ticket and proposal ticket.

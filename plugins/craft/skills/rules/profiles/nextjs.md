@@ -1,8 +1,6 @@
 # nextjs profile
 
-The engineering rules for a Next.js web app with the App Router and TypeScript, at the Next.js major version in the project's `package.json`. This profile wins over the shared rules in `engineering.md`, and the project rules in `docs/engineering.md` win over it (`docs/adr/0011`).
-
-Each rule is one bullet that starts with a bold name, such as `**Catch narrowly.**`. A rule that overrides a shared rule ends with `Replaces: engineering.md **<name>**`. A rule earns its place only as a choice between valid options, or as a habit that agents get wrong although they know better.
+The engineering rules for a Next.js web app with the App Router and TypeScript, at the Next.js major version in the project's `package.json`.
 
 ## Structure
 

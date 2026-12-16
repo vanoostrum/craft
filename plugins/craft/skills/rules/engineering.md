@@ -1,8 +1,8 @@
 # Shared rules
 
-The engineering rules for every project. A stack profile wins over these rules, and the project rules win over both (`docs/adr/0011`). The main reader of the code is the next agent: the code must stay easy for it to understand and change.
+The engineering rules for every project. The main reader of the code is the next agent: the code must stay easy for it to understand and change.
 
-Each rule is a habit that agents get wrong although they know better, or a choice between valid options. A finding names a rule by its bold name.
+Each rule is a habit that agents get wrong although they know better, or a choice between valid options.
 
 ## Rules
 
@@ -22,7 +22,7 @@ Each rule is a habit that agents get wrong although they know better, or a choic
 
 ## Metrics
 
-The shared thresholds. Tools measure each metric in the project's metric report. The build review judges the change, and the codebase review reports each value over its threshold, as **Metric report** in `craft:rules` and **Codebase review** in `findings.md` say. A value equal to the threshold is not over it. A profile or `docs/engineering.md` can change a threshold: a profile in its `## Metrics` table, the project in an optional `## Metrics` table of `docs/engineering.md`.
+The shared thresholds.
 
 | Metric | Measures | Threshold | Rule |
 |---|---|---|---|
