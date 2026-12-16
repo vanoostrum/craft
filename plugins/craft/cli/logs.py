@@ -1,0 +1,207 @@
+# Copyright (C) 2026 Theo van Oostrum
+"""The `Decision log` and the `Findings log`: Linear documents in the project.
+
+Each entry is one bullet `- #<n> · <date> · ...`, in the formats of
+`docs/adr/0020`. A write reads the log right before it and again after it, and
+when its entry is missing or another entry has its number, it renumbers and
+writes again, up to REWRITES times. A status change checks its entry the same
+way.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from linear import gql
+
+SEP = " · "
+ENTRY = re.compile(r"^\s*[-*] #(\d+) · (.*)$")
+REWRITES = 3
+LEVELS = ("low", "medium", "high")
+KINDS = ("answer", "agent", "criterion", "overturned", "merge approval")
+MERGE_APPROVAL = "merge approval"
+NOT_APPLICABLE = "n/a"
+STATUSES = ("open", "fixed", "dropped")
+OPEN = "open"
+LOG_QUERY = (
+    "query Log($team: String!, $project: String!, $title: String!) { "
+    "projects(first: 5, filter: { name: { eq: $project }, "
+    "accessibleTeams: { some: { key: { eq: $team } } } }) { nodes { id "
+    "documents(first: 50, filter: { title: { eq: $title } }) "
+    "{ nodes { id title content createdAt } } } } }"
+)
+
+type Entry = dict[str, Any]
+
+
+class LogError(Exception):
+    """A log write or read was refused."""
+
+
+@dataclass(frozen=True)
+class Log:
+    """A log: its document title, and its fields after the number and the date."""
+
+    title: str
+    fields: tuple[str, ...]
+    # A field written with a word before its value, such as `confidence high`.
+    prefixes: tuple[tuple[str, str], ...] = ()
+
+    def parse(self, line: str) -> Entry | None:
+        """Return the entry of a line with named fields, or None for another line."""
+        match = ENTRY.match(line)
+        if match is None:
+            return None
+        parts = match.group(2).split(SEP)
+        if len(parts) != 1 + len(self.fields):
+            return None
+        entry: Entry = {"n": int(match.group(1)), "date": parts[0]}
+        entry.update(zip(self.fields, parts[1:], strict=True))
+        for field, prefix in self.prefixes:
+            if not entry[field].startswith(prefix):
+                return None
+            entry[field] = entry[field].removeprefix(prefix)
+        return entry
+
+    def text(self, entry: Entry) -> str:
+        """Return an entry's text after its number, as it is written."""
+        prefixes = dict(self.prefixes)
+        parts = [prefixes.get(f, "") + entry[f] for f in self.fields]
+        return SEP.join([str(entry["date"]), *parts])
+
+
+DECISION = Log(
+    "Decision log",
+    ("ticket", "kind", "decision", "confidence", "stakes"),
+    (("confidence", "confidence "), ("stakes", "stakes ")),
+)
+FINDING = Log("Findings log", ("source", "status", "label", "what"))
+LOGS = {"decision": DECISION, "finding": FINDING}
+
+
+def check_fields(values: dict[str, str]) -> None:
+    """Refuse an empty field, and `·` or a newline in a field."""
+    for name, text in values.items():
+        if not text.strip():
+            message = f"--{name} is empty"
+            raise LogError(message)
+        if "·" in text or "\n" in text or "\r" in text:
+            message = f"--{name} holds `·` or a newline"
+            raise LogError(message)
+
+
+def entries(log: Log, lines: list[str]) -> list[Entry]:
+    """Return the entries of a log's lines, skipping the other lines."""
+    return [e for e in map(log.parse, lines) if e is not None]
+
+
+@dataclass
+class Document:
+    """A log as Linear holds it: its project, and its document if there is one."""
+
+    project_id: str
+    id: str | None
+    lines: list[str]
+
+
+def find(team: str, project: str, log: Log) -> Document:
+    """Read the oldest document of the log's title in the project."""
+    variables = {"team": team, "project": project, "title": log.title}
+    projects = gql(LOG_QUERY, variables)["projects"]["nodes"]
+    if not projects:
+        message = f"no Linear project {project} in team {team}"
+        raise LogError(message)
+    documents = sorted(projects[0]["documents"]["nodes"], key=lambda d: d["createdAt"])
+    if not documents:
+        return Document(projects[0]["id"], None, [])
+    oldest = documents[0]
+    return Document(
+        projects[0]["id"], oldest["id"], str(oldest["content"] or "").splitlines()
+    )
+
+
+def save(document: Document, log: Log, lines: list[str]) -> None:
+    """Write the log's lines: a new document, or new content of the existing one."""
+    content = "\n".join(lines)
+    if document.id is None:
+        gql(
+            "mutation CreateDocument($input: DocumentCreateInput!) "
+            "{ documentCreate(input: $input) { success } }",
+            {
+                "input": {
+                    "title": log.title,
+                    "content": content,
+                    "projectId": document.project_id,
+                }
+            },
+        )
+    else:
+        gql(
+            "mutation UpdateDocument($id: String!, $input: DocumentUpdateInput!) "
+            "{ documentUpdate(id: $id, input: $input) { success } }",
+            {"id": document.id, "input": {"content": content}},
+        )
+
+
+def read(team: str, project: str, log: Log) -> list[Entry]:
+    """Return the entries of a log; none when it is missing."""
+    return entries(log, find(team, project, log).lines)
+
+
+def append(
+    where: tuple[str, str],
+    log: Log,
+    values: dict[str, str],
+    check: Callable[[list[Entry]], None] | None = None,
+) -> int:
+    """Append an entry under a number that no other entry has, and return it.
+
+    `where` is the team key and the project name, and the date is today's in
+    UTC. `check` sees the entries before the first write, and raises LogError
+    to refuse it.
+    """
+    text = log.text({"date": datetime.now(UTC).date().isoformat(), **values})
+    n = 0
+    for attempt in range(1 + REWRITES):
+        document = find(*where, log)
+        # A rewrite first takes out this run's entry under its old number.
+        lines = [line for line in document.lines if line_entry(log, line) != (n, text)]
+        held = entries(log, lines)
+        if attempt == 0 and check is not None:
+            check(held)
+        n = max((int(e["n"]) for e in held), default=0) + 1
+        save(document, log, [*lines, f"- #{n}{SEP}{text}"])
+        same = [e for e in read(*where, log) if e["n"] == n]
+        if len(same) == 1 and log.text(same[0]) == text:
+            return n
+    message = f"{log.title}: entry #{n} ({text}) has no number of its own"
+    raise LogError(message)
+
+
+def line_entry(log: Log, line: str) -> tuple[int, str] | None:
+    """Return the number and the text of an entry line, or None."""
+    entry = log.parse(line)
+    return None if entry is None else (int(entry["n"]), log.text(entry))
+
+
+def set_status(where: tuple[str, str], n: int, status: str) -> None:
+    """Rewrite the status of Findings log entry `#<n>`, and check it holds."""
+    for _ in range(1 + REWRITES):
+        document = find(*where, FINDING)
+        lines = list(document.lines)
+        found = [(i, FINDING.parse(line)) for i, line in enumerate(lines)]
+        hit = next(((i, e) for i, e in found if e is not None and e["n"] == n), None)
+        if hit is None:
+            message = f"{FINDING.title} has no entry #{n}"
+            raise LogError(message)
+        index, entry = hit
+        bullet = lines[index][: lines[index].index("#")]
+        lines[index] = f"{bullet}#{n}{SEP}{FINDING.text({**entry, 'status': status})}"
+        save(document, FINDING, lines)
+        after = next((e for e in read(*where, FINDING) if e["n"] == n), None)
+        if after is not None and after["status"] == status:
+            return
+    message = f"{FINDING.title}: entry #{n} does not hold status {status}"
+    raise LogError(message)

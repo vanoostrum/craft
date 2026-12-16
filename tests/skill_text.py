@@ -49,6 +49,27 @@ PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
 VERIFY_SKILL = Path(".claude") / "skills" / "verify" / "SKILL.md"
 REVIEWER_CASES = ROOT / ".github" / "scripts" / "reviewer_cases.py"
 LINEAR_TEAM = SKILLS / "setup" / "scripts" / "linear_team.py"
+CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
+# The Linear team, the Linear project, and the base branch of the CLI tests.
+CLI_TEAM = "ABC"
+CLI_PROJECT = "Abc app"
+CLI_BASE = "dev"
+CLI_CONFIG = f"""# Craft config
+
+| Key | Value |
+|---|---|
+| Linear team | `{CLI_TEAM}` |
+| Linear project | `{CLI_PROJECT}` |
+| GitHub repo | `owner/abc` |
+| Base branch | `{CLI_BASE}` |
+| Required CI checks | `checks`, `e2e` |
+| Stacks | `/` → `python-fastapi`, `web/` → `nextjs` |
+
+## Standing notes
+
+- Run the checks before each push.
+- The cloud agents run on Linux.
+"""
 RELEASE_PREP = ROOT / ".claude" / "skills" / "release" / "scripts" / "release_prep.py"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 RELEASE_YML = ROOT / ".github" / "workflows" / "release.yml"
@@ -112,6 +133,18 @@ def run_python(  # noqa: PLR0913 - one argument per option of `subprocess.run`.
         capture_output=True,
         text=True,
     )
+
+
+def run_craft(
+    url: str,
+    *args: str,
+    cwd: Path,
+    input: str | None = None,  # noqa: A002 - the name of the `subprocess.run` option.
+) -> subprocess.CompletedProcess[str]:
+    """Run the `craft` CLI in `cwd` against the Linear at `url`."""
+    env = {k: v for k, v in os.environ.items() if k != "LINEAR_API_KEY"}
+    env["LINEAR_API_URL"] = url
+    return run_python(CRAFT_CLI, *args, cwd=cwd, env=env, input=input)
 
 
 def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path, Path]:
