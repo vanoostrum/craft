@@ -605,7 +605,7 @@ def test_several_checkers_vote_by_majority() -> None:
     )
 
 
-# Places: the label severities and the metrics intro.
+# Places: the label severities.
 
 
 def test_label_severities_hold_for_the_build_review() -> None:

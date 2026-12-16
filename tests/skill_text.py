@@ -29,7 +29,6 @@ PROFILES = RULES / "profiles"
 # The stack profiles; a file whose name starts with `_` is a template.
 PROFILE_FILES = sorted(p for p in PROFILES.glob("*.md") if not p.name.startswith("_"))
 SWIFT_IOS = PROFILES / "swift-ios.md"
-# The sections of a stack profile, in order, as `_template.md` has them.
 # The reviewer set and the `verify` skill, relative to a repo root (docs/adr/0015).
 REVIEWER_EVALS = Path("plugins") / "craft" / "reviewer-evals"
 PLUGIN_JSON = Path("plugins") / "craft" / ".claude-plugin" / "plugin.json"
@@ -52,7 +51,6 @@ RULE_NAME = re.compile(r"^- \*\*(.+?)\*\* ", re.MULTILINE)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 # The stack names that the profiles name, and no other rule text names.
 STACKS = ["FastAPI", "Python", "Next.js", "NestJS", "Swift", "iOS", "Kotlin", "Android"]
-# A bullet of `## Sources` in a stack profile, and its short name.
 
 
 def git(repo: Path, *args: str, date: str | None = None) -> str:
