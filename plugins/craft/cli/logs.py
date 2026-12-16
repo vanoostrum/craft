@@ -192,11 +192,16 @@ def append(
             check(entries(log, lines))
         n = max((int(e["n"]) for e in entries(log, lines)), default=0) + 1
         save(document, log, [*lines, f"- #{n}{SEP}{text}"])
-        held = [log.text(e) for e in read(*where, log) if e["n"] == n]
-        if len(held) == 1 and same(held[0], text):
+        if alone(where, log, n, text):
             return n
     message = f"{log.title}: entry #{n} ({text}) has no number of its own"
     raise LogError(message)
+
+
+def alone(where: tuple[str, str], log: Log, n: int, text: str) -> bool:
+    """Read the log again: return whether entry `#<n>` is this text, and only it."""
+    held = [log.text(e) for e in read(*where, log) if e["n"] == n]
+    return len(held) == 1 and same(held[0], text)
 
 
 def ours(log: Log, line: str, n: int, text: str) -> bool:
