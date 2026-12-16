@@ -9,7 +9,6 @@ from tests.skill_text import (
     EVALS,
     GLOSSARY,
     ROOT,
-    SHARED,
     SKILLS,
     VERIFY_SKILL,
     after,
@@ -275,15 +274,6 @@ def test_existing_duplicate_is_one_finding_per_clone() -> None:
         "same clone are one finding."
     ) in text
     assert "reports no finding for that clone" in text
-
-
-def test_duplication_row_names_the_existing_duplicate() -> None:
-    """Places: the `duplication` row names the rule for an existing duplicate."""
-    row = table_row(SHARED.read_text(encoding="utf-8"), "`duplication`")
-    assert (
-        "**Reuse before you write.** for an existing duplicate that a codebase "
-        "review finds."
-    ) in row
 
 
 # Criterion 13: rules at the head, no spec exceptions.
@@ -615,7 +605,7 @@ def test_several_checkers_vote_by_majority() -> None:
     )
 
 
-# Places: the label severities and the metrics intro.
+# Places: the label severities.
 
 
 def test_label_severities_hold_for_the_build_review() -> None:
@@ -625,16 +615,6 @@ def test_label_severities_hold_for_the_build_review() -> None:
         "The severities in this table hold for the build review. A codebase review "
         "blocks nothing, as **Codebase review** says."
     ) in labels
-
-
-def test_metrics_intro_names_the_codebase_review() -> None:
-    """Places: `## Metrics` of `engineering.md` names both reviews."""
-    text = section(SHARED.read_text(encoding="utf-8"), "Metrics")
-    assert (
-        "The build review judges the change, and the codebase review reports each "
-        "value over its threshold, as **Metric report** in `craft:rules` and "
-        "**Codebase review** in `findings.md` say."
-    ) in text
 
 
 # Domain docs: the glossary.

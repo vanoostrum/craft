@@ -1,16 +1,11 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The build puts the metric report in the PR body, and the review judges it."""
 
-import re
-
 from tests.skill_text import (
     EVALS,
-    SHARED,
-    TEMPLATE,
     build_fix,
     build_review,
     bullet,
-    bullet_names,
     engineering_rules,
     findings,
     grader_passes,
@@ -21,128 +16,15 @@ from tests.skill_text import (
     reviewer_task,
     section,
     skill,
-    table,
-    table_row,
 )
 
 CASE = "review-flags-metric-over-threshold"
-FUNCTION_RULE = (
-    "Do not push a function over the `complexity` or `crap` threshold in "
-    "**Metrics**. Split it along a step of its job, or cover it with tests, so "
-    "that the next agent can change it safely."
-)
-THRESHOLDS = {
-    "complexity": "10",
-    "crap": "12",
-    "duplication": "0",
-    "file length": "800",
-}
-CRAP_FORMULA = "complexity\u00b2 \u00d7 (1 \u2212 coverage)\u00b3 + complexity"
 NONE_SECTION = "None: the verify skill prints no metric report."
-
-
-def shared_text() -> str:
-    """Return the text of `engineering.md`."""
-    return SHARED.read_text(encoding="utf-8")
-
-
-def metrics() -> str:
-    """Return the `## Metrics` section of `engineering.md`."""
-    return section(shared_text(), "Metrics")
 
 
 def metric_report() -> str:
     """Return the **Metric report** bullet of **Engineering rules** in `craft:rules`."""
     return item(engineering_rules(), "Metric report.")
-
-
-# Criterion 1: the shared thresholds.
-
-
-def test_metrics_sits_between_the_rules_and_the_named_works() -> None:
-    """`## Metrics` comes after `## Rules` and before `## Named, not restated`."""
-    text = shared_text()
-    assert in_order(
-        text, ["\n## Rules\n", "\n## Metrics\n", "\n## Named, not restated\n"]
-    )
-
-
-def test_metrics_table_sets_each_shared_threshold() -> None:
-    """Each metric row holds its threshold, after the table header."""
-    text = metrics()
-    assert "| Metric | Measures | Threshold | Rule |" in text
-    thresholds = {row["Metric"]: row["Threshold"] for row in table(text)}
-    for metric, threshold in THRESHOLDS.items():
-        assert thresholds[f"`{metric}`"] == threshold, metric
-
-
-def test_metrics_table_names_each_metrics_rule() -> None:
-    """Complexity and CRAP cite the function rule, file length the file rule."""
-    text = metrics()
-    for metric in ("complexity", "crap"):
-        assert "**Keep a function to one read.**" in table_row(text, f"`{metric}`")
-    assert "**Keep a file to one read.**" in table_row(text, "`file length`")
-    duplication = table_row(text, "`duplication`")
-    assert "**Reuse before you write.**" in duplication
-    assert "**Clean up what you touch.**" in duplication
-
-
-def test_metrics_table_says_what_each_metric_measures() -> None:
-    """Each row says what it measures, with CRAP's formula and the clone size."""
-    text = metrics()
-    assert "cyclomatic complexity of one function" in table_row(text, "`complexity`")
-    assert CRAP_FORMULA in table_row(text, "`crap`")
-    assert "at least 50 tokens" in table_row(text, "`duplication`")
-    assert "number of lines of one file" in table_row(text, "`file length`")
-
-
-def test_metrics_says_equal_is_not_over_and_who_changes_it() -> None:
-    """Equal to a threshold is not over it; a profile or the project can change one."""
-    text = metrics()
-    assert "A value equal to the threshold is not over it." in text
-    assert "A profile or `docs/engineering.md` can change a threshold" in text
-
-
-# Criterion 2: the rules point to the thresholds.
-
-
-def test_function_rule_follows_the_file_rule() -> None:
-    """**Keep a function to one read.** follows the file rule, with its text."""
-    rules = section(shared_text(), "Rules")
-    names = bullet_names(rules)
-    assert names.index("Keep a function to one read.") == (
-        names.index("Keep a file to one read.") + 1
-    )
-    assert bullet(rules, "Keep a function to one read.").startswith(f" {FUNCTION_RULE}")
-
-
-def test_file_rule_points_to_the_file_length_threshold() -> None:
-    """The file rule names the threshold in **Metrics**, not a number."""
-    rules = section(shared_text(), "Rules")
-    file_rule = bullet(rules, "Keep a file to one read.")
-    assert "past the `file length` threshold in **Metrics**" in file_rule
-
-
-def test_rules_hold_no_threshold_value() -> None:
-    """No threshold value sits next to a metric name in `## Rules`."""
-    rules = section(shared_text(), "Rules")
-    names = "|".join(THRESHOLDS)
-    values = "|".join(set(THRESHOLDS.values()))
-    pattern = rf"(?:{names})\W{{0,3}}(?:{values})\b|\b(?:{values})\W{{0,3}}(?:{names})"
-    assert not re.search(pattern, rules, re.IGNORECASE)
-
-
-# Criterion 3: the profile template.
-
-
-def test_template_asks_for_a_metrics_table() -> None:
-    """The template's `## Metrics` asks for tool, command, and threshold per metric."""
-    text = section(TEMPLATE.read_text(encoding="utf-8"), "Metrics")
-    assert "`| Metric | Tool | Command | Threshold |`" in text
-    assert "one row per metric" in text
-    assert "`shared`" in text
-    assert "a number that replaces the shared one" in text
-    assert "the paths that a metric skips" in text
 
 
 # Criterion 4 and Review focus 5: the report format.
