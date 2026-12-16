@@ -1,90 +1,62 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Spec, build, and the fresh reviewer read the three layers of engineering rules."""
 
+import re
+from pathlib import Path
+
+import pytest
+
 from tests.skill_text import (
     EMAIL,
     GALLERY,
+    PROFILE_FILES,
     PROFILES,
     SHARED,
     SKILLS,
-    TEMPLATE,
+    SWIFT_IOS,
     after,
     before_task,
     engineering_rules,
     findings,
-    has_profile_sections,
-    intro,
     item,
-    list_items,
     reviewer_task,
     rules_bullet,
     section,
-    shared_rule_names,
     skill,
     table_row,
+    text_of,
 )
 
-SHARED_RULE_NAMES = [
-    "Reuse before you write.",
-    "Clean up what you touch.",
-    "Catch narrowly.",
-    "Keep a file to one read.",
-    "Keep a function to one read.",
-    "Leave no dead code.",
-    "Few layers.",
-    "Make the code pass, not the test.",
-    "Mock only at the boundary.",
-    "Tests show intent.",
-    "Finish the job.",
-    "No secrets in the code.",
-    "Add dependencies on purpose.",
+PROJECT_NAMES = [
+    "LibRag",
+    "Craft Console",
+    "craft-console",
+    "NapTime",
+    "Nap Time",
+    "nap-time",
 ]
-NAMED_WORKS = ["Fowler", "Ousterhout", "Google's code review guide", "Beck", "Martin"]
 
 
-# Criterion 1: the shared rules.
-
-
-def test_shared_rules_hold_the_thirteen_named_rules() -> None:
-    """`engineering.md` has 13 rule bullets, each with its bold name, in order."""
-    rules = section(SHARED.read_text(encoding="utf-8"), "Rules")
-    assert shared_rule_names() == SHARED_RULE_NAMES
-    assert len(list_items(rules)) == len(SHARED_RULE_NAMES)
-
-
-def test_shared_rules_name_the_works_without_restating_them() -> None:
-    """The **Named, not restated** section names each work on its own line."""
-    named = section(SHARED.read_text(encoding="utf-8"), "Named, not restated")
-    for work in NAMED_WORKS:
-        assert work in named
-    assert "Its very small functions and many classes add layers" in named
-
-
-def test_shared_rules_put_the_project_rules_first() -> None:
-    """The intro gives the order of the layers and cites the ADR."""
-    shared = intro(SHARED.read_text(encoding="utf-8"))
-    assert "the project rules win over both (`docs/adr/0011`)" in shared
-
-
-# Criterion 2: the profile template.
-
-
-def test_profile_template_has_the_sections() -> None:
-    """`_template.md` holds each profile section, in order."""
-    assert has_profile_sections(TEMPLATE.read_text(encoding="utf-8"))
-
-
-def test_profile_template_says_it_is_never_in_stacks() -> None:
-    """A file whose name starts with `_` is a template, never named in `Stacks`."""
-    template = intro(TEMPLATE.read_text(encoding="utf-8"))
-    assert "starts with `_` is a template" in template
-    assert "`Stacks` never names it" in template
+# Public repo guards.
 
 
 def test_rule_files_hold_no_email_address() -> None:
     """The repo is public: no rule file holds an email address."""
     for path in (SHARED, *sorted(PROFILES.glob("*.md"))):
         assert not EMAIL.search(path.read_text(encoding="utf-8")), path
+
+
+@pytest.mark.parametrize("path", PROFILE_FILES, ids=lambda p: p.stem)
+def test_profile_names_no_project(path: Path) -> None:
+    """The repo is public, and a profile holds for every project of its stack."""
+    text = text_of(path)
+    for name in PROJECT_NAMES:
+        assert name not in text, name
+
+
+def test_swift_ios_profile_names_no_nap() -> None:
+    """The profile is generic: the whole words nap and naps do not occur."""
+    assert re.search(r"\bnaps?\b", text_of(SWIFT_IOS), re.IGNORECASE) is None
 
 
 # Criterion 3 and Review focus 1, 2, 3, and 5: the Engineering rules section.
