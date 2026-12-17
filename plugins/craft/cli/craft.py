@@ -195,13 +195,20 @@ def read_body(path: str) -> str:
 
 
 def cmd_comment(args: argparse.Namespace) -> None:
-    """Post `🤖 <step>: <result> — <line>`, with an optional body below it."""
-    head = {"step": args.step, "result": args.result, "line": args.line}
+    """Post `🤖 <step>: <result>`, with ` — <line>` when a line is given.
+
+    An optional body goes below it.
+    """
+    head = {"step": args.step, "result": args.result}
+    if args.line is not None:
+        head["line"] = args.line
     for name, text in head.items():
         if not text.strip() or "\n" in text or "\r" in text:
             message = f"<{name}> is empty or holds a newline"
             raise CliError(message)
-    comment = f"🤖 {args.step}: {args.result} — {args.line}"
+    comment = f"🤖 {args.step}: {args.result}"
+    if args.line is not None:
+        comment += f" — {args.line}"
     if args.body_file is not None:
         comment += "\n\n" + read_body(args.body_file)
     ticket = issue(args.key)
@@ -315,8 +322,9 @@ def parser() -> argparse.ArgumentParser:
     state.add_argument("state")
     state.set_defaults(run=cmd_state)
     comment = commands.add_parser("comment")
-    for name in ("key", "step", "result", "line"):
+    for name in ("key", "step", "result"):
         comment.add_argument(name)
+    comment.add_argument("line", nargs="?")
     comment.add_argument("--body-file")
     comment.set_defaults(run=cmd_comment)
     log = commands.add_parser("log").add_subparsers(dest="log_command", required=True)
