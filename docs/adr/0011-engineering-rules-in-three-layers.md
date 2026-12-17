@@ -2,6 +2,8 @@
 
 Narrowed by `docs/adr/0016`: for a PR that changes the project rules, the review reads the base branch copy of `docs/engineering.md`.
 
+Changed by CRAFT-343: a project rule from a rule candidate links its Findings log entry, as `Source: Findings log #<n>, <source>`. A rule from a craft 2 lesson keeps the PR it came from.
+
 The engineering rules are the written rules that the code of a project must follow. They come in three layers:
 
 - the **shared rules**, in the craft plugin at `plugins/craft/skills/rules/engineering.md`, for every project;
