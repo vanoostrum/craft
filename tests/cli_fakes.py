@@ -150,12 +150,17 @@ def cost(fields: list[Field]) -> int:
         if sub is None:
             total += SCALAR
         elif any(name == "nodes" for name, _, _ in sub):
-            nodes = sum(OBJECT + cost(s or []) for name, _, s in sub if name == "nodes")
-            rest = [f for f in sub if f[0] != "nodes"]
-            total += (DEFAULT_FIRST if first is None else first) * nodes + cost(rest)
+            total += connection_cost(first, sub)
         else:
             total += OBJECT + cost(sub)
     return total
+
+
+def connection_cost(first: int | None, fields: list[Field]) -> int:
+    """Return the complexity of a connection in tenths: its nodes `first` times."""
+    nodes = sum(OBJECT + cost(sub or []) for name, _, sub in fields if name == "nodes")
+    rest = [field for field in fields if field[0] != "nodes"]
+    return (DEFAULT_FIRST if first is None else first) * nodes + cost(rest)
 
 
 def complexity(query: str, variables: Json) -> int:
