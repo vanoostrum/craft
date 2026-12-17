@@ -266,12 +266,17 @@ def body_refusal(body: str) -> str | None:
             "the body needs `## Intent`, then `## Acceptance criteria`, "
             "once each, and no other `## ` heading"
         )
-    if any(line.strip() for line in lines[: starts[0]]):
+    if has_text(lines[: starts[0]]):
         return "the body has text before `## Intent`"
     for start, end in zip(starts, [*starts[1:], len(lines)], strict=True):
-        if not any(line.strip() for line in lines[start + 1 : end]):
+        if not has_text(lines[start + 1 : end]):
             return f"the section `{lines[start]}` has no text"
     return None
+
+
+def has_text(lines: list[str]) -> bool:
+    """Return whether any of the lines holds text."""
+    return any(line.strip() for line in lines)
 
 
 def known(key: str, role: str, query: str = ISSUE) -> Issue:

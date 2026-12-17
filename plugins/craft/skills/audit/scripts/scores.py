@@ -46,9 +46,9 @@ Each `No rubric` row gets its audit-wide row after its rows per craft version.
 
 `escapes` holds the searched tickets, one entry per ticket, each with `spec`
 (whether its description has a `## Spec` or a `## Acceptance criteria`) and its
-craft version per phase (`plan`, `build`, `review`), and the escape traces, each with `answer`
-`escape` (with the `phase` it traces to), `not an escape`, or `not judged` (with
-a `reason`).
+craft version per phase (`plan`, `build`, `review`), and the escape traces,
+each with `answer` `escape` (with the `phase` it traces to), `not an escape`, or
+`not judged` (with a `reason`).
 Each phase gets one escape row per craft version: the row of the Escape item
 of the rubric whose `Phase:` is that phase, when that rubric ran, or a
 `No rubric` row, Item `Escapes: <phase>`, when no rubric file has an Escape
