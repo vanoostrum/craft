@@ -15,11 +15,9 @@ from tests.skill_text import (
     glossary_row,
     item,
     load_script,
-    numbered_step,
     review_rubric,
     reviewer_task,
     section,
-    skill,
     subsection,
     table_row,
     unjudged,
@@ -166,30 +164,6 @@ def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
         "Report every finding at once, blocking or non-blocking, as `findings.md` says."
         in reviewer_task()
     )
-
-
-# Criteria 4 to 7: the filing step.
-
-
-# Criterion 8: the follow-up review.
-
-
-# Criterion 9: the merge gate.
-
-
-# Criterion 10: the fix and the merge.
-
-
-# Criterion 11: the done report.
-
-
-def test_the_done_report_lists_pre_existing_findings() -> None:
-    """Decision 14."""
-    assert (
-        "- each `pre-existing` finding of each ticket's latest build review, one "
-        "line each with its ticket and a link to the review, without the `gone` "
-        "findings and the findings in **Dropped**;"
-    ) in numbered_step(skill("next"), "Done report.")
 
 
 # Criterion 12: the rubric and the audit step.

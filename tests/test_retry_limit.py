@@ -5,34 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import SKILLS, item, one_shot, rules_bullet, skill
+from tests.skill_text import SKILLS, skill
 
 
-def test_rules_retries_allow_five_failed_attempts() -> None:
-    """Retries in `craft:rules` sets the limit at 5, with 4 retries."""
-    retries = rules_bullet("Retries")
-    assert "at most 5 failed attempts" in retries
-    assert "After the fifth failure" in retries
-    assert "retry 1 of 4" in retries
-    assert "retry 1 of 2" not in retries
-
-
-@pytest.mark.parametrize("name", ["build", "review", "plan"])
+@pytest.mark.parametrize("name", ["review", "plan"])
 def test_steps_escalate_after_five_failed_attempts(name: str) -> None:
     """The steps with an Escalation line stop after 5 failed attempts."""
     assert "After 5 failed attempts" in skill(name)
-
-
-@pytest.mark.parametrize("name", ["next"])
-def test_spec_reviews_stop_at_the_fifth_fail(name: str) -> None:
-    """The one-shot spec reviews stop at the fifth FAIL."""
-    assert "fifth FAIL" in skill(name)
-
-
-def test_next_done_report_waits_for_the_fifth_fail() -> None:
-    """Both the plan-scope review and the done report in `craft:next` use 5."""
-    assert "fifth FAIL" in item(one_shot(), "Plan-scope review.")
-    assert "fifth FAIL" in item(one_shot(), "Done report.")
 
 
 @pytest.mark.parametrize(
@@ -43,8 +22,3 @@ def test_no_skill_keeps_the_old_limit(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     for phrase in ("3 failed attempts", "third FAIL", "third failure"):
         assert phrase not in text
-
-
-def test_build_keeps_three_fixes_per_task() -> None:
-    """The count of fixes inside one attempt is not a failed-attempt limit."""
-    assert "still red after 3 fixes for the same task" in skill("build")

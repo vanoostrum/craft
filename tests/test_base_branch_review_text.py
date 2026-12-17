@@ -72,9 +72,6 @@ def test_the_step_runs_the_script_and_gives_its_paths() -> None:
     )
 
 
-# Criterion 5: the reviewer task.
-
-
 # Criterion 8: `craft:rules` **Read the rules.**
 
 
@@ -111,13 +108,4 @@ def test_the_case_format_states_the_base_branch_rules() -> None:
         "It states the rule files, with `docs/engineering.md` and the test seam rule "
         "as the base branch holds them, because a case cannot run the "
         "`base_rules.py` script." in subsection(text, "Case format")
-    )
-
-
-def test_a_one_shot_script_failure_moves_the_ticket_to_needs_human() -> None:
-    """Merge gate feedback 1: a one-shot run goes on after two script failures."""
-    assert (
-        "For `mode=one-shot`, move the ticket to **Needs human** instead, send the "
-        "Needs human notice from `craft:next` in place of the chat message, and run "
-        "`craft:next`." in copy_step()
     )

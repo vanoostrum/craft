@@ -122,21 +122,6 @@ def test_fail_and_pass_read_the_posted_verdict() -> None:
     )
 
 
-def test_retries_count_a_fail_of_the_posted_review() -> None:
-    """Criterion 4: **Retries** counts a FAIL of the posted review in `craft:review`."""
-    text = skill("rules")
-    assert (
-        "a FAIL from the fresh reviewer in `craft:plan`, a FAIL of the posted review "
-        "in `craft:review`" in text
-    )
-    assert "a FAIL from the fresh reviewer in `craft:plan` or `craft:review`" not in (
-        text
-    )
-
-
-# Criterion 5: lessons.
-
-
 # Criteria 6 and 7: the follow-up review.
 
 
@@ -157,9 +142,6 @@ def test_follow_up_does_not_copy_dropped() -> None:
     )
 
 
-# Criterion 8: the merge gate.
-
-
 # Criterion 9: no answer, and a failed checker.
 
 
@@ -176,6 +158,3 @@ def test_a_failed_checker_keeps_every_finding() -> None:
         "When the finding check failed, the line `Finding check: failed — <reason>` "
         "stands right above **Dropped**." in layout()
     )
-
-
-# Criterion 10: `rule` severity and the glossary.

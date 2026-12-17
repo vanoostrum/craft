@@ -22,7 +22,6 @@ from tests.skill_text import (
     grader_passes,
     item,
     models,
-    quoted_task,
     section,
     skill,
     subsection,
@@ -31,11 +30,6 @@ from tests.skill_text import (
 
 # Words that tie a text to the codebase review; `## Finding check` has none.
 CODEBASE_WORDS = ("codebase", "module", "cleanup", "whole repo", "Codebase review")
-
-
-def reviewer_task() -> str:
-    """Return the quoted task that the codebase review gives each module reviewer."""
-    return quoted_task(codebase_scope_step("Reviewer."))
 
 
 # Criterion 1: the codebase scope needs no ticket and changes none.
@@ -81,13 +75,6 @@ def test_done_when_and_next_name_the_codebase_scope() -> None:
 
 
 # Criterion 2: the Flow table and the paragraph outside the ticket flow.
-
-
-def test_flow_has_a_codebase_review_row() -> None:
-    """Criterion 2: a Flow row for `craft:review scope=codebase`, with no lane."""
-    flow = section(skill("rules"), "Flow")
-    row = next(line for line in flow.splitlines() if "scope=codebase` |" in line)
-    assert row.endswith("| — | — |")
 
 
 def test_rules_put_the_codebase_review_outside_the_ticket_flow() -> None:
@@ -282,9 +269,6 @@ def test_rules_worded_about_a_change_hold_at_the_head(rule: str) -> None:
     assert "hold at the head too" in text
 
 
-# Criterion 14: Watched lens feedback.
-
-
 # Criterion 15: the document.
 
 
@@ -384,12 +368,6 @@ def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
     ) in text
 
 
-# Criteria 18 and 19, and Review focus 4: tickets and dedupe.
-
-
-# Criterion 20: the end message.
-
-
 # Criterion 22: the finding check before any ticket.
 
 
@@ -441,15 +419,6 @@ def test_verify_row_names_the_codebase_scope() -> None:
     assert table_row(text, "verify") == (
         "| verify | `craft:build`, `craft:review` (codebase scope) | sonnet |"
     )
-
-
-def test_bstack_names_the_finding_checker() -> None:
-    """Criterion 23 and Places: the finding checker is a single-purpose subagent."""
-    text = " ".join(section(skill("bstack"), "In a craft step").split())
-    assert (
-        "(verify, app driver, CI polling, fresh reviewer, finding checker, replan "
-        "check, audit judge) are not a cluster."
-    ) in text
 
 
 # Places: the label severities.

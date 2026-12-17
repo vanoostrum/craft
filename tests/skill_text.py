@@ -399,16 +399,6 @@ def numbered_step(text: str, name: str) -> str:
     return rest[: end.start()] if end else rest
 
 
-def one_shot() -> str:
-    """Return the One-shot section of `craft:next`."""
-    return section(skill("next"), "One-shot")
-
-
-def rules_one_shot() -> str:
-    """Return the One-shot mode section of `craft:rules`."""
-    return section(skill("rules"), "One-shot mode")
-
-
 def codebase_scope() -> str:
     """Return `## Codebase scope` of `craft:review`."""
     return section(skill("review"), "Codebase scope")
@@ -454,11 +444,6 @@ def checked_line() -> str:
 
 # The fixed escalation comment of a build step back that blames the spec.
 SPEC_APPROACH = "`🤖 build: escalated — spec approach"
-
-
-def build_fix() -> str:
-    """Return the **Fix** section of `craft:build`."""
-    return section(skill("build"), "Fix")
 
 
 def rules_bullet(name: str) -> str:
