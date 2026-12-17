@@ -110,10 +110,15 @@ def move(ticket: Issue, state: str) -> None:
         names = ", ".join(sorted(states))
         message = f"team {ticket['team']['key']} has no state {state!r}: {names}"
         raise CliError(message)
+    update_issue(ticket, {"stateId": states[state]})
+
+
+def update_issue(ticket: Issue, change: dict[str, Any]) -> None:
+    """Change the fields of a ticket, such as its state, labels, or milestone."""
     gql(
         "mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) "
         "{ issueUpdate(id: $id, input: $input) { success } }",
-        {"id": ticket["id"], "input": {"stateId": states[state]}},
+        {"id": ticket["id"], "input": change},
     )
 
 
@@ -225,9 +230,7 @@ def cmd_comment(args: argparse.Namespace) -> None:
     if args.line is not None:
         head["line"] = args.line
     for name, text in head.items():
-        if not text.strip() or "\n" in text or "\r" in text:
-            message = f"<{name}> is empty or holds a newline"
-            raise CliError(message)
+        one_line(f"<{name}>", text)
     comment = f"🤖 {args.step}: {args.result}"
     if args.line is not None:
         comment += f" — {args.line}"
@@ -307,24 +310,24 @@ def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
 
 
 def one_line(name: str, value: str) -> str:
-    """Return a value with text on one line, or refuse it."""
+    """Return a value with text on one line, or refuse it, naming it as `name`."""
     if not value.strip() or "\n" in value or "\r" in value:
-        message = f"--{name} is empty or holds a newline"
+        message = f"{name} is empty or holds a newline"
         raise CliError(message)
     return value.strip()
 
 
 def new_ticket(args: argparse.Namespace) -> NewTicket:
     """Check every value of `craft ticket create`, and return them."""
-    title = one_line("title", args.title)
+    title = one_line("--title", args.title)
     body = read_body(args.body_file)
     reason = body_refusal(body)
     if reason is not None:
         raise CliError(reason)
     priority = choice("priority", args.priority or "No priority", tuple(PRIORITIES))
-    labels = [one_line("label", n) for n in dict.fromkeys(args.label)]
+    labels = [one_line("--label", n) for n in dict.fromkeys(args.label)]
     milestone = (
-        None if args.milestone is None else one_line("milestone", args.milestone)
+        None if args.milestone is None else one_line("--milestone", args.milestone)
     )
     team, project = ticket_place(*where(config.read()))
     blockers = [known(k, "blocker") for k in dict.fromkeys(args.blocked_by)]
@@ -429,11 +432,7 @@ def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
     if new.milestone is not None and current != new.milestone:
         change["projectMilestoneId"] = milestone_id(new, new.milestone)
     if change:
-        gql(
-            "mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) "
-            "{ issueUpdate(id: $id, input: $input) { success } }",
-            {"id": ticket["id"], "input": change},
-        )
+        update_issue(ticket, change)
 
 
 def cmd_ticket_create(args: argparse.Namespace) -> None:
