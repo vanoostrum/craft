@@ -404,3 +404,76 @@ def test_merge_shows_github_s_refusal(setup: Merge) -> None:
     setup.gh.down = (HTTPStatus.NOT_FOUND, "Not Found")
     code, out, err = setup.run()
     assert (code, out, err) == (1, "", ["craft: GitHub refused: Not Found"])
+
+
+HARD_GATE_LINE = (
+    "craft: hard gate: ABC-7 has the hard-gate label "
+    "and the Decision log has no merge approval for ABC-7"
+)
+
+
+def hard_gate(ready: Merge, log: str, label: str = "hard-gate") -> Merge:
+    """Give ABC-7 the label, and the Decision log these entries."""
+    ready.linear.issues["ABC-7"]["labels"].append(label)
+    ready.linear.documents[0]["content"] = log
+    return ready
+
+
+@pytest.mark.parametrize("label", ["hard-gate", "Hard-gate"])
+@pytest.mark.parametrize(
+    "log",
+    [
+        APPROVAL,
+        f"{APPROVAL}\n{entry(4, 'ABC-8', 'merge approval', 'm2', NO_LEVELS)}",
+        (
+            f"{entry(4, 'ABC-7', 'merge approval', 'm2', NO_LEVELS)}\n"
+            f"{entry(5, CLI_PROJECT, 'overturned', '#4: not this one')}"
+        ),
+    ],
+    ids=["only the project's", "another ticket's", "overturned"],
+)
+def test_a_hard_gate_ticket_needs_a_merge_approval_for_its_key(
+    ready: Merge, label: str, log: str
+) -> None:
+    """The project's approval or another ticket's does not merge a hard gate ticket."""
+    code, out, err = hard_gate(ready, log, label).run()
+    assert (code, out, err) == (1, "", [HARD_GATE_LINE])
+    assert ready.merges() == []
+
+
+@pytest.mark.parametrize("key", ["ABC-7", "abc-7"])
+@pytest.mark.parametrize(
+    "before",
+    ["", f"{entry(2, 'ABC-1', 'overturned', '#3 was premature')}\n"],
+    ids=["no overturn", "overturn named before it"],
+)
+def test_a_merge_approval_for_the_key_merges_a_hard_gate_ticket(
+    ready: Merge, key: str, before: str
+) -> None:
+    """An entry in force for the key merges, also with no project approval."""
+    log = before + entry(3, key, "merge approval", "m9", NO_LEVELS)
+    code, out, err = hard_gate(ready, log).run()
+    assert (code, out) == (0, MERGED), err
+    assert len(ready.merges()) == 1
+
+
+def test_the_hard_gate_line_takes_the_place_of_the_approval_line(
+    ready: Merge,
+) -> None:
+    """With a red check and a moved base, the lines are checks, hard gate, base."""
+    ready.gh.check_runs[HEAD].pop(1)
+    ready.gh.behind[HEAD] = 2
+    code, _, err = hard_gate(ready, APPROVAL).run()
+    assert (code, err) == (1, [UNMET_ALL[0], HARD_GATE_LINE, UNMET_ALL[3]])
+    assert ready.merges() == []
+
+
+def test_a_merged_hard_gate_pr_prints_its_commit_with_no_linear_read(
+    ready: Merge,
+) -> None:
+    """After the merge, a run again reads no ticket: an unknown ticket still prints."""
+    log = entry(3, "ABC-7", "merge approval", "m9", NO_LEVELS)
+    first = hard_gate(ready, log).run()
+    ready.linear.issues.clear()
+    again = ready.run()
+    assert first[:2] == again[:2] == (0, MERGED)

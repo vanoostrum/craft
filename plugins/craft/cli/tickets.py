@@ -1,8 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""The ticket text commands of the `craft` CLI: `craft ticket create` and update.
+"""The ticket commands of the `craft` CLI: `craft ticket create`, update, and label.
 
 A ticket body has the ticket format: `## Intent`, then `## Acceptance criteria`,
-each with text. Both commands check every value before any write, and a rerun
+each with text. Every command checks every value before any write, and a rerun
 writes only what is still missing.
 """
 
@@ -18,11 +18,14 @@ from command import (
     Issue,
     choice,
     comments,
+    elsewhere,
+    has_label,
     misplaced,
     one_line,
     out,
     post_comment,
     read_body,
+    same_name,
     update_issue,
     where,
 )
@@ -174,15 +177,15 @@ def create_issue(new: NewTicket) -> Issue:
     }
 
 
-def label_id(new: NewTicket, name: str) -> str:
+def label_id(team: Issue, name: str) -> str:
     """Return the id of a team label, created when the team has none."""
-    for label in new.team["labels"]["nodes"]:
+    for label in team["labels"]["nodes"]:
         if label["name"] == name:
             return str(label["id"])
     data = gql(
         "mutation CreateLabel($input: IssueLabelCreateInput!) "
         "{ issueLabelCreate(input: $input) { issueLabel { id } } }",
-        {"input": {"teamId": new.team["id"], "name": name}},
+        {"input": {"teamId": team["id"], "name": name}},
     )
     return str(data["issueLabelCreate"]["issueLabel"]["id"])
 
@@ -227,7 +230,7 @@ def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
     """Add the labels and the milestone that the ticket does not have yet."""
     held = {label["name"] for label in ticket["labels"]["nodes"]}
     change: dict[str, Any] = {}
-    missing = [label_id(new, n) for n in new.labels if n not in held]
+    missing = [label_id(new.team, n) for n in new.labels if n not in held]
     if missing:
         change["addedLabelIds"] = missing
     current = (ticket["projectMilestone"] or {}).get("name")
@@ -286,3 +289,24 @@ def cmd_ticket_update(args: argparse.Namespace) -> None:
         save_old_description(ticket)
         update_issue(ticket, {"description": body})
     out(f"{ticket['identifier']} {ticket['url']}")
+
+
+def cmd_label(args: argparse.Namespace) -> None:
+    """Add a label to a ticket of the project in any state, names compared without case.
+
+    A ticket that holds the label gets no write. A team label of the same name
+    in any case is used; a missing one is created.
+    """
+    name = one_line("<name>", args.name)
+    ticket = known(args.key, "ticket")
+    team_key, project = where(config.read())
+    reason = elsewhere(ticket, project)
+    if reason is not None:
+        raise CliError(reason)
+    if not has_label(ticket, name):
+        team = ticket_place(team_key, project)[0]
+        labels = team["labels"]["nodes"]
+        found = next((x for x in labels if same_name(x["name"], name)), None)
+        given = label_id(team, name) if found is None else str(found["id"])
+        update_issue(ticket, {"addedLabelIds": [given]})
+    out(f"{ticket['identifier']}: {name}")

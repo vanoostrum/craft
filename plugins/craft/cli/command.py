@@ -22,7 +22,8 @@ RELATIONS = (
 ISSUE = (
     "query Issue($id: String!) { issue(id: $id) { id identifier title description url "
     "state { name type } team { key states(first: 50) { nodes { id name } } } "
-    f"project {{ name }} {RELATIONS} }} }}"
+    "project { name } labels(first: 50) { nodes { name } } "
+    f"{RELATIONS} }} }}"
 )
 COMMENTS = (
     "query Comments($id: String!, $first: Int!, $after: String) { issue(id: $id) "
@@ -62,7 +63,7 @@ def read_body(path: str) -> str:
 
 
 def issue(key: str) -> Issue:
-    """Return a ticket with its state, team states, project, and blockers."""
+    """Return a ticket with its state, team states, project, labels, and blockers."""
     return gql(ISSUE, {"id": key})["issue"]
 
 
@@ -94,10 +95,26 @@ def misplaced(ticket: Issue, state: str, project: str) -> str | None:
     key, held_state = ticket["identifier"], ticket["state"]["name"]
     if held_state != state:
         return f"{key} is in {held_state}, not {state}"
+    return elsewhere(ticket, project)
+
+
+def elsewhere(ticket: Issue, project: str) -> str | None:
+    """Return why a ticket is not in the Linear project, or None."""
     held = (ticket["project"] or {}).get("name")
     if held != project:
+        key = ticket["identifier"]
         return f"{key} is in Linear project {held or 'none'}, not {project}"
     return None
+
+
+def has_label(ticket: Issue, name: str) -> bool:
+    """Return whether the ticket holds the label, the names compared without case."""
+    return any(same_name(label["name"], name) for label in ticket["labels"]["nodes"])
+
+
+def same_name(one: str, other: str) -> bool:
+    """Return whether two label names are the same, compared without case."""
+    return one.casefold() == other.casefold()
 
 
 def where(cfg: config.Config) -> tuple[str, str]:
