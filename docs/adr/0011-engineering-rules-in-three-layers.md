@@ -10,7 +10,7 @@ The engineering rules are the written rules that the code of a project must foll
 
 The project rules win over the profile, and the profile wins over the shared rules. The `Stacks` key in `.claude/craft.md` names the profile of each path of the repo, so a repo with two stacks works now, and a project with more than one repo fits later.
 
-`craft:spec`, `craft:build`, and `craft:review` each read all three layers explicitly, before they write or judge anything. Spec raises a conflict between a ticket and a rule in the grill, build follows the rules before it writes code, and review checks the code against the same text. No rule is hidden until the review.
+`craft:plan`, `craft:build`, and `craft:review` each read all three layers explicitly, before they write or judge anything. The plan raises a conflict between a ticket and a rule as a question in its one question message, build follows the rules before it writes code, and review checks the code against the same text. No rule is hidden until the review.
 
 A rule earns its place only when it is a choice between valid options that the model cannot guess, or something that agents get wrong although they know better. Well-known practice is named in one line, not restated. The main reader of the code is the next agent.
 
