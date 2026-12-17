@@ -132,7 +132,7 @@ def test_project_rules_have_the_sections_in_order(rules: Callable[[], str]) -> N
 
 @TEXTS
 def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
-    """Each section holds its rules in order; a rule from a lesson or a candidate may join them."""
+    """Each section holds its rules in order; a rule from a candidate may join."""
     text = rules()
     for heading, names in RULE_SECTIONS.items():
         found = [
@@ -143,7 +143,7 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
 
 @TEXTS
 def test_each_rule_ends_with_its_source(rules: Callable[[], str]) -> None:
-    """Each rule bullet ends with a `Source:` part: a sentence, or a lesson or candidate source."""
+    """Each rule bullet ends with a `Source:` part: a sentence, or a log source."""
     for rule_text in all_rule_bullets(rules()):
         assert "Source: " in rule_text, rule_text
         assert rule_text.endswith(".") or LESSON_SOURCE.search(rule_text), rule_text
@@ -164,7 +164,7 @@ def test_project_rules_replace_no_rule_and_set_no_threshold(
 
 @TEXTS
 def test_each_source_path_exists(rules: Callable[[], str]) -> None:
-    """Each path in a `Source:` part is a file of the repo; a lesson or candidate cites its source."""
+    """Each path in a `Source:` part is a file of the repo, or a log source."""
     for rule_text in all_rule_bullets(rules()):
         if LESSON_SOURCE.search(rule_text):
             continue
