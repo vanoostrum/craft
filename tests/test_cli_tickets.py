@@ -260,7 +260,7 @@ def test_comment_posts_the_head_line(craft_checkout: Path, board: Board) -> None
     result = run_craft(url, *args, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     body = "🤖 build: success — PR https://x.example/1"
-    assert fake.comments == [{"issue": ticket["id"], "body": body}]
+    assert [(c["issue"], c["body"]) for c in fake.comments] == [(ticket["id"], body)]
 
 
 def test_comment_without_a_line_posts_only_step_and_result(
@@ -273,9 +273,8 @@ def test_comment_without_a_line_posts_only_step_and_result(
         url, "comment", "ABC-7", "Approved", "plan (in chat)", cwd=craft_checkout
     )
     assert result.returncode == 0, result.stderr
-    assert fake.comments == [
-        {"issue": ticket["id"], "body": "🤖 Approved: plan (in chat)"}
-    ]
+    posted = [(c["issue"], c["body"]) for c in fake.comments]
+    assert posted == [(ticket["id"], "🤖 Approved: plan (in chat)")]
 
 
 def test_comment_without_a_line_keeps_the_body(
