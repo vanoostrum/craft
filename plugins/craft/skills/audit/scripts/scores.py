@@ -18,8 +18,8 @@ results per rubric, and the results of the checks judged once per craft version:
      "per_version": [{"rubric": "review", "craft_version": "2.9.1",
                       "item": "Process logic", "result": "pass"}],
      "escapes": {"searched": [{"ticket": "CRAFT-72", "pr": 47, "spec": true,
-                               "versions": {"plan": "2.9.0", "spec": "2.9.1",
-                                            "build": "2.9.1", "review": "2.9.1"}}],
+                               "versions": {"plan": "2.9.0", "build": "2.9.1",
+                                            "review": "2.9.1"}}],
                  "traces": [{"ticket": "CRAFT-72", "source": "vanoostrum/craft#48",
                              "answer": "escape", "phase": "review"},
                             {"ticket": "CRAFT-72", "source": "merge gate: rename it",
@@ -45,8 +45,8 @@ per craft version. A check judged once per craft version has no audit-wide row.
 Each `No rubric` row gets its audit-wide row after its rows per craft version.
 
 `escapes` holds the searched tickets, one entry per ticket, each with `spec`
-(whether its description has a `## Spec`) and its craft version per phase
-(`plan`, `spec`, `build`, `review`), and the escape traces, each with `answer`
+(whether its description has a `## Spec` or a `## Acceptance criteria`) and its
+craft version per phase (`plan`, `build`, `review`), and the escape traces, each with `answer`
 `escape` (with the `phase` it traces to), `not an escape`, or `not judged` (with
 a `reason`).
 Each phase gets one escape row per craft version: the row of the Escape item
@@ -77,7 +77,7 @@ NOT_IN_PHASE = "not in this phase"
 PHASE_SCORE = "Phase score"
 DASH = "—"
 ALL = "all"
-PHASES = ("plan", "spec", "build", "review")
+PHASES = ("plan", "build", "review")
 ESCAPE = "escape"
 ANSWERS = (ESCAPE, "not an escape", "not judged")
 NO_RUBRIC = "No rubric"

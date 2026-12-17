@@ -21,7 +21,7 @@ ROUNDS = "Findings rounds: Rounds until PASS"
 BLOCKING = "Findings rounds: Blocking per round"
 BLIND_SPOTS = "Blind spots"
 NO_RUBRIC = "No rubric"
-ESCAPE_PHASES = ("plan", "spec", "build", "review")
+ESCAPE_PHASES = ("plan", "build", "review")
 
 
 def review_checks(

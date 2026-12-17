@@ -1,6 +1,6 @@
 # Review rubric
 
-Rubric version: 5
+Rubric version: 6
 Phase: review
 Applies to: tickets with a spec
 
@@ -70,4 +70,4 @@ Fail: A hook rule has no hook that enforces it, or a hook blocks what a rule ask
 
 Kind: Escape
 Reads: The audit's escape traces: the fix PR candidates and the gate feedback of the searched tickets, each traced by an audit judge to the one phase that should have caught it.
-Score: The escapes traced to the review phase per searched ticket, per craft version: the escapes divided by the searched tickets with a `## Spec` at the ticket's craft version in the review phase. `scripts/scores.py` prints it.
+Score: The escapes traced to the review phase per searched ticket, per craft version: the escapes divided by the searched tickets with a `## Spec` or a `## Acceptance criteria` at the ticket's craft version in the review phase. `scripts/scores.py` prints it.
