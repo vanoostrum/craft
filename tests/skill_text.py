@@ -264,11 +264,6 @@ def findings() -> str:
     return (RULES / "findings.md").read_text(encoding="utf-8")
 
 
-def spec_review() -> str:
-    """Return the text of `rules/spec-review.md`."""
-    return (RULES / "spec-review.md").read_text(encoding="utf-8")
-
-
 def models() -> str:
     """Return the text of `rules/models.md`."""
     return MODELS.read_text(encoding="utf-8")
@@ -427,11 +422,6 @@ def codebase_review() -> str:
 def before_steps(text: str) -> str:
     """Return the part of `text` before its first top-level numbered step."""
     return text.split("\n1. ", 1)[0]
-
-
-def spec_one_shot_step(name: str) -> str:
-    """Return the numbered item `name` of the One-shot loop of `craft:spec`."""
-    return item(section(skill("spec"), "One-shot"), name)
 
 
 def plan_review_step() -> str:

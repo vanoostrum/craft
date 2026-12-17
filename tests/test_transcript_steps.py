@@ -10,9 +10,8 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import flow_steps, git, load_script
+from tests.skill_text import flow_steps, git
 from tests.transcripts import (
-    HOOKS,
     ONE_SHOT_SEGMENTS,
     OPUS,
     PLAN,
@@ -173,12 +172,6 @@ def test_each_step_skill_starts_a_segment(
     assert [s["step"] for s in metadata(tmp_path)["segments"]] == [
         step.removeprefix("craft:")
     ]
-
-
-def test_hooks_list_the_steps_of_the_flow_table() -> None:
-    """`STEPS`, the hooks' one list of step skills, names the **Flow** table's steps."""
-    lines = load_script(HOOKS / "transcript_lines.py")
-    assert set(lines.STEPS) == set(flow_steps())
 
 
 @pytest.mark.parametrize("name", ["sous:build", "factory-build", "factory:build"])

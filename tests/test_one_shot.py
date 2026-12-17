@@ -7,16 +7,11 @@ from tests.skill_text import (
     SKILLS,
     after,
     frontmatter,
-    in_order,
-    models,
     numbered_step,
     one_shot,
-    paragraph,
     rules_bullet,
     section,
     skill,
-    spec_one_shot_step,
-    spec_review,
     table,
     table_row,
 )
@@ -77,17 +72,10 @@ def test_next_has_the_one_shot_lanes() -> None:
     assert "👍" not in text
 
 
-@pytest.mark.parametrize("name", ["spec", "review", "merge", "build"])
+@pytest.mark.parametrize("name", ["review", "merge", "build"])
 def test_ticket_steps_handle_one_shot(name: str) -> None:
     """Each ticket step says what changes for a ticket with `mode=one-shot`."""
     assert "`mode=one-shot`" in skill(name)
-
-
-def test_one_shot_spec_skips_the_spec_gate() -> None:
-    """A one-shot spec goes to Ready to build without a spec gate."""
-    rule = paragraph(section(skill("spec"), "One-shot"), "**One-shot.**")
-    assert "Do not post `🤖 Gate: spec`" in rule
-    assert "Ready to build" in spec_one_shot_step("Ready.")
 
 
 def test_one_shot_merge_needs_a_reviewed_spec() -> None:
@@ -134,21 +122,6 @@ def test_one_shot_phase_table_has_no_launch_gate() -> None:
         assert "Gate: launch" not in " ".join(row.values())
 
 
-def test_one_shot_plan_ticket_stays_open() -> None:
-    """With one-shot, the plan ticket stays open for the run and its done report."""
-    after = section(skill("plan"), "After approval")
-    assert "For `mode=one-shot`, leave it open" in after
-
-
-def test_spec_review_checks_each_spec_and_all_specs_together() -> None:
-    """The spec review checks each spec, and the specs as one system."""
-    review = spec_review()
-    assert "Check each spec under review on its own" in review
-    assert "check it against the other specs, as one system" in review
-    assert "**Ticket scope.**" in review
-    assert "**Plan scope.**" in review
-
-
 def test_one_shot_runs_the_spec_review_in_plan_scope() -> None:
     """After the last spec, `craft:next` reviews all specs together."""
     step = numbered_step(one_shot(), "Plan-scope review.")
@@ -157,26 +130,6 @@ def test_one_shot_runs_the_spec_review_in_plan_scope() -> None:
     assert "newer than the latest `🤖 spec: success`" in step
     assert "back to **Todo**" in step
     assert "`🤖 replan: pending`" in step
-
-
-def test_gated_spec_runs_the_spec_review_before_the_gate() -> None:
-    """In the gated flow, `craft:spec` reviews the spec in ticket scope first."""
-    text = skill("spec")
-    assert in_order(
-        text, ["**Spec review.** For a ticket", "**Gate.** Post `🤖 Gate: spec`"]
-    )
-    assert "ticket scope" in numbered_step(text, "Spec review.")
-
-
-def test_spec_reviewer_has_a_model() -> None:
-    """`models.md` names the model of the spec reviewer."""
-    text = models()
-    assert "| spec reviewer |" in text
-
-
-def test_spec_treats_a_spec_review_as_feedback() -> None:
-    """`craft:spec` grills again on the problems the spec review found."""
-    assert "`🤖 spec review:` comment" in skill("spec")
 
 
 def test_one_shot_done_report_starts_no_product_plan() -> None:

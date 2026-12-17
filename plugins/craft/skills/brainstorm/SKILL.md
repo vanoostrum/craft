@@ -27,7 +27,7 @@ An idea from the owner, as text, a file, or a link. Optional `note=` arguments f
    - Until you know why the owner wants it, ask open questions, with no recommended answer and no options to pick from. Options steer the owner away from their own words.
    - After that, when a decision has choices you can name, sketch each one with what it trades off and say which you would pick.
    - Cover this ground, but do not read it out as a list: what kind of thing it is and what makes it special, who it is for, why now, what success looks like, goals, non-goals, anti-goals (what would make it a failure even if it works), prior art that the owner loved or hated, and the details the owner cares about.
-   - Ask only about what it does and how it looks and feels. Decide technical matters yourself and say so in one line, as `craft:spec` describes in **What to decide yourself**.
+   - Ask only about what it does and how it looks and feels. Decide technical matters yourself and say so in one line, as **Agent and default decisions** in `domain-docs.md` from `craft:rules` says.
    - When the owner says "you decide" or "what do you think", propose something concrete.
 4. **Bring your own ideas.** Look further when it helps: in the code, in the owner's files, and on the web. Say what you looked for and what you found. Bring at least one idea that the owner did not ask for: a twist from prior art, a cheaper path, or a conflict with what exists.
 5. **Play it back.** As soon as one part is clear, describe it back in 200 to 300 words, then go on to the next part. Mark what the owner said as the owner's, and what you added as your proposal, with your reason. End each playback by asking what is wrong or missing.

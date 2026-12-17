@@ -16,7 +16,7 @@ env -u CRAFT_GCS_BUCKET \
   claude plugin eval plugins/craft --trust-plugin --no-publish --ablation none --runs 1
 ```
 
-- Add `--case <glob>` to run only the cases that a change touches, such as `--case spec-loads-rules-first`.
+- Add `--case <glob>` to run only the cases that a change touches, such as `--case setup-asks-for-the-repo`.
 - `env -u` turns off the transcript upload hook, which reads `CRAFT_GCS_BUCKET`.
 - Locally the suite runs on the session's own login and needs no API key. The `evals` CI job used the secret `ANTHROPIC_API_KEY`, and is off now (`docs/adr/0014`).
 - While it was on, the `evals` CI job pinned Claude Code `2.1.322`. If your `claude --version` differs and a case fails, check the version first.
@@ -40,8 +40,6 @@ python3 .github/scripts/eval_scores.py plugins/craft/evals/results/<timestamp>/a
 | Smoke case | Covers |
 |---|---|
 | `setup-asks-for-the-repo` | `craft:setup dev` in a repo without `.claude/craft.md`: it asks the owner for the GitHub repo first, and writes no brief. |
-| `spec-loads-rules-first` | `craft:spec` on a ticket key: it loads `craft:rules` before any other skill, and reads the shared rules `engineering.md` with the Read tool. This is the start of every craft step. |
-| `one-shot-grills-one-ticket` | `craft:spec` on a one-shot plan that an earlier session left with three tickets in **Specifying**: the first chat round asks the first ticket's questions only. The state is in the prompt, because the suite cannot reach Linear. |
 | `review-flags-metric-over-threshold` | `craft:review` on a PR whose **Metrics** section shows one function crossing the `complexity` threshold, from 9 to 13, and one file that was already over the `file length` threshold at the base and grows: the Technical part has a `rule` finding against **Keep a function to one read** for that function, and none against **Keep a file to one read**. The state is in the prompt, because the suite cannot reach Linear or GitHub. |
 | `codebase-review-flags-excess` | `craft:review scope=codebase` on one module whose codebase form of the metric report shows one function over the `complexity` and `crap` thresholds, that no PR touched: the module review has a `rule` finding against **Keep a function to one read** for that function, no verdict line, and no `lesson`. The state is in the prompt, because the suite cannot reach Linear, GitHub, or Bash. |
 

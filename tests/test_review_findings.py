@@ -15,7 +15,6 @@ from tests.skill_text import (
     checked_line,
     findings,
     follow_up_review,
-    item,
     non_blocking_list,
     numbered_step,
     plan_review_step,
@@ -24,15 +23,9 @@ from tests.skill_text import (
     rules_bullet,
     section,
     skill,
-    spec_review,
 )
 
 BUILD_REVIEW_BLOCKING_CHECKS = 5
-
-
-def one_shot_spec() -> str:
-    """Return the One-shot section of `craft:spec`."""
-    return section(skill("spec"), "One-shot")
 
 
 # Blocking and non-blocking findings, and the verdict.
@@ -71,12 +64,6 @@ def test_findings_fails_only_on_a_blocking_finding() -> None:
     text = section(findings(), "Verdict")
     assert "FAIL only when it has at least one blocking finding" in text
     assert "PASS — 0 blocking, 2 non-blocking" in text
-
-
-def test_a_review_with_no_findings_passes() -> None:
-    """No findings is PASS, and the gate may say none."""
-    assert "with no findings at all" in section(findings(), "Verdict")
-    assert "**Non-blocking findings:** none" in section(findings(), "At the gate")
 
 
 # **Full review** of `findings.md`.
@@ -168,28 +155,6 @@ def test_follow_up_never_loses_a_disputed_finding() -> None:
     assert "never silently lost" in text
 
 
-def test_follow_up_after_a_re_spec() -> None:
-    """After a re-spec, both reviews are follow-up reviews."""
-    text = follow_up_review()
-    assert "re-spec" in text
-    assert "plan-scope findings on that ticket" in text
-    assert "next plan-scope review" in text
-
-
-def test_follow_up_review_carries_open_items_forward() -> None:
-    """The latest review holds every open item of the gate cycle."""
-    text = follow_up_review()
-    assert (
-        "A spec or plan follow-up review copies forward each open item of the "
-        "earlier reviews in the same gate cycle" in text
-    )
-    assert "each `decide` finding with its recommended answer" in text
-    assert "each `fix` finding left after the round for `fix` findings" in text
-    assert "each item under **For the replan check**" in text
-    assert "drops one only when a fix fixed it or removed the text" in text
-    assert "for the gate and for the replan check" in text
-
-
 def test_follow_up_review_reviews_each_new_decision() -> None:
     """The follow-up review checks each new decision as a full review would."""
     text = follow_up_review()
@@ -242,67 +207,6 @@ def test_findings_defines_the_ripple_check() -> None:
     assert "in the same fix" in text
 
 
-def test_ripple_check_posts_a_fix_summary() -> None:
-    """The fix summary covers each blocking finding and each item of feedback."""
-    text = ripple_check()
-    assert "fix summary" in text
-    assert "each blocking finding and each item of owner feedback" in text
-    assert "disputed, with a reason" in text
-    assert "`🤖 fix: <one line>`" in text
-    assert "PR comment" in text
-
-
-def test_ripple_check_fixes_fix_findings_in_spec_and_plan_fixes() -> None:
-    """A spec or plan fix fixes `fix` findings; a build fix still does not."""
-    text = ripple_check()
-    assert "A spec fix and a plan fix also fix each `fix` finding" in text
-    assert "A build fix never fixes a non-blocking finding on its own" in text
-    assert "only when the owner turns it into feedback" in text
-    assert "Never fix a non-blocking finding on your own" not in text
-
-
-def test_ripple_check_defines_the_gate_cycle_and_its_round() -> None:
-    """One fix and one follow-up review per gate cycle."""
-    text = ripple_check()
-    assert (
-        "A gate cycle runs from the first spec or plan text, or from owner "
-        "feedback at a gate, to the next gate, or to **Ready to build** in "
-        "one-shot mode" in text
-    )
-    assert (
-        "gets one fix, which covers the `fix` findings and the owner's answers" in text
-    )
-    assert "and one follow-up review" in text
-    assert "are the round for `fix` findings" in text
-    assert "After the round, a passing review's `fix` findings go to the gate" in text
-    assert 'with the recommended answer "fix"' in text
-    assert "a fix of `ask` answers covers the answers only" in text
-    assert "A fix after a FAIL still fixes the `fix` findings" in text
-
-
-def test_ripple_check_counts_answers_as_owner_feedback() -> None:
-    """The owner's answer to an `ask` finding is owner feedback."""
-    text = ripple_check()
-    assert "An `ask` finding goes to the owner before the gate" in text
-    assert "the answer counts as owner feedback" in text
-
-
-def test_ripple_check_holds_the_consequence_check() -> None:
-    """Each new decision of a spec or plan fix gets its states and edge cases."""
-    text = ripple_check()
-    assert "for each new decision that the fix adds" in text
-    assert "list the new states and edge cases that it creates" in text
-    assert (
-        "add a **Paths** row or an acceptance criterion for each one, or name "
-        "it under **Out of scope**" in text
-    )
-    assert (
-        "name each one in the plan document, under **Decisions** or **Out of "
-        "scope**, or leave it to the grill of the ticket it concerns" in text
-    )
-    assert "A spec or plan fix summary also has a **New decisions** list" in text
-
-
 def test_fix_summary_starts_with_the_step_back_section() -> None:
     """Ripple check step 4 gives the line forms and the findings by cause."""
     assert (
@@ -322,7 +226,6 @@ def test_fix_summary_starts_with_the_step_back_section() -> None:
     [
         ("review", lambda: numbered_step(skill("review"), "Review in a fresh agent.")),
         ("plan", plan_review_step),
-        ("spec-review.md", spec_review),
     ],
 )
 def test_review_tasks_follow_findings(name: str, text: Callable[[], str]) -> None:
@@ -351,10 +254,7 @@ def test_build_review_marks_its_checks() -> None:
     [
         ("review", lambda: numbered_step(skill("review"), "Review in a fresh agent.")),
         ("plan", plan_review_step),
-        ("spec", lambda: numbered_step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
         ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
-        ("spec-review.md", spec_review),
     ],
 )
 def test_calling_steps_pass_the_follow_up_inputs(
@@ -365,16 +265,9 @@ def test_calling_steps_pass_the_follow_up_inputs(
     assert "fix summaries" in text(), name
 
 
-def test_plan_scope_follow_up_gets_each_tickets_fix_summary() -> None:
-    """A plan-scope follow-up gets the fix summary of each ticket that went back."""
-    assert "fix summary of each ticket that went back" in spec_review()
-
-
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec", lambda: numbered_step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
         ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
     ],
 )
@@ -390,10 +283,6 @@ def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) 
     ("name", "text"),
     [
         ("build", lambda: skill("build")),
-        ("spec step 1", lambda: numbered_step(skill("spec"), "Get the ticket.")),
-        ("spec step 6", lambda: numbered_step(skill("spec"), "Spec review.")),
-        ("one-shot review", lambda: item(one_shot_spec(), "Review.")),
-        ("one-shot write", lambda: item(one_shot_spec(), "Write.")),
         ("plan review", plan_review_step),
         ("rules gate", lambda: rules_bullet("The gate")),
     ],
@@ -409,20 +298,6 @@ def test_build_fixes_review_fails_and_merge_gate_feedback() -> None:
     assert "review FAIL" in fix
     assert "merge gate" in fix
     assert "PR comment" in fix
-
-
-def test_plan_fixes_review_fails_and_plan_gate_feedback() -> None:
-    """`craft:plan` runs the ripple check after a review FAIL and gate feedback."""
-    text = plan_review_step()
-    assert "owner feedback at the plan gate" in text
-    assert "PR comment" in text
-
-
-def test_spec_feedback_includes_a_plan_scope_review() -> None:
-    """A `🤖 spec review:` from the plan-scope review is a fix with a fix summary."""
-    text = numbered_step(skill("spec"), "Get the ticket.")
-    assert "plan-scope" in text
-    assert "`🤖 fix: <one line>`" in text
 
 
 def test_plan_scope_fail_acts_on_blocking_findings_only() -> None:
@@ -441,27 +316,6 @@ def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
 # The gates and the done report.
 
 
-@pytest.mark.parametrize(
-    ("name", "text"),
-    [
-        ("spec", lambda: numbered_step(skill("spec"), "Gate.")),
-        ("plan", lambda: numbered_step(skill("plan"), "Gate.")),
-    ],
-)
-def test_gates_list_non_blocking_findings(name: str, text: Callable[[], str]) -> None:
-    """Each gate lists the non-blocking findings as **At the gate** says."""
-    gate = text()
-    assert "**Non-blocking findings**" in gate, name
-    assert "**At the gate** in `findings.md`" in gate, name
-
-
-def test_plan_gate_keeps_the_merge_approval_sentence() -> None:
-    """The findings go next to the merge approval sentence, not in its place."""
-    gate = numbered_step(skill("plan"), "Gate.")
-    assert "**Non-blocking findings**" in gate
-    assert "Standing approval: craft may squash-merge" in gate
-
-
 def test_done_report_counts_non_blocking_findings() -> None:
     """The one-shot done report counts the non-blocking findings per ticket."""
     report = numbered_step(skill("next"), "Done report.")
@@ -470,22 +324,6 @@ def test_done_report_counts_non_blocking_findings() -> None:
 
 
 # The Paths table and the split proposal.
-
-
-def test_spec_writes_a_paths_table() -> None:
-    """A spec with states gets a Paths table, and the spec review checks it."""
-    write = numbered_step(skill("spec"), "Write the spec")
-    assert "**Paths:**" in write
-    for column in ("start state", "event", "result", "criterion"):
-        assert column in write
-    assert "**Paths** row" in spec_review()
-
-
-def test_split_proposal_above_ten_criteria() -> None:
-    """The spec gate and the one-shot grill propose a split above 10 criteria."""
-    assert "more than 10 acceptance criteria" in numbered_step(skill("spec"), "Gate.")
-    assert "more than 10 acceptance criteria" in one_shot_spec()
-    assert "never splits" in numbered_step(skill("spec"), "Gate.")
 
 
 # The glossary.

@@ -13,7 +13,6 @@ from tests.skill_text import (
     rules_bullet,
     section,
     skill,
-    spec_one_shot_step,
 )
 
 # The sentence that each fix step adds to point to the step back.
@@ -44,11 +43,6 @@ def test_step_back_runs_from_the_third_failed_review() -> None:
     )
 
 
-def test_the_plan_scope_review_gets_no_step_back() -> None:
-    """Only the build, ticket-scope spec, and plan reviews count."""
-    assert "The plan-scope review in `craft:next` gets no step back." in step_back()
-
-
 @pytest.mark.parametrize(
     "part",
     [
@@ -70,15 +64,6 @@ def test_step_back_has_four_parts(part: str) -> None:
 
 
 # What a failed review is, how the fix counts, and no failed attempt.
-
-
-def test_a_failed_review_ends_in_fail_and_counts_as_a_failed_attempt() -> None:
-    """The three reviews that can fail, by the attempt they cost."""
-    assert (
-        "A failed review is a build review in `craft:review`, a spec review in "
-        "ticket scope, or a plan review in `craft:plan` that ends in FAIL and "
-        "counts as a failed attempt." in step_back()
-    )
 
 
 def test_the_build_review_counts_after_the_finding_check() -> None:
@@ -172,14 +157,6 @@ def test_findings_points_a_spec_blame_to_the_build_fix() -> None:
     )
 
 
-def test_spec_grills_only_what_the_step_back_names() -> None:
-    """`craft:spec` step 3 handles a `spec approach` escalation."""
-    assert (
-        "If it sent the ticket back with `spec approach`, grill only the decisions "
-        "that its step back names." in skill("spec")
-    )
-
-
 def test_resume_moves_a_spec_approach_ticket_to_todo() -> None:
     """`craft:next` **Resume** sends it back to the spec lane."""
     assert (
@@ -191,39 +168,9 @@ def test_resume_moves_a_spec_approach_ticket_to_todo() -> None:
 # The spec and plan fixes step back; owner decisions are asked.
 
 
-def test_spec_review_fix_steps_back() -> None:
-    """`craft:spec` step 6."""
-    text = numbered_step(skill("spec"), "Spec review.")
-    assert f"From the third failed review on, {STEP_BACK_FIRST}" in text
-
-
-def test_one_shot_spec_writer_steps_back() -> None:
-    """**One-shot** step 2.4: the spec writer steps back."""
-    assert (
-        "From the third failed review on, the spec writer steps back first, as **Step "
-        "back** in `findings.md` says." in spec_one_shot_step("Review.")
-    )
-
-
-def test_one_shot_spec_writer_gets_the_earlier_reviews() -> None:
-    """**One-shot** step 2.3: the inputs it needs to step back."""
-    assert (
-        "After the third failed review and later, give it the earlier reviews and fix "
-        "summaries too, so it can step back." in spec_one_shot_step("Write.")
-    )
-
-
 def test_plan_review_fix_steps_back() -> None:
     """`craft:plan` step 9."""
     assert f"From the third failed review on, {STEP_BACK_FIRST}" in plan_review_step()
-
-
-def test_a_changed_owner_decision_is_a_grill_round_first() -> None:
-    """A spec or plan step back asks the owner before it fixes."""
-    assert (
-        "When a spec or plan step back would change a decision of the owner, ask "
-        "it in chat as a grill round before the fix." in step_back()
-    )
 
 
 # The step back lines of the gates.
@@ -241,7 +188,7 @@ def test_at_the_gate_gives_the_step_back_line() -> None:
 
 @pytest.mark.parametrize(
     ("name", "gate"),
-    [("spec", "Gate."), ("plan", "Gate."), ("review", "If PASS:")],
+    [("plan", "Gate."), ("review", "If PASS:")],
 )
 def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
     """The spec gate, the plan gate, and the merge gate."""

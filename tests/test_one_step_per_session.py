@@ -11,7 +11,6 @@ import pytest
 from tests.skill_text import (
     SKILLS,
     frontmatter,
-    numbered_step,
     paragraph,
     rules_bullet,
     section,
@@ -164,26 +163,6 @@ def test_plugin_runs_the_hook_before_each_skill() -> None:
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/require_bstack.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/one_step_per_session.py"',
     ]
-
-
-def after_approval() -> str:
-    """Return the After approval section of `craft:spec`."""
-    return section(skill("spec"), "After approval")
-
-
-def spec_gate_step() -> str:
-    """Return step 8, Gate, of `craft:spec`."""
-    return numbered_step(skill("spec"), "Gate.")
-
-
-@pytest.mark.parametrize("text", [after_approval, spec_gate_step])
-def test_spec_ends_at_the_handoff(text: Callable[[], str]) -> None:
-    """The spec step says that its session never runs the build steps."""
-    body = text()
-    for step in BUILD_STEPS:
-        assert f"`{step}`" in body
-    assert "even when the request" in body
-    assert "`craft:next` starts the build in a new session" in body
 
 
 def one_step_rule() -> str:

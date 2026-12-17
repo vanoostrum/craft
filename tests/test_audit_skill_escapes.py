@@ -73,10 +73,9 @@ def test_the_escape_judge_gets_its_inputs() -> None:
         ),
         "each gate span with feedback, as `escapes.py gates` prints it",
         "at the release tag `v<version>` of the ticket's craft version in that phase",
-        "plan: `plan/SKILL.md`",
         (
-            "spec: `spec/SKILL.md`, `rules/spec-review.md`, `design/SKILL.md`, and "
-            "`rules/gallery.md`"
+            "plan: `plan/SKILL.md`, `design/SKILL.md`, `rules/gallery.md`, and "
+            "`rules/domain-docs.md`"
         ),
         "build: `build/SKILL.md`",
         "review: `review/SKILL.md` and `rules/findings.md`",

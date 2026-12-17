@@ -23,7 +23,7 @@ def test_steps_escalate_after_five_failed_attempts(name: str) -> None:
     assert "After 5 failed attempts" in skill(name)
 
 
-@pytest.mark.parametrize("name", ["spec", "next"])
+@pytest.mark.parametrize("name", ["next"])
 def test_spec_reviews_stop_at_the_fifth_fail(name: str) -> None:
     """The one-shot spec reviews stop at the fifth FAIL."""
     assert "fifth FAIL" in skill(name)

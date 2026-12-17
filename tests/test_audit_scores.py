@@ -87,7 +87,7 @@ def test_one_row_per_rubric_version_craft_version_and_item(tmp_path: Path) -> No
         ("2.10.0", "Process logic"),
         *(("all", item) for item in items),
     ]
-    assert {r["Rubric version"] for r in table(out)} == {"5"}
+    assert {r["Rubric version"] for r in table(out)} == {"6"}
 
 
 def test_a_check_row_shows_its_share_and_counts(tmp_path: Path) -> None:
@@ -225,7 +225,7 @@ def test_the_last_audit_value_comes_from_the_same_row(tmp_path: Path) -> None:
 def test_another_rubric_version_gives_dashes(tmp_path: Path) -> None:
     """Scores are compared only within one rubric version."""
     first = scores_output(tmp_path, [audit_ticket(1, judged("2.9.0"))])
-    older = first.replace("| Review | 5 |", "| Review | 1 |")
+    older = first.replace("| Review | 6 |", "| Review | 1 |")
     second = scores_output(tmp_path, [audit_ticket(2, judged("2.9.0"))], previous=older)
     assert {r["At last audit"] for r in table(second)} == {"—"}
 

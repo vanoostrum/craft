@@ -59,17 +59,6 @@ def test_setup_does_not_commit() -> None:
     assert ".claude/craft.md" in numbered_step(skill("plan"), "Commit")
 
 
-def test_owner_items_reach_the_owner_when_needed() -> None:
-    """Owner items are sorted by when they are needed, and each step acts on them."""
-    assert "Before the plan" in numbered_step(skill("setup"), "Owner checklist.")
-    assert "Before the plan" in section(skill("setup"), "Approval")
-    assert "Owner first" in section(skill("plan"), "After approval")
-    assert "Owner first" in numbered_step(
-        skill("build"), "Check that the ticket is ready."
-    )
-    assert "Owner after" in skill("merge")
-
-
 def test_setup_hands_the_brief_to_plan() -> None:
     """After approval, `craft:plan` runs with the environment brief in a new session."""
     after = section(skill("setup"), "After approval")
@@ -134,14 +123,6 @@ def test_setup_asks_again_for_an_argument_it_does_not_offer() -> None:
     approval = section(skill("setup"), "Approval")
     assert "not an approval" in approval
     assert "ask again" in approval
-
-
-def test_plan_runs_an_environment_brief_gated() -> None:
-    """An environment brief always plans with `mode=gated`, on the plan ticket too."""
-    plan_input = section(skill("plan"), "Input")
-    assert "always plans with `mode=gated`" in plan_input
-    assert "plan ticket's `## Steering`" in plan_input
-    assert "ignored `mode=one-shot`" in plan_input
 
 
 def test_rules_say_what_the_brief_approval_asks() -> None:

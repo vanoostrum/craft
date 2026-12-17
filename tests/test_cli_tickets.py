@@ -263,6 +263,34 @@ def test_comment_posts_the_head_line(craft_checkout: Path, board: Board) -> None
     assert fake.comments == [{"issue": ticket["id"], "body": body}]
 
 
+def test_comment_without_a_line_posts_only_step_and_result(
+    craft_checkout: Path, board: Board
+) -> None:
+    """With no `<line>`, the comment is exactly `🤖 <step>: <result>`."""
+    fake, url = board
+    ticket = fake.add_issue("ABC-7", "Comment", project=CLI_PROJECT)
+    result = run_craft(
+        url, "comment", "ABC-7", "Approved", "plan (in chat)", cwd=craft_checkout
+    )
+    assert result.returncode == 0, result.stderr
+    assert fake.comments == [
+        {"issue": ticket["id"], "body": "🤖 Approved: plan (in chat)"}
+    ]
+
+
+def test_comment_without_a_line_keeps_the_body(
+    craft_checkout: Path, board: Board
+) -> None:
+    """`comment <key> Gate plan --body-file -` posts `🤖 Gate: plan` and the body."""
+    fake, url = board
+    fake.add_issue("ABC-7", "Comment", project=CLI_PROJECT)
+    args = ("comment", "ABC-7", "Gate", "plan", "--body-file", "-")
+    result = run_craft(url, *args, cwd=craft_checkout, input=BODY)
+    assert result.returncode == 0, result.stderr
+    expected = "🤖 Gate: plan\n\nReview 1.\n\n**Blocking**\n1. A finding."
+    assert fake.comments[0]["body"] == expected
+
+
 BODY = "Review 1.\n\n**Blocking**\n1. A finding.\n"
 
 
@@ -290,10 +318,19 @@ def test_comment_adds_a_body_below_the_head_line(
     [
         (("build", "", "line"), None),
         (("build", "success", "two\nlines"), None),
+        (("build", "success", ""), None),
+        (("build", "success", " "), None),
         (("build", "success", "line"), " \n"),
         (("build", "success", "line"), "missing"),
     ],
-    ids=["empty field", "newline", "empty body", "unreadable body file"],
+    ids=[
+        "empty field",
+        "newline",
+        "empty line",
+        "blank line",
+        "empty body",
+        "unreadable body file",
+    ],
 )
 def test_comment_refuses_a_bad_field_or_body(
     craft_checkout: Path, board: Board, fields: tuple[str, ...], body: str | None
