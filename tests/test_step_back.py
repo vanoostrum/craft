@@ -75,22 +75,18 @@ def test_plan_review_fix_steps_back() -> None:
     assert f"From the third failed review on, {STEP_BACK_FIRST}" in plan_review_step()
 
 
-# The step back lines of the gates.
+# The step back lines of the plan gate.
 
 
-@pytest.mark.parametrize(
-    ("name", "gate"),
-    [("plan", "Gate.")],
-)
-def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
-    """The plan gate lists the step back lines."""
+def test_plan_gate_lists_the_step_back_lines() -> None:
+    """The `craft:plan` gate step lists the step back lines."""
     assert (
         "the step back lines that **At the gate** in `findings.md` lists"
-        in numbered_step(skill(name), gate)
+        in numbered_step(skill("plan"), "Gate.")
     )
 
 
-# Retries and the glossary.
+# The glossary.
 
 
 def test_glossary_defines_step_back() -> None:
