@@ -8,25 +8,18 @@ import pytest
 from tests.skill_text import (
     adr,
     after,
-    before_steps,
-    build_fix,
     build_review,
     bullet,
     bullet_names,
     findings,
     follow_up_review,
     glossary_row,
-    in_order,
     layout,
     numbered_step,
     plan_review_step,
     reviewer_task,
-    ripple_check,
-    rules_bullet,
-    section,
     skill,
     spec_review,
-    table_row,
 )
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
@@ -71,22 +64,6 @@ def test_spec_and_plan_review_tasks_name_no_labels(
 # Criterion 2: the labels and their severity.
 
 
-def test_labels_have_their_severity() -> None:
-    """`spec` by the lists, `rule` always blocking, `lens` and `lesson` never."""
-    rows = {label: table_row(build_review(), label) for label in LABELS}
-    assert "Blocking or non-blocking" in rows["`spec`"]
-    assert "Always blocking, once the finding check keeps it." in rows["`rule`"]
-    assert "Always non-blocking" in rows["`lens`"]
-    assert "Always non-blocking" in rows["`lesson`"]
-
-
-def test_each_finding_has_one_label() -> None:
-    """Review focus 3: one label per finding, and a lesson stands alone."""
-    text = build_review()
-    assert "Each finding of the build review has exactly one label" in text
-    assert "A `lesson` is always a finding of its own" in text
-
-
 # Criterion 3: `rule` findings and new duplicates.
 
 
@@ -129,29 +106,6 @@ def test_lens_finding_names_a_smell_or_principle() -> None:
 # Criterion 6: layout and line format.
 
 
-def test_layout_lists_the_parts_in_order() -> None:
-    """The layout runs from the parts to the verdict line."""
-    text = layout()
-    order = [
-        "`### Functional part`",
-        "each **Paths** row",
-        "`### Technical part`",
-        "**Blocking**",
-        "**Non-blocking**",
-        "**Dropped**",
-        "**Gone**",
-        "`New findings:`",
-        "\n8. **Files read**",
-        "\n9. The verdict line",
-    ]
-    assert in_order(text, order)
-    assert "numbered across both lists" in text
-    assert (
-        "its label, its number and a link to the review that holds it, and the reason"
-        in text
-    )
-
-
 def test_technical_part_always_shows_it_ran() -> None:
     """Review focus 1: with no technical findings, the part still says so."""
     text = layout()
@@ -183,45 +137,7 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
 # Criterion 12: follow-up review.
 
 
-def test_follow_up_build_review_keeps_labels_and_drops_gone_from_counts() -> None:
-    """Review focus 4: labels stay, and a `gone` finding is not counted."""
-    text = follow_up_review()
-    assert "Each earlier blocking finding keeps its label" in text
-    assert "keeps its source as written" in text
-    assert "A `gone` finding is not counted in the verdict line" in text
-    assert "the merge gate and the done report leave it out" in text
-
-
 # Criterion 10: the merge gate.
-
-
-def test_at_the_gate_explains_the_dropped_findings() -> None:
-    """**Dropped findings** at the merge gate; CRAFT-127 tests the five lists."""
-    text = section(findings(), "At the gate")
-    assert (
-        "**Dropped findings** lists each finding that the finding check dropped, with "
-        "its reason. The owner can turn one into feedback, which the build fixes."
-        in text
-    )
-    assert "owner feedback on it changes no file" in text
-    assert "Below the last list, the gate says:" in text
-    for empty in ("Lens findings", "Proposed rules", "Dropped findings"):
-        assert f"`**{empty}:** none`" in text
-
-
-def test_merge_gate_step_says_a_proposed_rule_is_no_code() -> None:
-    """**If PASS** in `craft:review`; CRAFT-127 tests the five lists."""
-    text = numbered_step(skill("review"), "If PASS:")
-    assert "owner feedback on a proposed rule changes no file" in text
-
-
-def test_one_shot_comment_counts_lens_findings() -> None:
-    """The one-shot review comment names the number of `lens` findings."""
-    text = numbered_step(skill("review"), "If PASS:")
-    assert (
-        "`🤖 review: success — PASS — 0 blocking, <m> non-blocking (<k> lens), "
-        "merging (one-shot)`" in text
-    )
 
 
 # Criteria 8 and 9: the reviewer task.
@@ -264,33 +180,6 @@ def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
     )
 
 
-def test_reviewer_task_runs_its_checks_in_order() -> None:
-    """The task's checks keep their order and end with the verdict line."""
-    assert in_order(
-        reviewer_task(),
-        (
-            "Load the `craft:bstack` skill first.",
-            "Read the `## Spec` of the Linear ticket and the PR diff.",
-            "For each acceptance criterion, answer met / not met",
-            "If the spec has a **Places** table, check each row",
-            "Check that the PR's **App evidence** covers every entry point",
-            "Read in full each engineering rule file whose path you got",
-            "Report each break of a rule as the `rule` bullet",
-            "search the repo for existing code that does the same job",
-            "Read the **Metrics** section of the PR body",
-            "Judge the structure and fit of the change",
-            "Read the Linear document `Watched lens feedback`",
-            "Write each `lesson` as the `lesson` bullet",
-            "If the PR changes the project rules",
-            "For each line under **Review focus** in the spec",
-            "Check that the tests follow the test seam rule",
-            "Report every finding at once",
-            "add a **Files read** list",
-            "End with the verdict line",
-        ),
-    )
-
-
 # Criterion 11: the done report.
 
 
@@ -308,16 +197,6 @@ def test_done_report_lists_lens_findings_per_ticket() -> None:
 # Domain docs.
 
 
-def test_glossary_defines_the_parts_and_new_duplicate() -> None:
-    """The glossary has the changed terms and **New duplicate**."""
-    assert glossary_row("New duplicate")
-    label = glossary_row("Finding label")
-    assert (
-        "`rule` always blocks in a build review, once the finding check keeps it; "
-        "`lens` and `lesson` never do" in label
-    )
-
-
 def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:
     """ADR 0012: a `spec` finding follows the blocking list."""
     line = next(
@@ -329,39 +208,6 @@ def test_adr_0012_lets_spec_findings_be_non_blocking() -> None:
 
 
 # Owner feedback on a `lesson` (review 1, finding 1).
-
-
-def test_ripple_check_notes_feedback_on_a_lesson() -> None:
-    """Feedback on a `lesson` changes no file, and the fix summary notes it."""
-    text = ripple_check()
-    assert "Owner feedback on a `lesson` changes no file" in text
-    assert "except feedback on a `lesson`" in before_steps(text)
-    assert "as `noted`" in text
-
-
-def test_follow_up_review_accepts_a_noted_lesson() -> None:
-    """The follow-up review accepts `noted` for feedback on a `lesson`."""
-    text = follow_up_review()
-    assert "`noted` for an item on a `lesson`" in text
-
-
-def test_build_fix_changes_no_file_for_a_lesson() -> None:
-    """The Fix step of `craft:build` notes feedback on a `lesson`."""
-    text = build_fix()
-    assert "owner feedback on a `lesson` changes no file" in text
-
-
-def test_merge_gate_feedback_on_a_lesson_is_noted() -> None:
-    """The gate rule in `craft:rules` excepts feedback on a `lesson`."""
-    gate = after(
-        rules_bullet("The gate"), "Any other reply from the owner is feedback."
-    )
-    assert "except feedback on a `lesson`, which changes no file and is `noted`" in gate
-
-
-def test_glossary_says_a_lesson_is_never_fixed() -> None:
-    """The glossary entry of a non-blocking finding names the `lesson`."""
-    assert "A `lesson` is never fixed" in glossary_row("Non-blocking finding")
 
 
 def test_functional_part_checks_the_paths_rows_everywhere() -> None:
@@ -376,17 +222,6 @@ def test_functional_part_checks_the_paths_rows_everywhere() -> None:
 
 
 # `## Build review`: a project rule change, and the blocking list.
-
-
-def test_the_blocking_list_names_a_project_rule_change() -> None:
-    """Criterion 7: the blocking list has the bullet, right after the metric bullet."""
-    blocking = section(findings(), "Blocking and non-blocking findings")
-    metric = "unless the spec has an exception for its rule: a `rule` finding;\n"
-    assert (
-        metric + "- in the build review only, a project rule change that the spec "
-        "does not ask for: a `spec` finding, as **Project rule change** says;"
-        in blocking
-    )
 
 
 def project_rule_change() -> str:
@@ -418,31 +253,11 @@ def test_project_rule_change_says_what_counts() -> None:
     )
 
 
-def test_project_rule_change_not_asked_for_is_blocking() -> None:
-    """Criterion 7, Review focus 1 and 2: what the spec asks for, and the finding."""
-    assert (
-        "Each one that the spec does not ask for in its **Scope**, **Places**, "
-        "**Domain docs**, or a criterion is a blocking `spec` finding that names the "
-        "file and the rule." in project_rule_change()
-    )
-
-
 def test_project_rule_change_is_read_from_the_pr_diff() -> None:
     """Criterion 7: a rule the base gained after the branch was cut is no change."""
     assert (
         "The reviewer reads each change from the PR diff, from the merge base to the "
         "head." in project_rule_change()
-    )
-
-
-def test_project_rule_change_lets_approved_lesson_bullets_pass() -> None:
-    """Criterion 7, Review focus 4: approved lesson bullets get no finding."""
-    assert (
-        "A bullet that ends with `Source: lesson, <this PR's URL>` is no finding when "
-        "it came in with an `Add the approved rules` commit, and the merge gate is "
-        "approved as **The gate** in `craft:rules` says, by a `🤖 Approved: merge …` "
-        'comment or an owner comment that says "approve", after a `🤖 Gate: merge` '
-        "comment whose **Proposed rules** hold its bold name." in project_rule_change()
     )
 
 

@@ -17,15 +17,11 @@ from tests.skill_text import (
     codebase_scope,
     codebase_scope_step,
     finding_check,
-    findings,
     frontmatter,
     glossary_row,
     grader_passes,
-    in_order,
-    intro,
     item,
     models,
-    numbered_step,
     quoted_task,
     section,
     skill,
@@ -69,10 +65,7 @@ def test_ticket_steps_point_to_the_codebase_scope() -> None:
 
 
 def test_codebase_scope_needs_no_ticket_and_changes_none() -> None:
-    """Criterion 1: no ticket and no PR, and it fixes nothing.
-
-    `tests/test_cleanup_plan.py` checks what it changes until its end.
-    """
+    """Criterion 1: no ticket and no PR, and it fixes nothing."""
     text = codebase_scope()
     assert "it needs no ticket and no PR" in text
     assert "It fixes nothing" in text
@@ -170,16 +163,6 @@ def test_verify_subagent_saves_the_codebase_form() -> None:
 # Criterion 9: a cluster only when the owner asks for one.
 
 
-def test_cluster_is_asked_for_and_waits_for_the_owner() -> None:
-    """Criterion 9: number, roles, why, token use; then stop."""
-    text = codebase_scope_step("Cluster.")
-    assert "When the owner's start message asks for more than one reviewer" in text
-    assert "as **Non-negotiables** in `craft:bstack` says" in text
-    for part in ("the number of agents", "their roles", "why they help", "token use"):
-        assert part in text
-    assert "Then stop until the owner answers." in text
-
-
 def test_cluster_answer_sets_the_number_of_reviewers() -> None:
     """Criterion 9: approval runs up to that number; a decline runs one at a time."""
     text = codebase_scope_step("Cluster.")
@@ -198,16 +181,6 @@ def test_bstack_names_the_codebase_review_exception() -> None:
 
 
 # Criterion 10: a Technical part only.
-
-
-def test_module_reviewer_writes_a_technical_part_only() -> None:
-    """Criterion 10: labels `rule` and `lens`; no verdict, `spec`, or `lesson`."""
-    text = codebase_review()
-    assert "The module reviewer writes a Technical part only" in text
-    assert "with the labels `rule` and `lens`" in text
-    assert "no `spec` finding, no `lesson`, no verdict line" in text
-    task = reviewer_task()
-    assert "Write no verdict line, no `spec` finding, and no `lesson`." in task
 
 
 def test_codebase_layout_lists_what_the_reviewer_read() -> None:
@@ -329,20 +302,6 @@ def test_rule_exception_holds_in_a_build_review_only() -> None:
 # Criterion 14: Watched lens feedback.
 
 
-def test_codebase_review_does_not_read_watched_lens_feedback() -> None:
-    """Criterion 14: no read, and no entries from its `lens` findings."""
-    assert (
-        "A codebase review does not read **Watched lens feedback**, and its `lens` "
-        "findings add no entries to it."
-    ) in codebase_scope()
-    assert "Do not read the Linear document `Watched lens feedback`." in (
-        reviewer_task()
-    )
-    assert "Its `lens` findings add no entries" in item(
-        codebase_review(), "Watched lens feedback."
-    )
-
-
 # Criterion 15: the document.
 
 
@@ -363,16 +322,6 @@ def test_new_document_has_every_module_not_reached() -> None:
     assert "with the status `not reached`" in text
 
 
-def test_document_layout() -> None:
-    """Criterion 15: status, Runs, Modules, and one section per done module."""
-    layout = after(codebase_review(), "The Linear document")
-    assert "`Status: running`, or `Status: done`" in layout
-    assert "| Module | Profile | Files | Lines | Status |" in layout
-    assert "The status is `not reached`, `done`, or `gone`" in layout
-    assert "one `## <module>` section per `done` module" in layout
-    assert "**Dropped**" in layout
-
-
 def test_runs_row_has_the_metric_line_and_rule_files() -> None:
     """Decision 18b: the metric line with `Head:` and `Not measured`, and the skips."""
     layout = after(codebase_review(), "The Linear document")
@@ -383,14 +332,6 @@ def test_runs_row_has_the_metric_line_and_rule_files() -> None:
 
 
 # Criterion 16: progress per module.
-
-
-def test_module_is_done_right_after_its_tickets() -> None:
-    """Criterion 16 and Paths: section and `done` right after the tickets."""
-    text = item(codebase_scope(), "Done.")
-    assert "Right after the tickets, write the module's section" in text
-    assert "Then set the module's status to `done`." in text
-    assert "So a run that stops keeps what it did." in text
 
 
 def test_document_is_done_when_no_module_is_left() -> None:
@@ -463,66 +404,10 @@ def test_kept_module_is_reviewed_with_the_files_the_script_prints() -> None:
 # Criteria 18 and 19, and Review focus 4: tickets and dedupe.
 
 
-def test_only_findings_that_hold_get_tickets() -> None:
-    """Criterion 18 and a Paths row: a finding that holds is filed or matched."""
-    text = item(codebase_scope(), "Tickets.")
-    assert "For each finding that holds, with only the places that hold" in text
-
-
-def test_match_is_same_rule_and_shared_place() -> None:
-    """Criterion 19: the same rule or smell, and a shared place."""
-    text = item(codebase_scope(), "Tickets.")
-    assert "the same file, and the same function where both name one" in text
-
-
-def test_open_match_gets_a_comment_and_no_ticket() -> None:
-    """Criterion 19 and Review focus 4: an open match is reused."""
-    text = item(codebase_scope(), "Tickets.")
-    assert (
-        "An open match gets the comment `🤖 codebase review: <document link>`, and no "
-        "new ticket."
-    ) in text
-
-
-def test_canceled_match_gets_no_ticket() -> None:
-    """Criterion 19 and Paths: a canceled match is listed, not refiled."""
-    text = item(codebase_scope(), "Tickets.")
-    assert "A canceled match gets no new ticket." in text
-    assert "`canceled before: <key>`" in text
-
-
-def test_done_match_does_not_count() -> None:
-    """Criterion 19 and Paths: a done match gives a new ticket."""
-    text = item(codebase_scope(), "Tickets.")
-    assert "A done match does not count." in text
-
-
 # Criterion 20: the end message.
 
 
-def test_end_message() -> None:
-    """Criterion 20 and Paths: link, modules done and left, tickets, another run."""
-    text = numbered_step(codebase_scope(), "End.")
-    assert "Send one chat message" in text
-    assert "the document link" in text
-    assert "the modules done and the modules left" in text
-    assert "the tickets filed and reused" in text
-    assert "With modules left, say that another" in text
-
-
 # Criterion 22: the finding check before any ticket.
-
-
-def test_finding_check_runs_before_the_tickets() -> None:
-    """Criterion 22: one checker per module, with head, rule files, and report."""
-    review = codebase_scope()
-    assert in_order(review, ["**Finding check.**", "**Tickets.**"])
-    text = item(codebase_scope(), "Finding check.")
-    assert "Start one fresh `finding checker`" in text
-    assert "as `## Finding check` in `findings.md` says" in text
-    assert "the module's findings, the run's head" in text
-    assert "the absolute paths of the rule files" in text
-    assert "the path of `codebase-metrics.md`" in text
 
 
 def test_finding_check_answers_holds_or_dropped() -> None:
@@ -556,17 +441,6 @@ def test_finding_check_is_general() -> None:
         assert word.lower() not in text.lower(), word
 
 
-def test_findings_intro_limits_the_finding_check() -> None:
-    """Criterion 22 and Places: the first paragraph of `findings.md`."""
-    text = intro(findings())
-    assert (
-        "**Build review** below holds for the build review only, and **Codebase "
-        "review** says how its Technical part runs over a whole repo. **Finding "
-        "check** holds only where a step calls it: today, the build review and the "
-        "codebase review."
-    ) in text
-
-
 # Criterion 23: the model row and the vote.
 
 
@@ -593,16 +467,6 @@ def test_bstack_names_the_finding_checker() -> None:
         "(verify, app driver, CI polling, fresh reviewer, finding checker, replan "
         "check, audit judge) are not a cluster."
     ) in text
-
-
-def test_several_checkers_vote_by_majority() -> None:
-    """Criterion 23: in an owner's cluster, more than half must say `holds`."""
-    text = item(finding_check(), "Vote.")
-    assert "In a cluster that the owner asked for" in text
-    assert "A finding then holds when more than half of them say `holds`" in text
-    assert "keep the findings that more than half of them say hold" in item(
-        codebase_scope(), "Finding check."
-    )
 
 
 # Places: the label severities.

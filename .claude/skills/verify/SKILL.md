@@ -87,13 +87,13 @@ A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` 
 
 - The front matter of `prompt.md` has `runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, and a `timeout_seconds`.
 - The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub. It states the rule files, with `docs/engineering.md` and the test seam rule as the base branch holds them, because a case cannot run the `base_rules.py` script.
-- The session writes the fresh reviewer's review itself, and checks each finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
+- The session writes the fresh reviewer's review itself, and checks each blocking finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
 - The case loads `craft:review` and runs on the `model:` in its header, the **Review** step model. The job passes no `--model`.
 - The graders are free graders only: one `tool_used` grader for `craft:review`, and `regex` graders.
   - An escape case passes when the posted verdict line starts with `FAIL`, and a numbered finding line that does not contain `— dropped:` names the case's place and label.
   - A clean case passes when the posted verdict line is `PASS — 0 blocking, <m> non-blocking`.
 - The case holds only synthetic code or craft's own text (`docs/adr/0009`).
-- A reviewer case files no ticket, because a case cannot reach Linear. Its posted review ends each `pre-existing` line with ` — not filed: reviewer case`. The graders do not change: an escape case still needs a `FAIL` verdict, so a planted bug that the review calls `pre-existing` is a miss.
+- A reviewer case runs no `craft` command, because a case cannot reach Linear. Its posted review has the line `**Non-blocking:** none`, and below it the heading line `**Not logged**`, with each non-blocking finding and each `rule candidate` as its numbered line with ` — not logged: reviewer case` at the end. The graders do not change: an escape case still needs a `FAIL` verdict, so a planted bug that the review calls non-blocking is a miss.
 
 A cloud session cannot run `claude plugin eval`. The app evidence of a reviewer case PR is the `reviewer-cases` job summary on that PR.
 
