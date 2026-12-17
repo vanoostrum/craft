@@ -18,7 +18,7 @@ Run `craft:plan` on a brief, a project spec, a sentence, or a ticket. The plan w
 
 `craft next` prints every ticket in **Todo** whose blockers are **Done**, and a ticket run starts for each one at once, in parallel (`docs/adr/0021`). A ticket run writes tests first, builds, opens the PR, has a fresh agent review it, fixes, and merges when CI is green and the review passes. After each merge, `craft shipped` posts the what shipped report: what changed, screenshots, each decision that the agent took on its own, and each acceptance criterion that it adjusted. Reply to what shipped with feedback: it takes the ad hoc route and becomes a new ticket.
 
-A ticket with the `hard-gate` label waits at its merge until you name its PR in your own words. Craft sets the label on a ticket that changes staging, production, or the release path, starts a release, adds a paid service, or removes, renames, or retypes stored data. When a ticket needs you, craft moves it to **Needs human** and tells you at once.
+A ticket with the `hard-gate` label waits at its merge until you name its PR in your own words. Craft sets the label on a ticket that sets up or changes staging, production, or the release path, starts a release, adds a paid service, or removes, renames, or retypes stored data. When a ticket needs you, craft moves it to **Needs human** and tells you at once.
 
 Each project has two Linear documents. The `Decision log` holds your answers, each decision that the agent took on its own, and each merge approval. The `Findings log` holds the non-blocking findings and the rule candidates of each review (`docs/adr/0020`). `craft:sweep` runs nightly from a scheduled task: it weighs the open findings and fixes up to 8 of them through the ad hoc route.
 
