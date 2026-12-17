@@ -28,6 +28,7 @@ from command import (
     choice,
     comments,
     github_place,
+    has_label,
     issue,
     misplaced,
     one_line,
@@ -58,6 +59,7 @@ RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 # A comment after which the failed attempts count from 0 again.
 RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
 NONE_YET = "none yet"
+HARD_GATE = "hard-gate"
 
 
 class UnmetChecksError(Exception):
@@ -327,25 +329,40 @@ def required_checks(cfg: config.Config, repo: str, sha: str) -> list[str] | None
     return [n.strip() for n in names.split(",") if n.strip()]
 
 
+def approvals(cfg: config.Config) -> list[logs.Entry]:
+    """Return the merge approval entries that no later `overturned` entry names."""
+    held = logs.read(*where(cfg), logs.DECISION)
+    revoked = logs.overturned_by(held)
+    return [
+        e for e in held if e["kind"] == logs.MERGE_APPROVAL and e["n"] not in revoked
+    ]
+
+
 def unmet_approval(cfg: config.Config) -> str | None:
     """Return why the Decision log has no standing merge approval, or None."""
-    team, project = where(cfg)
-    held = logs.read(team, project, logs.DECISION)
-    revoked = logs.overturned_by(held)
-    approvals = [
-        e
-        for e in held
-        if e["kind"] == logs.MERGE_APPROVAL
-        and e["ticket"] == project
-        and e["n"] not in revoked
-    ]
-    if approvals:
+    project = where(cfg)[1]
+    if any(e["ticket"] == project for e in approvals(cfg)):
         return None
     return f"the {logs.DECISION.title} has no merge approval for {project}"
 
 
-def unmet(cfg: config.Config, repo: str, base: str, pull: github.Pull) -> list[str]:
-    """Return a line `<keyword>: <why>` for each of the four checks that fails."""
+def unmet_hard_gate(cfg: config.Config, key: str) -> str | None:
+    """Return why the Decision log has no merge approval for the ticket, or None."""
+    if any(e["ticket"].upper() == key for e in approvals(cfg)):
+        return None
+    return (
+        f"{key} has the {HARD_GATE} label "
+        f"and the {logs.DECISION.title} has no merge approval for {key}"
+    )
+
+
+def unmet(cfg: config.Config, key: str, pull: github.Pull) -> list[str]:
+    """Return a line `<keyword>: <why>` for each of the four checks that fails.
+
+    A ticket with the `hard-gate` label gets the `hard gate` check in place of
+    the `approval` check.
+    """
+    repo, base = github_place(cfg)
     sha = pull["head"]["sha"]
     names = required_checks(cfg, repo, sha)
     found = {
@@ -355,9 +372,12 @@ def unmet(cfg: config.Config, repo: str, base: str, pull: github.Pull) -> list[s
             else github.unmet_checks(repo, sha, names)
         ),
         "review": github.unmet_review(repo, pull),
-        "approval": unmet_approval(cfg),
-        "base": github.unmet_base(repo, base, sha),
     }
+    if has_label(issue(key), HARD_GATE):
+        found["hard gate"] = unmet_hard_gate(cfg, key)
+    else:
+        found["approval"] = unmet_approval(cfg)
+    found["base"] = github.unmet_base(repo, base, sha)
     return [f"{k}: {why}" for k, why in found.items() if why is not None]
 
 
@@ -374,7 +394,7 @@ def cmd_merge(args: argparse.Namespace) -> None:
             raise CliError(message)
         out(merged)
         return
-    lines = unmet(cfg, repo, base, pull)
+    lines = unmet(cfg, key, pull)
     if lines:
         raise UnmetChecksError(lines)
     try:
@@ -430,6 +450,10 @@ def parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("key")
         command.set_defaults(run=run)
+    add_label = commands.add_parser("label")
+    add_label.add_argument("key")
+    add_label.add_argument("name")
+    add_label.set_defaults(run=tickets.cmd_label)
     add_ticket_commands(commands.add_parser("ticket"))
     log = commands.add_parser("log").add_subparsers(dest="log_command", required=True)
     decision = log.add_parser("decision")

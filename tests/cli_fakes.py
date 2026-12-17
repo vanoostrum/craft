@@ -128,6 +128,7 @@ class FakeLinear:
         blocked_by: tuple[str, ...] = (),
         parent: str | None = None,
         description: str = "",
+        labels: tuple[str, ...] = (),
     ) -> Json:
         """Add an issue `<TEAM>-<n>` of an existing team, in the named state."""
         team = self.team(key.split("-", maxsplit=1)[0])
@@ -142,7 +143,7 @@ class FakeLinear:
             "blocked_by": list(blocked_by),
             "parent": parent,
             "description": description,
-            "labels": [],
+            "labels": list(labels),
             "milestone": None,
         }
         self.issues[key] = issue
