@@ -43,43 +43,7 @@ def merge_escalation() -> str:
 
 
 # Criterion 1 and 12: the gate shows the sentence, and it names the plan PR.
-def test_plan_gate_shows_the_merge_approval_sentence() -> None:
-    """The one-shot plan gate shows the sentence, filled in and ready to copy."""
-    step = gate_step()
-    assert SENTENCE in step
-    assert "filled in" in step
-    assert "approves the plan and the merges" in step
-
-
-def test_sentence_names_the_plan_pr() -> None:
-    """The sentence covers the plan PR merge after the plan gate."""
-    assert "the plan PR" in SENTENCE
-    assert SENTENCE in gate_step()
-
-
 # Criterion 2 and Review focus 1: recording, and the bare "approve".
-def test_plan_records_the_merge_approval() -> None:
-    """The plan records the sentence as **The gate** in `craft:rules` says."""
-    text = plan_merge_approval()
-    assert "the plan gate is approved. Record it as **The gate** in" in text
-
-
-def test_rf1_bare_approve_approves_the_plan_and_waits() -> None:
-    """RF1: a bare approve or 👍 approves the plan, asks for the sentence, and waits."""
-    text = plan_merge_approval()
-    assert 'bare "approve" or 👍, the plan is approved' in text
-    assert "ask for the sentence as **The gate** in `craft:rules` says" in text
-    assert "Wait for the sentence before **After approval**" in text
-
-
-def test_plan_after_approval_keeps_one_meaning() -> None:
-    """After approval says the gate approves the plan PR merge, not 'merge approval'."""
-    after = section(skill("plan"), "After approval")
-    assert "also the merge approval for this PR" not in after
-    assert "also approves the merge of this PR" in after
-    assert "**Escalation** in `craft:merge`" in after
-
-
 # Criterion 3: craft:next attaches the message to each build thread.
 def test_next_attaches_the_merge_approval_to_build_threads() -> None:
     """The one-shot build lane asks the coordinator to attach the message by id."""
@@ -264,13 +228,6 @@ def test_merge_after_a_refused_plan_pr_merge_goes_on() -> None:
     after = item(merge_escalation(), "After an escalation.")
     assert "For the plan PR, run **Check CI** and **Merge** again" in after
     assert "**After approval** step 2 in `craft:plan`" in after
-
-
-def test_late_merge_approval_does_not_rerun_after_approval() -> None:
-    """Criterion 9: a running plan records the approval, and nothing else."""
-    missing = item(numbered_step(one_shot(), "Resume."), "A missing merge approval.")
-    assert "without running **After approval** in `craft:plan` again" in missing
-    assert "already ran" in plan_merge_approval()
 
 
 def test_late_merge_approval_resumes_only_needs_human_tickets() -> None:

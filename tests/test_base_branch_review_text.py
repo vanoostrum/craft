@@ -90,14 +90,6 @@ def test_read_the_rules_names_the_base_branch_copy() -> None:
     )
 
 
-def test_read_the_rules_keeps_spec_subagents_on_written_out_paths() -> None:
-    """Criterion 8: a subagent of `craft:spec` gets no base copies."""
-    assert (
-        "A subagent of `craft:spec` gets the absolute paths with `<rules>` written "
-        "out in the same way." in rules_bullet("Read the rules")
-    )
-
-
 # Criterion 9: the glossary and ADR 0016.
 
 

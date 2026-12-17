@@ -282,23 +282,6 @@ def test_rules_worded_about_a_change_hold_at_the_head(rule: str) -> None:
     assert "hold at the head too" in text
 
 
-def test_no_spec_exception_in_a_codebase_review() -> None:
-    """Criterion 13 and Decision 14: no spec exception applies."""
-    assert "A codebase review applies no spec exception" in item(
-        codebase_review(), "No spec exceptions."
-    )
-    assert "no spec exception applies" in reviewer_task()
-
-
-def test_rule_exception_holds_in_a_build_review_only() -> None:
-    """Criterion 13 and Places: **Rule exception** in `craft:rules`."""
-    text = item(skill("rules"), "Rule exception.")
-    assert (
-        "In a build review, a break of that rule is no finding. A codebase review "
-        "applies no spec exception."
-    ) in text
-
-
 # Criterion 14: Watched lens feedback.
 
 

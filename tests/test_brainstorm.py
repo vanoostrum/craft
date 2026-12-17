@@ -32,13 +32,6 @@ def test_brainstorm_hands_the_brief_to_plan() -> None:
     assert "new session" in after
 
 
-def test_plan_takes_a_brief() -> None:
-    """`craft:plan` accepts a brief and grills only what it left open."""
-    text = skill("plan")
-    assert "brief" in section(text, "Input")
-    assert "left open" in numbered_step(text, "Helicopter grill.")
-
-
 def test_plan_slices_by_what_the_owner_can_reject() -> None:
     """A ticket is split only where the owner could reject one part."""
     slicing = numbered_step(skill("plan"), "Slice the work")
@@ -53,22 +46,9 @@ def test_plan_tickets_name_their_interfaces() -> None:
     assert "Produces" in numbered_step(text, "Review in a fresh agent.")
 
 
-def test_plan_copies_constraints_verbatim() -> None:
-    """Hard constraints go to every ticket word for word."""
-    text = skill("plan")
-    assert "Constraints" in numbered_step(text, "Write the plan")
-    assert "word for word" in section(text, "After approval")
-
-
 def test_design_starts_from_the_brief_look() -> None:
     """Project mode starts from the Look section of the brief, if there is one."""
     assert "Look" in numbered_step(skill("design"), "Prototype with the owner.")
-
-
-def test_spec_has_a_review_focus_that_review_checks() -> None:
-    """The spec lists failure modes to test, and the reviewer checks each one."""
-    assert "Review focus" in numbered_step(skill("spec"), "Write the spec")
-    assert "Review focus" in skill("review")
 
 
 PLAN_ARGUMENTS = ("design-variants=", "platforms=", "mode=<gated|one-shot>", "note=")

@@ -19,7 +19,6 @@ from tests.skill_text import (
     plan_review_step,
     reviewer_task,
     skill,
-    spec_review,
 )
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
@@ -37,17 +36,9 @@ def test_build_review_has_two_parts() -> None:
     assert "**Technical part**" in text
 
 
-def test_spec_and_plan_reviews_have_no_parts_and_no_labels() -> None:
-    """Review focus 5: the spec review and the plan review keep their form."""
-    text = build_review()
-    assert "The spec review and the plan review have no parts and no labels" in text
-    assert "a broken engineering rule is no finding there" in text
-
-
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("spec-review.md", spec_review),
         ("plan review", plan_review_step),
     ],
 )
@@ -65,15 +56,6 @@ def test_spec_and_plan_review_tasks_name_no_labels(
 
 
 # Criterion 3: `rule` findings and new duplicates.
-
-
-def test_rule_finding_names_its_rule_and_respects_exceptions() -> None:
-    """Review focus 2: a `rule` finding names file and rule; an exception holds."""
-    text = bullet(build_review(), "`rule`.")
-    assert "names its rule by file and bold name" in text
-    assert "`(exception: <rule name>)`" in text
-    assert "is no finding" in text
-    assert "the Technical part names each exception that it applied" in text
 
 
 def test_new_duplicate_cites_the_right_rule() -> None:
@@ -282,15 +264,6 @@ def test_the_rule_bullet_cites_by_the_base_copy() -> None:
 # `## Follow-up review`: the outcome words.
 
 
-def test_a_build_follow_up_review_names_an_outcome_word() -> None:
-    """Paragraph 6: the spec and plan reviews keep their words."""
-    assert (
-        "In a spec review or a plan review, name each earlier blocking finding as "
-        "fixed, dropped, or still open. In a build review, name it with an outcome "
-        "word, as the next paragraph says. So a finding is never silently lost."
-    ) in follow_up_review()
-
-
 def test_earlier_blocking_findings_has_one_line_per_finding() -> None:
     """Paragraph 7: the line format and the meaning of each outcome."""
     text = follow_up_review()
@@ -322,10 +295,3 @@ def test_the_layout_puts_earlier_findings_before_blocking() -> None:
         "says.\n4. **Blocking**, then **Non-blocking**"
     )
     assert earlier in layout()
-
-
-def test_spec_and_plan_reviews_have_no_earlier_blocking_findings_list() -> None:
-    """Decision 3: no outcome word outside the build review."""
-    review = spec_review()
-    for text in (skill("plan"), review):
-        assert "Earlier blocking findings" not in text

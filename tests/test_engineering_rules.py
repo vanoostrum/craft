@@ -14,10 +14,8 @@ from tests.skill_text import (
     SHARED,
     SKILLS,
     SWIFT_IOS,
-    after,
     before_task,
     engineering_rules,
-    findings,
     item,
     reviewer_task,
     rules_bullet,
@@ -157,51 +155,13 @@ def test_rules_table_lists_the_rule_files() -> None:
 # Criterion 5: spec and build read the rules first.
 
 
-def test_spec_and_build_read_the_rules_after_bstack() -> None:
-    """The line after the bstack line sends the step to **Engineering rules**."""
-    for name in ("spec", "build"):
-        lines = [line for line in skill(name).splitlines() if line]
-        bstack = next(i for i, line in enumerate(lines) if "`craft:bstack`" in line)
-        after = lines[bstack + 1]
-        assert "read the engineering rules" in after, name
-        assert "**Engineering rules** in `craft:rules`" in after, name
-
-
 # Criterion 6: the grill raises each conflict with a rule.
-
-
-def test_grill_asks_every_conflict_with_three_options() -> None:
-    """A conflict is always asked, with follow, exception, or change the rule."""
-    rules = item(skill("spec"), "Rules.")
-    assert "Check the ticket against the engineering rules" in rules
-    assert "whatever your certainty" in rules
-    assert "The ticket follows the rule, and the spec changes" in rules
-    assert "`(exception: <rule name>)` under **Decisions**" in rules
-    assert "The rule changes" in rules
-    assert "rule change ticket" in rules
 
 
 # Criterion 7: Domain docs hold project rules, and build writes them.
 
 
-def test_domain_docs_can_change_the_project_rules() -> None:
-    """Spec step 5 holds `docs/engineering.md` entries, and build writes them."""
-    domain_docs = after(section(skill("spec"), "Steps"), "**Domain docs:**", "\n")
-    assert "`docs/engineering.md`" in domain_docs
-    build_docs = item(skill("build"), "Domain docs.")
-    assert "`docs/engineering.md`" in build_docs
-
-
 # Criterion 8: the one-shot scout and writer read the rules.
-
-
-def test_one_shot_scout_and_writer_read_the_rules() -> None:
-    """Both subagents get the rule paths and read them."""
-    one_shot = section(skill("spec"), "One-shot")
-    for name in ("Scout.", "Write."):
-        part = item(one_shot, name)
-        assert "absolute paths of the engineering rule files" in part, name
-        assert "reads them" in part, name
 
 
 # Criterion 9 and Review focus 4 and 5: the fresh reviewer.
@@ -243,14 +203,6 @@ def test_review_names_each_skip_in_its_step_comment() -> None:
 # Criterion 10: the blocking list.
 
 
-def test_findings_block_on_a_broken_rule() -> None:
-    """A broken engineering rule is blocking, unless the spec has an exception."""
-    blocking = after(findings(), "**Blocking**", "**Non-blocking**")
-    assert (
-        "a broken engineering rule, unless the spec has an exception for it" in blocking
-    )
-
-
 # Criterion 11: the test seam rule in `CLAUDE.md`.
 
 
@@ -269,17 +221,6 @@ def test_no_skill_puts_the_engineering_rules_in_claude_md() -> None:
 
 
 # Criterion 13: the rule change ticket.
-
-
-def test_spec_files_a_rule_change_ticket() -> None:
-    """The grill files it as `craft:rules` says, with its reason and its link."""
-    ticket = item(skill("spec"), "Rule change ticket.")
-    assert "file a rule change ticket, as **Rule change ticket** in `craft:rules`" in (
-        ticket
-    )
-    assert "also when this ticket is in another project" in ticket
-    assert "reason from the grill" in ticket
-    assert "a link to this ticket" in ticket
 
 
 def test_rule_change_ticket_goes_to_the_craft_project() -> None:

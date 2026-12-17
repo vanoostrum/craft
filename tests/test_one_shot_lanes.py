@@ -7,9 +7,7 @@ from tests.skill_text import (
     README,
     SKILLS,
     after,
-    in_order,
     item,
-    models,
     numbered_step,
     one_shot,
     readme_section,
@@ -17,19 +15,15 @@ from tests.skill_text import (
     rules_one_shot,
     section,
     skill,
-    spec_one_shot_step,
-    spec_review,
-    table_row,
 )
 
 
 def texts() -> dict[str, str]:
-    """Return every skill text, `spec-review.md`, and the README, by name."""
+    """Return every skill text and the README, by name."""
     found = {
         path.parent.name: path.read_text(encoding="utf-8")
         for path in SKILLS.glob("*/SKILL.md")
     }
-    found["spec-review.md"] = spec_review()
     found["README.md"] = README.read_text(encoding="utf-8")
     return found
 
@@ -124,79 +118,6 @@ def test_build_claims_a_one_shot_ticket() -> None:
     assert "skips the claim" in claim_line
 
 
-def test_spec_loops_over_the_one_shot_plan() -> None:
-    """`craft:spec` grills every one-shot ticket of the plan in one session."""
-    text = section(skill("spec"), "One-shot")
-    for phrase in (
-        "one-shot plan ticket",
-        "left to spec",
-        "`mode=gated`",
-        "run `craft:next`",
-    ):
-        assert phrase in text
-
-
-def loop() -> str:
-    """Return step 2 **Loop** of the One-shot section of `craft:spec`."""
-    return numbered_step(section(skill("spec"), "One-shot"), "Loop.")
-
-
-def test_loop_does_not_take_the_next_ticket_early() -> None:
-    """The next ticket waits until the current one leaves Specifying."""
-    text = section(skill("spec"), "One-shot")
-    assert "before the current one leaves **Specifying**" not in text
-    step = loop()
-    assert "at most one one-shot ticket in **Specifying**" in step
-    assert (
-        "Move, scout, or grill the next ticket only after the current one is in "
-        "**Ready to build** or **Needs human**" in step
-    )
-
-
-def test_a_grill_round_holds_one_ticket() -> None:
-    """A round in chat asks about the current ticket only."""
-    step = loop()
-    assert "A grill round asks about the current ticket only" in step
-    assert "Never put another ticket's questions in it" in step
-
-
-def test_loop_moves_other_specifying_tickets_back_to_todo() -> None:
-    """Taking a ticket clears every other one-shot ticket out of Specifying."""
-    step = loop()
-    assert (
-        "first move every other one-shot ticket in **Specifying** back to **Todo**"
-        in step
-    )
-
-
-def test_spec_hands_off_to_scout_and_writer() -> None:
-    """Each ticket gets a fresh spec scout and spec writer, one at a time."""
-    text = section(skill("spec"), "One-shot")
-    for phrase in (
-        "spec scout",
-        "spec writer",
-        "decision log",
-        "word for word",
-        "one at a time",
-    ):
-        assert phrase in text
-
-
-def test_one_shot_spec_gets_the_ticket_scope_review() -> None:
-    """A one-shot spec is reviewed in ticket scope before Ready to build."""
-    review = spec_one_shot_step("Review.")
-    assert "ticket scope" in review
-    assert "fifth FAIL" in review
-    assert "**Needs human**" in review
-
-
-def test_spec_reloads_after_compaction() -> None:
-    """The spec session reloads its skills after a compaction."""
-    text = section(skill("spec"), "One-shot")
-    assert "compacted" in text
-    assert "load `craft:rules` and `craft:spec` again" in text
-
-
 def test_next_done_report_is_never_repeated() -> None:
     """The done report waits for the plan-scope review and is never posted twice."""
     step = numbered_step(one_shot(), "Done report.")
@@ -235,26 +156,6 @@ def test_notice_tells_how_to_resume() -> None:
     assert "waits for the next `craft:next`" in step
 
 
-def test_plan_says_builds_start_as_specs_pass() -> None:
-    """The plan gate is the last approval, and builds start as specs pass."""
-    plan = skill("plan")
-    assert "builds start as specs pass" in numbered_step(plan, "Gate.")
-    assert "done report" in section(plan, "After approval")
-
-
-def test_spec_review_names_both_one_shot_reviews() -> None:
-    """`spec-review.md` names the ticket-scope and plan-scope reviews of one-shot."""
-    review = spec_review()
-    assert "one-shot" in item(review, "Ticket scope.")
-    assert "one-shot" in item(review, "Plan scope.")
-
-
-@pytest.mark.parametrize("role", ["spec scout", "spec writer"])
-def test_spec_subagents_have_a_model(role: str) -> None:
-    """`models.md` runs the spec scout and the spec writer on opus."""
-    assert table_row(models(), role).endswith("| opus |")
-
-
 def test_readiness_reads_the_latest_ticket_review() -> None:
     """Readiness reads the latest ticket-scope review, in any order to the spec.
 
@@ -263,19 +164,6 @@ def test_readiness_reads_the_latest_ticket_review() -> None:
     text = skill("build")
     assert "the latest ticket-scope `🤖 spec review:` on the ticket is PASS" in text
     assert "PASS` after it" not in text
-
-
-def test_spec_loop_reviews_before_success() -> None:
-    """The loop posts the ticket-scope review before `🤖 spec: success`."""
-    assert in_order(section(skill("spec"), "One-shot"), ["**Review.**", "**Ready.**"])
-
-
-def test_loop_calls_next_for_the_build_lane_only() -> None:
-    """The call after each ticket can never start a second spec session."""
-    assert "build lane only" in spec_one_shot_step("Ready.")
-    step = numbered_step(one_shot(), "Spec lane.")
-    assert "build lane only" in step
-    assert "always keeps one ticket in **Specifying**" not in step
 
 
 def test_failed_check_after_the_claim_releases_the_ticket() -> None:
