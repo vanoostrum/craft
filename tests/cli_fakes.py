@@ -52,16 +52,8 @@ LINKED = re.compile(
 )
 EMPHASIS = re.compile(r"(?<!\w)_([^_\s][^_]*?)_(?!\w)")
 UNESCAPED_TICK = re.compile(r"(?<!\\)`")
-# The levels of a Decision log entry: those of a decision, and of a merge approval.
-HIGH = "confidence high · stakes high"
-NO_LEVELS = "confidence n/a · stakes n/a"
 # Linear's names of the priority numbers.
 PRIORITY_LABELS = {0: "No priority", 1: "Urgent", 2: "High", 3: "Medium", 4: "Low"}
-
-
-def log_entry(n: int, ticket: str, kind: str, decision: str, levels: str = HIGH) -> str:
-    """Return a Decision log entry as Linear stores it."""
-    return f"* #{n} · 2026-12-16 · {ticket} · {kind} · {decision} · {levels}"
 
 
 class FakeLinear:

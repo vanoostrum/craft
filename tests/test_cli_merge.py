@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import NO_LEVELS, FakeLinear, Json
-from tests.cli_fakes import log_entry as entry
+from tests.cli_fakes import FakeLinear, Json
 from tests.github_fakes import Call, FakeGitHub
-from tests.skill_text import CLI_CONFIG, CLI_PROJECT, FOOTER, run_craft
+from tests.skill_text import CLI_CONFIG, CLI_PROJECT, FOOTER, NO_LEVELS, run_craft
+from tests.skill_text import log_entry as entry
 
 type Board = tuple[FakeLinear, str]
 type GitHub = tuple[FakeGitHub, dict[str, str]]
