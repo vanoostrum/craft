@@ -48,4 +48,4 @@ The step `Metric report` prints the metric report, as **Metric report** in `craf
 ## Notes
 
 - The `evals` CI job is off (`docs/adr/0014`). The app driver skill `verify` runs the smoke suite locally.
-- Follow the test seam rule in `CLAUDE.md`: pytest checks skill text, hooks, and scripts; a smoke case checks what Claude does with the plugin.
+- Follow the test seam rule in `CLAUDE.md`: pytest checks the `craft` CLI, the hooks, and the scripts, and reads no skill wording; a smoke case checks what Claude does with the plugin.
