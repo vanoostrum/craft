@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import ROOT, git, run_python
+from tests.helpers import ROOT, git, run_python
 
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
 HOOKS_JSON = HOOKS / "hooks.json"

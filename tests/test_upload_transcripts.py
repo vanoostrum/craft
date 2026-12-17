@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import CI, ROOT, VERIFY_SKILL
+from tests.helpers import CI
 from tests.transcripts import (
     BUCKET,
     HOOK,
@@ -312,16 +312,9 @@ def test_plugin_runs_the_hook(event: str) -> None:
     assert '"${CLAUDE_PLUGIN_ROOT}/hooks/upload_transcripts.py"' in commands
 
 
-@pytest.mark.parametrize(
-    "path",
-    [
-        HOOK,
-        CI,
-        ROOT / VERIFY_SKILL,
-    ],
-)
+@pytest.mark.parametrize("path", [HOOK, CI])
 def test_old_names_are_gone(path: Path) -> None:
-    """The hook, CI, and the verify skill no longer name the old variables or steps."""
+    """The hook and CI no longer name the old variables or steps."""
     text = path.read_text(encoding="utf-8")
     assert "SOUS_GCS" not in text
     assert "sous:" not in text

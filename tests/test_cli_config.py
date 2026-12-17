@@ -10,8 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_BASE, CLI_PROJECT, CLI_TEAM, run_craft
+from tests.cli_fakes import CLI_BASE, CLI_PROJECT, CLI_TEAM, FakeLinear, run_craft
 
 EXPECTED = {
     "Linear team": CLI_TEAM,

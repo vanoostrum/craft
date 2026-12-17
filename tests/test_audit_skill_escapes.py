@@ -5,13 +5,8 @@ These tests check the text of the audit step, and the escape terms of
 `GLOSSARY.md`. The scripts have their own tests.
 """
 
-from tests.skill_text import (
-    GLOSSARY,
-    audit_step,
-    item,
-    section,
-    skill,
-)
+from tests.helpers import GLOSSARY, section
+from tests.skill_text import audit_step, item, skill
 
 # **Escapes**: the escape search, the escape judge, and the report.
 

@@ -11,14 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
-    AUDIT,
-    AUDIT_SCRIPTS,
-    run_python,
-    subsection,
-    write_file,
-)
+from tests.helpers import AUDIT, AUDIT_SCRIPTS, run_python, write_file
 from tests.skill_text import review_rubric as review
+from tests.skill_text import subsection
 
 RUBRICS = AUDIT / "rubrics"
 SCRIPT = AUDIT_SCRIPTS / "rubric.py"

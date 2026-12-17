@@ -9,7 +9,7 @@ the checked-out PR branch holds a weakened copy.
 import subprocess
 from pathlib import Path
 
-from tests.skill_text import (
+from tests.helpers import (
     SKILLS,
     commit_files,
     git,

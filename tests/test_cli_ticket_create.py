@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_PROJECT, CLI_TEAM, TICKET_BODY, run_craft
+from tests.cli_fakes import CLI_PROJECT, CLI_TEAM, TICKET_BODY, FakeLinear, run_craft
 
 type Board = tuple[FakeLinear, str]
 

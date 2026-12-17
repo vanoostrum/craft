@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_BASE, CLI_PROJECT, CRAFT_2_TICKET, git, run_craft
+from tests.cli_fakes import CLI_BASE, CLI_PROJECT, CRAFT_2_TICKET, FakeLinear, run_craft
+from tests.helpers import git
 
 type Board = tuple[FakeLinear, str]
 

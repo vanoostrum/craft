@@ -24,7 +24,7 @@ from tests.audit_fixtures import (
     searched,
     trace,
 )
-from tests.skill_text import table
+from tests.helpers import table
 
 
 def escape_rows(out: str) -> list[tuple[str, str, str, str, str, str, str]]:

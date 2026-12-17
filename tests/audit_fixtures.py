@@ -10,12 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from tests.skill_text import (  # noqa: F401 - the audit tests import FOOTER from here.
-    AUDIT_SCRIPTS,
-    FOOTER,
-    run_python,
-    table,
-)
+from tests.helpers import AUDIT_SCRIPTS, run_python, table
 
 # The fixtures of the `scores.py` tests.
 

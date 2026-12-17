@@ -6,7 +6,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import (
+from tests.helpers import (
     CI,
     CLAUDE_MD,
     CRAFT_CONFIG,

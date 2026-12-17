@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.audit_fixtures import Json
-from tests.skill_text import AUDIT_SCRIPTS, run_python
+from tests.helpers import AUDIT_SCRIPTS, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "build.py"
 REQUIRED = ["checks", "evals"]

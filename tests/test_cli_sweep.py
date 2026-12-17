@@ -14,10 +14,9 @@ from typing import Any
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
+from tests.cli_fakes import CLI_PROJECT, NO_LEVELS, OLD, FakeLinear, read_log, run_craft
+from tests.cli_fakes import log_entry as entry
 from tests.github_fakes import REPO, FakeGitHub
-from tests.skill_text import CLI_PROJECT, NO_LEVELS, OLD, read_log, run_craft
-from tests.skill_text import log_entry as entry
 
 type Board = tuple[FakeLinear, str]
 type GitHub = tuple[FakeGitHub, dict[str, str]]

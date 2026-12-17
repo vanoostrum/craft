@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import flow_steps, git
+from tests.helpers import SKILLS, git
 from tests.transcripts import (
     ONE_SHOT_SEGMENTS,
     OPUS,
@@ -160,11 +160,21 @@ def test_session_without_a_step_uploads_nothing(
     assert_skipped(tmp_path)
 
 
-@pytest.mark.parametrize("step", flow_steps())
+# The skill folders that are no step of the ticket flow.
+NO_STEP = ("audit", "bstack", "clear-technical-prose", "rules", "sweep")
+
+
+def step_skills() -> list[str]:
+    """Return the step skills: the skill folders on disk, minus those of `NO_STEP`."""
+    folders = (p.name for p in SKILLS.iterdir() if p.is_dir())
+    return sorted(f"craft:{name}" for name in folders if name not in NO_STEP)
+
+
+@pytest.mark.parametrize("step", step_skills())
 def test_each_step_skill_starts_a_segment(
     tmp_path: Path, project: Path, step: str
 ) -> None:
-    """Each step of the **Flow** table starts a segment with its step name."""
+    """Each step skill starts a segment with its step name."""
     session = tmp_path / "step.jsonl"
     write_jsonl(session, [in_dir(project, reply(1, "m1", OPUS, 9, skill_block(step)))])
     upload_session(tmp_path, session, project)
