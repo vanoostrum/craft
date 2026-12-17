@@ -15,6 +15,7 @@ Then read the engineering rules, as **Engineering rules** in `craft:rules` says.
 A ticket run takes one ticket from **Todo** to merged, in one thread. It starts on one of these:
 
 - `Run craft:build on <key>.`: run **Start**.
+- The owner's reply in the run's thread on a ticket in **Done**, whatever it says, also "fixed", "merge", "resume", or a merge approval sentence: run items 1 and 2 of **Start**. The bullets below do not apply to it.
 - The owner's reply in the run's thread that holds a standing merge approval sentence: run **The owner's answer** in **Merge**.
 - The owner's "fixed", "merge", or "resume" in the run's thread: run **Resume**.
 - Any other reply of the owner in the run's thread is feedback: run **Fix**, with no `craft merge` call first. When the ticket is in **Needs human**, first run `craft comment <key> resume "$cause"`, with the owner's words as the cause, so `craft attempts` counts from 0 again.
@@ -28,7 +29,7 @@ The ticket is in **Building** while the run builds. `craft:review` moves it to *
 ## Start
 
 1. **Read the ticket.** Read its state, description, and comments in Linear.
-2. **Stop on the state.** For a ticket in **Done**, **Canceled**, **Backlog**, **Specifying**, or **Ready to build**, say in one line that the run does not start, with the state, and stop.
+2. **Stop on the state.** For a ticket in **Done**, **Canceled**, **Backlog**, **Specifying**, or **Ready to build**, say in one line that the run does not start, with the state, and stop. The owner's reply in the run's thread, or the owner's own `Run craft:build on <key>.`, on a **Done** ticket that has `## Acceptance criteria` and no `🤖 shipped:` comment does not stop. The run runs `craft merge <key>`. When it exits 0 with the merge commit, the run goes to **After the merge**, with no state change and no `🤖 resume:`. Any other exit stops the run with the CLI line. A **Done** ticket without `## Acceptance criteria` stops with the line for a ticket that needs a one-ticket plan. Any other start on a **Done** ticket stops.
 3. **A held ticket.** For a ticket in **Building**, **In Review**, or **Needs human**, run **Resume** when the start message is the owner's own words. A start from the coordinator or another Claude stops with one line: for **Building** or **In Review**, that the ticket is held by another run; for **Needs human**, that the ticket waits for the owner.
 4. **No acceptance criteria.** A **Todo** ticket without `## Acceptance criteria`, also one with a craft 2 `## Spec`, stops before `craft start`. Say in one line that the ticket needs a one-ticket plan first.
 5. **Claim.** Run `craft start <key>`. It checks the blockers and the Linear project, moves the ticket to **Building**, and creates or checks out its branch from the latest base branch. When it refuses, stop with the CLI line, and change nothing.
@@ -50,26 +51,27 @@ The ticket is in **Building** while the run builds. `craft:review` moves it to *
 
 1. **Read.** Read the ticket's `## Intent` and `## Acceptance criteria`, the output of `craft log read decision --ticket "<key>"` and of `craft log read decision --ticket "<parent key>"`, `GLOSSARY.md`, `docs/adr/`, and the code that the criteria touch. A `criterion` entry replaces the criterion that it names. An `answer` entry whose decision starts with `(exception: <rule name>)` is a rule exception, as **Rule exception** in `craft:rules` says, also on the parent.
 2. **Approach.** Write your approach in at most ten lines: what changes where, and how you test it. It goes into the PR body as `## Approach`.
-3. **Too big.** A ticket is too big when its approach covers more than one thing that a client can see and test on its own, or when it has more than 10 acceptance criteria. Keep one such thing in this ticket. For each other one, run `craft ticket create --title "<title>" --body-file - --parent "<parent key>"`, with `## Intent` and the moved criteria in the body, then `craft state "<new key>" Todo`. Take the moved criteria out of this ticket's `## Acceptance criteria`. Log one entry: `craft log decision --ticket "<key>" --kind agent --decision "$decision"`, with the new keys in the decision.
-4. **Stale criterion.** When a criterion no longer fits the code, the glossary, or an ADR, change it in the ticket's `## Acceptance criteria`. Log it: `craft log decision --ticket "<key>" --kind criterion --decision "$decision"`, with the old text, the new text, and why.
-5. **The ticket causes it.** When a criterion cannot be met without breaking a rule, or two criteria contradict each other, do not guess. Move the ticket to **Needs human** with `craft state`, run `craft comment <key> build escalated "spec approach: $what"`, and send the Needs human notice from `craft:rules`. This is not a failed attempt.
-6. **Domain docs.** Write the glossary terms and ADRs that only this ticket needs, as `rules/domain-docs.md` says. Commit them with the `Craft-Issue` trailer.
-7. **Per criterion:**
+3. **Too big.** A ticket is too big when its approach covers more than one thing that a client can see and test on its own, or when it has more than 10 acceptance criteria. Keep one such thing in this ticket. For each other one, run `craft ticket create --title "<title>" --body-file - --parent "<parent key>"`, with `## Intent` and the moved criteria in the body, then `craft state "<new key>" Todo`. Take the moved criteria out of this ticket's `## Acceptance criteria`. Log one entry: `craft log decision --ticket "<key>" --kind agent --decision "$decision" --confidence <low|medium|high> --stakes <low|medium|high>`, with the new keys in the decision.
+4. **Stale criterion.** When a criterion no longer fits the code, the glossary, or an ADR, change it in the ticket's `## Acceptance criteria`. Log it: `craft log decision --ticket "<key>" --kind criterion --decision "$decision" --confidence <low|medium|high> --stakes <low|medium|high>`, with the old text, the new text, and why.
+5. **Own decisions.** Each choice that the criteria, the Decision log, and the engineering rules left open gets an `agent` entry: `craft log decision --ticket <key> --kind agent --decision "<choice and why>" --confidence <low|medium|high> --stakes <low|medium|high>`. Confidence is how sure the run is that the owner would choose the same. Stakes is how much a wrong choice would cost.
+6. **The ticket causes it.** When a criterion cannot be met without breaking a rule, or two criteria contradict each other, do not guess. Move the ticket to **Needs human** with `craft state`, run `craft comment <key> build escalated "spec approach: $what"`, and send the Needs human notice from `craft:rules`. This is not a failed attempt.
+7. **Domain docs.** Write the glossary terms and ADRs that only this ticket needs, as `rules/domain-docs.md` says. Commit them with the `Craft-Issue` trailer.
+8. **Per criterion:**
    1. Write a failing test for it, at the test seam that the test seam rule in `CLAUDE.md` names.
    2. Make it pass with the smallest change.
       For a `ui` ticket, build each screen to match its gallery page, on each platform in `Platforms` in `design/README.md`: the same structure, states, copy, and look. Write the app's own styles; do not link `design/gallery.css`. Do not change `design/`.
    3. Run the full verify (see the verify skill from the config) in a subagent on the `verify` model from `models.md` from `craft:rules`. The subagent returns pass or fail, and also returns the metric report text that the verify skill prints, as **Metric report** in `craft:rules` says, or that it prints none. Fix until green. A red verify here is part of the work, not a failed attempt. If it is still red after 3 fixes for the same criterion, count it as a failed attempt, as **Retries** in `craft:rules` says.
    4. Commit with the `Craft-Issue` trailer.
-8. **Check the acceptance criteria.** Each one must be covered by a test, or the PR says why it cannot be. Read the coverage report: a new line or branch under `Missing` needs a test or a reason in the PR.
-9. **Prove it in the running app** with the app driver skill from the config. Run it in a subagent on the `app driver` model from `models.md` from `craft:rules`.
+9. **Check the acceptance criteria.** Each one must be covered by a test, or the PR says why it cannot be. Read the coverage report: a new line or branch under `Missing` needs a test or a reason in the PR.
+10. **Prove it in the running app** with the app driver skill from the config. Run it in a subagent on the `app driver` model from `models.md` from `craft:rules`.
    - If the ticket adds or changes an entry point, as the app driver skill defines it, first add or update its file in the skill's feature map.
    - Drive every feature that the ticket adds or changes. Use the recipes in the feature map.
    - Evidence is the output of every entry point that the ticket adds or changes, and a screenshot of every screen.
    - For a `ui` ticket, take the app screenshot and the gallery screenshot of each screen state on each platform in `Platforms` in `design/README.md`. Take the gallery screenshot with `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>`, into the feature's evidence folder. The subagent compares each app screenshot with its gallery screenshot. A visible difference in layout, states, copy, or look is a fail.
    - The subagent returns pass or fail, the transcripts, and the paths of the screenshots.
-   - A fail is a failed attempt, as **Retries** in `craft:rules` says. Fix the code and go back to item 7.
+   - A fail is a failed attempt, as **Retries** in `craft:rules` says. Fix the code and go back to item 8.
    - Attach each screenshot to the Linear ticket. For a `ui` ticket, attach each app screenshot next to its gallery screenshot.
-10. **Open the PR.** Push the branch, and run `craft pr <key> --body-file -`, with the body on stdin. It opens the PR against the base branch, or updates the body of the open one, and prints its URL. Run it again after each change of the body. Write the body with the `craft:clear-technical-prose` skill. It has:
+11. **Open the PR.** Push the branch, and run `craft pr <key> --body-file -`, with the body on stdin. It opens the PR against the base branch, or updates the body of the open one, and prints its URL. Run it again after each change of the body. Write the body with the `craft:clear-technical-prose` skill. It has:
     - a one-line summary and the Linear ticket link;
     - `## Approach`, the ten lines from item 2;
     - a table of acceptance criteria → evidence (test name or file, and the app evidence);
@@ -81,14 +83,14 @@ The ticket is in **Building** while the run builds. `craft:review` moves it to *
     The report in `## Metrics` comes from a verify run on the committed head, with nothing uncommitted. Before each push, if a commit came after the last verify run, or that run measured uncommitted code, run the verify skill once more on the committed head. So its `Head:` is the commit that the push makes the PR head. Each change of the PR head after the PR is open, in **Fix**, **Wait for CI**, and **Base merge**, first runs the verify skill on the new head in the verify subagent. After the push, run `craft pr` again with that run's report in `## Metrics`, because a push does not change the PR body.
 
     If the section would pass 50,000 characters, which leaves room in GitHub's limit of 65,536 for a PR body, keep the `Head:`, `Tools:`, and `Not measured:` lines and only the rows where the head value differs from the base, and say how many rows it left out. If it is still too long, attach the full report to the Linear ticket, and link it from the section.
-11. Run **Wait for CI**.
-12. Run `craft comment <key> build success "PR <url>"`. Load `craft:review` with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`. It runs the fresh reviewer and the finding checker as fresh agents, in this session: a subagent cannot start subagents.
+12. Run **Wait for CI**.
+13. Run `craft comment <key> build success "PR <url>"`. Load `craft:review` with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`. It runs the fresh reviewer and the finding checker as fresh agents, in this session: a subagent cannot start subagents.
 
 ## Wait for CI
 
 Wait in a subagent on the `CI polling and log reading` model from `models.md` from `craft:rules`. It polls `gh api repos/<repo>/commits/<head sha>/check-runs` about every 30 seconds until each required check has completed, for at most 30 minutes. A required check that has not completed by then, or has not started, counts as failed. If a check failed, the subagent reads the job log with `gh api repos/<repo>/actions/jobs/<job id>/logs` and returns the error.
 
-A red required check is a failed attempt, as **Retries** in `craft:rules` says. Fix it, then run the verify skill on the fixed head in the verify subagent, and push only when it is green; a red verify here is part of the work. Then update `## Metrics`, as item 10 of **Build** says, and wait again.
+A red required check is a failed attempt, as **Retries** in `craft:rules` says. Fix it, then run the verify skill on the fixed head in the verify subagent, and push only when it is green; a red verify here is part of the work. Then update `## Metrics`, as item 11 of **Build** says, and wait again.
 
 ## Fix
 
@@ -100,14 +102,14 @@ A posted review FAIL is a failed attempt, as **Retries** in `craft:rules` says. 
 
 From the third failed review on, step back first, as **Step back** in `findings.md` says. When the step back finds that the ticket causes the findings, do not fix: move the ticket to **Needs human**, run `craft comment <key> build escalated "spec approach: $what"`, and send the Needs human notice from `craft:rules`. This escalation is not a failed attempt. After it, the failed attempts and the failed reviews count only after the escalation comment, and the next review of the PR is a full review.
 
-Run items 7 to 11 of **Build** for what the fix changes, so tests, verify, app evidence, and CI cover it, and update `## Metrics` after the push. Then post the fix summary as a PR comment, and load `craft:review` again with the Skill tool, with the ticket key in the arguments: its next review is a follow-up review.
+Run items 8 to 12 of **Build** for what the fix changes, so tests, verify, app evidence, and CI cover it, and update `## Metrics` after the push. Then post the fix summary as a PR comment, and load `craft:review` again with the Skill tool, with the ticket key in the arguments: its next review is a follow-up review.
 
 ## Base merge
 
 Before each `craft merge`, check that the PR head holds the latest base branch: `git fetch origin <base branch>`, then `git merge-base --is-ancestor origin/<base branch> HEAD`. When it does not:
 
 1. Run `git merge --no-edit origin/<base branch>`. Settle each conflict so that both sides keep their meaning, and the tests of both pass. When you cannot settle a conflict, run `git merge --abort`, move the ticket to **Needs human**, run `craft comment <key> build escalated "merge conflict: <files>"`, and send the Needs human notice. This is not a failed attempt.
-2. Run the verify skill on the merge commit in the verify subagent, push, and run **Wait for CI**. Update `## Metrics`, as item 10 of **Build** says.
+2. Run the verify skill on the merge commit in the verify subagent, push, and run **Wait for CI**. Update `## Metrics`, as item 11 of **Build** says.
 3. Post a base merge summary on the PR: the base commit that it merged, each file of the PR's diff that the base merge changed, and each conflict with how you resolved it. Say `no file of the PR's diff changed` when none did.
 4. Load `craft:review` again with the Skill tool, with the ticket key in the arguments. Its follow-up review reads the base merge summary as a fix summary, and posts a verdict line newer than the new head, which `craft merge` needs. After its PASS, the run comes back to **Merge**.
 
@@ -130,17 +132,21 @@ A base merge that the run repeats because the base moved again is not a failed a
 
 ## After the merge
 
+On a ticket that is already **Done** when the run comes here, the run posts `🤖 merge: success` only when the ticket has no such comment yet. It does not start a walking skeleton's plan again: **For you** says to check that the product brief's plan has started. The other steps are safe to run again. `craft state <key> Done` sets the state that the ticket has. The branch check only reads. `craft log finding --status fixed` sets a status. `craft next` does not print a ticket whose run has started. `craft shipped` prints the URL of an existing report.
+
 1. Run `craft state <key> Done`.
 2. Run `craft comment <key> merge success "<merge commit url>"`.
-3. **Check the branch is gone.** The repo setting "Automatically delete head branches" deletes it on merge; the cloud sandbox blocks branch deletes and settings writes, so do not delete it yourself. Confirm with `gh api repos/<repo>/branches/<branch>`: a 404 means it is gone. If it still exists, check `gh api repos/<repo> --jq .delete_branch_on_merge`. When that is `false`, the end line tells the owner to turn on Settings → General → Pull Requests → "Automatically delete head branches", and to delete `<branch>` by hand.
+3. **Check the branch is gone.** The repo setting "Automatically delete head branches" deletes it on merge; the cloud sandbox blocks branch deletes and settings writes, so do not delete it yourself. Confirm with `gh api repos/<repo>/branches/<branch>`: a 404 means it is gone. If it still exists, check `gh api repos/<repo> --jq .delete_branch_on_merge`. When that is `false`, **For you** tells the owner to turn on Settings → General → Pull Requests → "Automatically delete head branches", and to delete `<branch>` by hand.
 4. Run **Mark the fixed findings**.
 5. **Walking skeleton.** When the ticket was the walking skeleton of a `Brief: Dev environment` that names a **Product brief**, start `craft:plan` on that brief in a new thread, as **After approval** in `craft:brainstorm` describes.
-6. **Next tickets.** Run `craft next`. For each printed key that is a sub-issue of the same plan ticket, or that this ticket blocks, start a ticket run: in a claude.ai project, ask the coordinator for a new thread with the prompt `Run craft:build on <key>.` Ask it also to attach the owner's merge approval message to the thread, by the message id of the `merge approval` entry in force. Start nothing for any other printed key. Outside a claude.ai project, list the keys and the prompt in the end line.
-7. Send one end line with the PR link, and with what the owner must still fix, as **Chat** in `craft:rules` says.
+6. **Next tickets.** Run `craft next`. For each printed key that is a sub-issue of the same plan ticket, or that this ticket blocks, start a ticket run: in a claude.ai project, ask the coordinator for a new thread with the prompt `Run craft:build on <key>.` Ask it also to attach the owner's merge approval message to the thread, by the message id of the `merge approval` entry in force. Start nothing for any other printed key. Outside a claude.ai project, list the keys and the prompt in the what shipped message.
+7. **Report what shipped.** The run writes the report body: `## What changed`, with the PR link and what a client of the change sees; `## Screenshots`, with the image links of **App evidence** in the PR body, for a ticket with a screen; and `## For you`, with each thing the owner must still do and where. **For you** names a branch that is not gone, each Findings log entry that **Mark the fixed findings** could not mark `fixed`, and a step outside the repo, such as a secret or a schema deploy. It also names each item of the **Owner checklist** under **Up front** in the parent's `Plan: <name>` document that names this ticket and is not marked done. The body leaves out a section with nothing in it. The run runs `craft shipped <key> --body-file -`, with the body in a quoted heredoc on stdin. The CLI adds the decisions and the adjusted criteria from the Decision log, posts the report, and prints its URL.
+8. **The what shipped message.** Then the run sends the what shipped message as its last chat message, written with `craft:clear-technical-prose`, in about 8 lines. Its first line is `<KEY> "<title>" merged`, with the PR link and the report link. Then come each adjusted criterion and each decision with stakes medium or high, or confidence low, in plain words. When the report lists more decisions, a line says `and <N> more in the report`. Each item of **For you** ends the message. The run reads the entries with `craft log read decision --ticket <key> --kind agent` and with `--kind criterion`.
+9. **A failed report.** When `craft shipped` fails, the run runs it once more. It prints the URL of a report that the first call posted, and posts no second one. When it fails again, the ticket stays **Done**, and the message says that the Linear report failed, with the CLI line, in place of the report link. That is not a failed attempt.
 
 ## Mark the fixed findings
 
-For each Findings log entry that a fix summary on the PR names for an item of owner feedback, run `craft log finding --entry <n> --status fixed`. When a call fails, run it once more. When it fails again, the end line names each entry that is not marked `fixed`, with the PR link. The ticket stays **Done**.
+For each Findings log entry that a fix summary on the PR names for an item of owner feedback, run `craft log finding --entry <n> --status fixed`. When a call fails, run it once more. When the second `craft log finding --status fixed` call fails, the entries go under **For you** in the what shipped message, and the ticket stays **Done**.
 
 ## Done when
 

@@ -12,17 +12,30 @@ The CLI checks every value itself, after parsing, and exits 1 on a bad one.
 """
 
 import argparse
-import json
 import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import config
 import github
 import logs
+import shipped
+from command import (
+    ISSUE,
+    RELATIONS,
+    CliError,
+    Issue,
+    comments,
+    github_place,
+    issue,
+    out,
+    post_comment,
+    read_body,
+    show,
+    where,
+)
 from linear import LinearError, gql
 from repo import GitError, git, has_ref
 
@@ -32,15 +45,6 @@ BUILDING = "Building"
 DONE_TYPE = "completed"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
-RELATIONS = (
-    "inverseRelations(first: 50) { nodes { type issue { identifier "
-    "state { name type } } } }"
-)
-ISSUE = (
-    "query Issue($id: String!) { issue(id: $id) { id identifier title url "
-    "state { name type } team { key states(first: 50) { nodes { id name } } } "
-    f"project {{ name }} {RELATIONS} }} }}"
-)
 READY = (
     "query Ready($team: String!, $project: String!, $state: String!) { "
     "issues(first: 100, filter: { team: { key: { eq: $team } }, "
@@ -67,22 +71,10 @@ PARENT = (
 # Linear's priority numbers, by the names that Linear shows.
 PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
 TICKET_HEADINGS = ["## Intent", "## Acceptance criteria"]
-COMMENTS = (
-    "query Comments($id: String!, $first: Int!, $after: String) { issue(id: $id) "
-    "{ comments(first: $first, after: $after) { nodes { body createdAt } "
-    "pageInfo { hasNextPage endCursor } } } }"
-)
-COMMENT_PAGE = 100
 RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 # A comment after which the failed attempts count from 0 again.
 RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
 NONE_YET = "none yet"
-
-type Issue = dict[str, Any]
-
-
-class CliError(Exception):
-    """The CLI refused a command."""
 
 
 class UnmetChecksError(Exception):
@@ -92,26 +84,6 @@ class UnmetChecksError(Exception):
         """Keep the lines `<keyword>: <why>`."""
         super().__init__("; ".join(lines))
         self.lines = lines
-
-
-def out(line: str) -> None:
-    """Print one line on stdout."""
-    sys.stdout.write(line + "\n")
-
-
-def show(data: object) -> None:
-    """Print data as JSON on stdout."""
-    out(json.dumps(data, indent=2, ensure_ascii=False))
-
-
-def where(cfg: config.Config) -> tuple[str, str]:
-    """Return the Linear team key and the Linear project of the config."""
-    return config.value(cfg, "Linear team"), config.value(cfg, "Linear project")
-
-
-def issue(key: str) -> Issue:
-    """Return a ticket with its state, team states, project, and blockers."""
-    return gql(ISSUE, {"id": key})["issue"]
 
 
 def open_blockers(ticket: Issue) -> list[str]:
@@ -228,19 +200,6 @@ def cmd_state(args: argparse.Namespace) -> None:
     out(f"{ticket['identifier']}: {args.state}")
 
 
-def read_body(path: str) -> str:
-    """Return the comment body from a file, or from stdin for `-`."""
-    try:
-        body = sys.stdin.read() if path == "-" else Path(path).read_text("utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        message = f"cannot read the body file {path}: {error}"
-        raise CliError(message) from error
-    if not body.strip():
-        message = f"the body file {path} is empty"
-        raise CliError(message)
-    return str(body).rstrip("\n")
-
-
 def cmd_comment(args: argparse.Namespace) -> None:
     """Post `🤖 <step>: <result>`, with ` — <line>` when a line is given.
 
@@ -257,11 +216,7 @@ def cmd_comment(args: argparse.Namespace) -> None:
     if args.body_file is not None:
         comment += "\n\n" + read_body(args.body_file)
     ticket = issue(args.key)
-    gql(
-        "mutation CreateComment($input: CommentCreateInput!) "
-        "{ commentCreate(input: $input) { success } }",
-        {"input": {"issueId": ticket["id"], "body": comment}},
-    )
+    post_comment(ticket, comment)
     out(f"Commented on {ticket['identifier']}")
 
 
@@ -491,16 +446,11 @@ def decision_values(args: argparse.Namespace) -> dict[str, str]:
     return {**values, "confidence": confidence, "stakes": stakes}
 
 
-def named(decision: str) -> set[int]:
-    """Return the entry numbers `#<n>` that an `overturned` decision names."""
-    return {int(n) for n in re.findall(r"#(\d+)", decision)}
-
-
 def overturns(decision: str) -> Callable[[list[logs.Entry]], None]:
     """Return a check that an `overturned` decision names an existing entry."""
 
     def check(held: list[logs.Entry]) -> None:
-        if not named(decision) & {e["n"] for e in held}:
+        if not logs.named(decision) & {e["n"] for e in held}:
             message = f"an overturned decision names no #<n> of {logs.DECISION.title}"
             raise CliError(message)
 
@@ -559,11 +509,6 @@ def cmd_log_read(args: argparse.Namespace) -> None:
     )
 
 
-def github_place(cfg: config.Config) -> tuple[str, str]:
-    """Return the GitHub repo and the base branch of the config."""
-    return config.value(cfg, "GitHub repo"), config.value(cfg, "Base branch")
-
-
 def open_pull(repo: str, base: str, key: str) -> github.Pull | None:
     """Return the ticket's one open PR into the base, or None; refuse two or more."""
     pulls = github.ticket_pulls(repo, base, key, "open")
@@ -596,19 +541,6 @@ def cmd_pr(args: argparse.Namespace) -> None:
     out(pull["html_url"])
 
 
-def comments(key: str) -> list[Issue]:
-    """Return every comment of a ticket, oldest first, read 100 at a time."""
-    held: list[Issue] = []
-    after = None
-    while True:
-        variables = {"id": key, "first": COMMENT_PAGE, "after": after}
-        page = gql(COMMENTS, variables)["issue"]["comments"]
-        held += page["nodes"]
-        if not page["pageInfo"]["hasNextPage"]:
-            return sorted(held, key=lambda c: c["createdAt"])
-        after = page["pageInfo"]["endCursor"]
-
-
 def cmd_attempts(args: argparse.Namespace) -> None:
     """Print the failed attempts since the last reset: the latest retry number."""
     count = 0
@@ -637,14 +569,7 @@ def unmet_approval(cfg: config.Config) -> str | None:
     """Return why the Decision log has no standing merge approval, or None."""
     team, project = where(cfg)
     held = logs.read(team, project, logs.DECISION)
-    # An `overturned` entry revokes each earlier entry that it names.
-    revoked = {
-        n
-        for e in held
-        if e["kind"] == "overturned"
-        for n in named(e["decision"])
-        if n < e["n"]
-    }
+    revoked = logs.overturned_by(held)
     approvals = [
         e
         for e in held
@@ -716,10 +641,11 @@ def parser() -> argparse.ArgumentParser:
     comment.add_argument("line", nargs="?")
     comment.add_argument("--body-file")
     comment.set_defaults(run=cmd_comment)
-    pr = commands.add_parser("pr")
-    pr.add_argument("key")
-    pr.add_argument("--body-file", required=True)
-    pr.set_defaults(run=cmd_pr)
+    for name, run in (("pr", cmd_pr), ("shipped", shipped.cmd_shipped)):
+        command = commands.add_parser(name)
+        command.add_argument("key")
+        command.add_argument("--body-file", required=True)
+        command.set_defaults(run=run)
     for name, run in (("attempts", cmd_attempts), ("merge", cmd_merge)):
         command = commands.add_parser(name)
         command.add_argument("key")

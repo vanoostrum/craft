@@ -40,6 +40,9 @@ CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
 CLI_TEAM = "ABC"
 CLI_PROJECT = "Abc app"
 CLI_BASE = "dev"
+# The levels of a Decision log entry: those of a decision, and of a merge approval.
+HIGH = "confidence high · stakes high"
+NO_LEVELS = "confidence n/a · stakes n/a"
 CLI_CONFIG = f"""# Craft config
 
 | Key | Value |
@@ -128,6 +131,11 @@ def linear_env(url: str, key: str | None = None) -> dict[str, str]:
     if key is not None:
         env["LINEAR_API_KEY"] = key
     return env
+
+
+def log_entry(n: int, ticket: str, kind: str, decision: str, levels: str = HIGH) -> str:
+    """Return a Decision log entry as Linear stores it."""
+    return f"* #{n} · 2026-12-16 · {ticket} · {kind} · {decision} · {levels}"
 
 
 def run_craft(

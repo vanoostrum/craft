@@ -115,6 +115,25 @@ def same(one: str, other: str) -> bool:
     return MARKS.sub("", plain(one)) == MARKS.sub("", plain(other))
 
 
+def named(decision: str) -> set[int]:
+    """Return the entry numbers `#<n>` that an `overturned` decision names."""
+    return {int(n) for n in re.findall(r"#(\d+)", decision)}
+
+
+def overturned_by(held: list[Entry]) -> dict[int, int]:
+    """Return each overturned entry number with the first later entry that names it.
+
+    An `overturned` entry revokes each earlier entry that it names.
+    """
+    found: dict[int, int] = {}
+    for e in sorted(held, key=lambda e: e["n"]):
+        if e["kind"] == "overturned":
+            for n in named(e["decision"]):
+                if n < e["n"]:
+                    found.setdefault(n, e["n"])
+    return found
+
+
 def check_fields(values: dict[str, str]) -> None:
     """Refuse an empty field, and `·` or a newline in a field."""
     for name, text in values.items():

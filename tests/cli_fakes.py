@@ -75,9 +75,16 @@ class FakeLinear:
         self.http_status = 200
         # A page of comments after this many comments fails, when it is set.
         self.comments_fail_after: int | None = None
+        # The operations that return a Linear error, by name: the message, and
+        # whether the operation runs first, as when Linear's reply is lost.
+        self.failing: dict[str, tuple[str, bool]] = {}
         self.next_id = 0
         # Each runs after a document write, with the written document.
         self.after_document_write: list[Callable[[Json], None]] = []
+
+    def fail(self, operation: str, message: str, *, after_run: bool = False) -> None:
+        """Make a named operation return a Linear error, after it runs if asked."""
+        self.failing[operation] = (message, after_run)
 
     def new_id(self) -> str:
         """Return a fresh id."""
@@ -190,7 +197,12 @@ class FakeLinear:
         handler = getattr(self, f"op_{operation}", None)
         if handler is None:
             return {"errors": [{"message": f"unknown operation {operation}"}]}
-        return handler(variables)
+        if operation not in self.failing:
+            return handler(variables)
+        message, after_run = self.failing[operation]
+        if after_run:
+            handler(variables)
+        return {"errors": [{"message": message}]}
 
     def op_Teams(self, _: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """List the teams."""
@@ -422,18 +434,24 @@ class FakeLinear:
         return {"data": {"issueUpdate": {"success": True}}}
 
     def op_CreateComment(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Add a comment to an issue, given by its id."""
+        """Add a comment to an issue, given by its id, and return its URL."""
         given = variables["input"]
         created = f"2026-12-31T00:00:{len(self.comments):02d}Z"
-        self.comments.append(
-            {"issue": given["issueId"], "body": given["body"], "createdAt": created}
-        )
-        return {"data": {"commentCreate": {"success": True}}}
+        comment = self.new_comment(given["issueId"], given["body"], created)
+        url = {"url": comment["url"]}
+        return {"data": {"commentCreate": {"success": True, "comment": url}}}
+
+    def new_comment(self, issue_id: str, body: str, created: str) -> Json:
+        """Add a comment to the issue with this id; its URL holds its number."""
+        key = self.issue_by_id(issue_id)["identifier"]
+        url = f"{self.url(key)}#comment-{len(self.comments) + 1}"
+        comment = {"issue": issue_id, "body": body, "createdAt": created, "url": url}
+        self.comments.append(comment)
+        return comment
 
     def add_comment(self, key: str, body: str, created: str) -> None:
         """Add a comment to the issue with this key, created at an ISO time."""
-        issue = self.issues[key]["id"]
-        self.comments.append({"issue": issue, "body": body, "createdAt": created})
+        self.new_comment(self.issues[key]["id"], body, created)
 
     def op_Comments(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """Return a page of an issue's comments, in the order they were added.
@@ -450,7 +468,7 @@ class FakeLinear:
         end = start + int(variables["first"])
         page = {
             "nodes": [
-                {"body": c["body"], "createdAt": c["createdAt"]}
+                {"body": c["body"], "createdAt": c["createdAt"], "url": c["url"]}
                 for c in held[start:end]
             ],
             "pageInfo": {"hasNextPage": end < len(held), "endCursor": str(end)},
