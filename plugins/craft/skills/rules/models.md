@@ -11,7 +11,6 @@ Each `craft:*` step skill has the same model in its `model:` header, and Claude 
 | Brainstorm | `craft:brainstorm` | fable |
 | Setup | `craft:setup` | opus |
 | Plan | `craft:plan` | opus |
-| Spec | `craft:spec` | opus |
 | Design | `craft:design` | opus |
 | Build | `craft:build` | sonnet |
 | Review | `craft:review` | opus |
@@ -33,9 +32,6 @@ A craft step starts each of these subagents with the model in this table.
 | brief reviewer | `craft:setup` | opus |
 | brainstorm subagent | `craft:brainstorm` | fable |
 | plan reviewer | `craft:plan` | opus |
-| spec reviewer | `craft:spec`, `craft:next` | opus |
-| spec scout | `craft:spec` | opus |
-| spec writer | `craft:spec` | opus |
 | replan check | `craft:merge` | opus |
 | audit judge | `craft:audit` | opus |
 
