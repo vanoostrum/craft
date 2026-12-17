@@ -114,8 +114,8 @@ def test_merge_approval_is_the_project_s_entry_in_force(
     }
 
 
-def test_each_entry_is_marked_skipped_or_returned(sweep: Sweep) -> None:
-    """A known fate is marked, a waiting entry is skipped, the rest is weighed."""
+def mixed_run(sweep: Sweep) -> Any:  # noqa: ANN401 - the JSON of `craft sweep`.
+    """Run `craft sweep` over entries of each fate, and return its JSON."""
     sweep.decisions(PROJECT_APPROVAL)
     sweep.findings(
         finding(1, "PR 3", "ABC-20"),
@@ -130,21 +130,34 @@ def test_each_entry_is_marked_skipped_or_returned(sweep: Sweep) -> None:
     )
     code, data, stderr = sweep.run()
     assert code == 0, stderr
+    return data
+
+
+def test_each_entry_is_marked_skipped_or_returned(sweep: Sweep) -> None:
+    """A known fate is marked, a waiting entry is skipped, the rest is weighed."""
+    data = mixed_run(sweep)
     assert data["merge_approval"] is True
-    assert [(m["n"], m["status"]) for m in data["marked"]] == [
-        (1, "fixed"),
-        (2, "dropped"),
-        (5, "dropped"),
-    ]
-    assert "ABC-20 is Done" in data["marked"][0]["reason"]
-    assert "ABC-21 was canceled" in data["marked"][1]["reason"]
-    assert pull_url(2) in data["marked"][2]["reason"]
+    marked = [(m["n"], m["status"]) for m in data["marked"]]
+    assert marked == [(1, "fixed"), (2, "dropped"), (5, "dropped")]
     assert [s["n"] for s in data["skipped"]] == [3, 4, 9]
-    assert "ABC-22 is in Building" in data["skipped"][0]["reason"]
-    assert pull_url(1) in data["skipped"][1]["reason"]
+    reasons = [m["reason"] for m in data["marked"] + data["skipped"]]
+    parts = [
+        "fix ticket ABC-20 is Done",
+        "fix ticket ABC-21 was canceled",
+        f"source PR {pull_url(2)} closed without a merge",
+        "fix ticket ABC-22 is in Building",
+        f"source PR {pull_url(1)} is open",
+        "fix ticket ABC-23 is in Backlog",
+    ]
+    assert reasons == parts
     assert [(e["n"], e["fix"]) for e in data["weigh"]] == [(6, None), (7, None)]
-    statuses = run_log(sweep, "finding")
-    assert [(e["n"], e["status"]) for e in statuses][:5] == [
+
+
+def test_the_marks_and_drops_are_logged(sweep: Sweep) -> None:
+    """Each mark is in the Findings log, and each drop has one `agent` entry."""
+    mixed_run(sweep)
+    statuses = [(e["n"], e["status"]) for e in run_log(sweep, "finding")]
+    assert statuses[:5] == [
         (1, "fixed"),
         (2, "dropped"),
         (3, "open"),
