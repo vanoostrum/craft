@@ -391,7 +391,7 @@ def table(output: str) -> list[dict[str, str]]:
 
 
 # The skills of the **Flow** table that run outside the ticket flow.
-OUTSIDE_FLOW = ("craft:audit", "craft:review scope=codebase")
+OUTSIDE_FLOW = ("craft:audit", "craft:review scope=codebase", "craft:sweep")
 
 
 def flow_steps() -> list[str]:

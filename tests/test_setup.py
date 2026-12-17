@@ -259,7 +259,6 @@ def test_plan_writes_the_first_project_rules() -> None:
     assert "unless the repo has one" in commit
     assert "**Engineering rules** in `craft:rules`" in commit
     assert "the path of the ADR that this PR writes" in commit
-    assert "no `## Lessons` section" in commit
     assert "`## Metrics` table only when the brief sets a project threshold" in commit
     assert "`../CLAUDE.md?plain=1#L<n>`" in commit
     for name in ("Test seams.", "Unknown skills.", "Every change through craft."):

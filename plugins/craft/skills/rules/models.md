@@ -15,6 +15,7 @@ Each `craft:*` step skill has the same model in its `model:` header, and Claude 
 | Build | `craft:build` | opus |
 | Review | `craft:review` | opus |
 | Audit | `craft:audit` | opus |
+| Sweep | `craft:sweep` | opus |
 
 ## Subagents
 
