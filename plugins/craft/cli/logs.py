@@ -307,3 +307,12 @@ def approvals(where: tuple[str, str]) -> list[Entry]:
     held = read(*where, DECISION)
     revoked = overturned_by(held)
     return [e for e in held if e["kind"] == MERGE_APPROVAL and e["n"] not in revoked]
+
+
+def project_approved(where: tuple[str, str]) -> bool:
+    """Return whether a merge approval entry for the project is in force.
+
+    `where` is the team key and the project name. An entry for a ticket key
+    does not count.
+    """
+    return any(e["ticket"] == where[1] for e in approvals(where))

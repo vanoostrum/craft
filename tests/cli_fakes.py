@@ -171,6 +171,14 @@ class FakeLinear:
         self.documents.append(document)
         return document
 
+    def log(self, title: str) -> str:
+        """Return the content of the oldest document with this title."""
+        held = sorted(
+            (d for d in self.documents if d["title"] == title),
+            key=lambda d: d["createdAt"],
+        )
+        return str(held[0]["content"])
+
     @staticmethod
     def stored(content: str) -> str:
         """Return content as Linear stores it, with the rewrites seen in real logs.

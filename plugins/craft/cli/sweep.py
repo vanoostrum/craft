@@ -17,9 +17,8 @@ from typing import Any
 import config
 import github
 import logs
-from command import issue, show, where
+from command import DONE_TYPE, issue, show, where
 
-DONE_TYPE = "completed"
 CANCELED_TYPE = "canceled"
 # The PR of a source: a GitHub PR URL, anywhere in the field.
 PULL_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
@@ -65,10 +64,8 @@ def drop_decision(n: int, reason: str) -> dict[str, str]:
 def cmd_sweep(_: argparse.Namespace) -> None:
     """Mark the entries with a known fate; print them, the skips, and the rest."""
     place = where(config.read())
-    project = place[1]
-    approved = any(e["ticket"] == project for e in logs.approvals(place))
     found: dict[str, Any] = {
-        "merge_approval": approved,
+        "merge_approval": logs.project_approved(place),
         "marked": [],
         "weigh": [],
         "skipped": [],

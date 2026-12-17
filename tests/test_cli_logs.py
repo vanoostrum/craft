@@ -5,7 +5,6 @@ The logs are Linear documents of the fake Linear in `tests/cli_fakes.py`. A
 hook on the fake plays a rival writer, which writes right after the CLI does.
 """
 
-import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -14,12 +13,11 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import FakeLinear, Json
-from tests.skill_text import CLI_PROJECT, run_craft
+from tests.skill_text import CLI_PROJECT, OLD, read_log, run_craft
 
 type Board = tuple[FakeLinear, str]
 
 TODAY = datetime.now(UTC).date().isoformat()
-OLD = "2026-12-01T00:00:00Z"
 NEWER = "2026-12-02T00:00:00Z"
 DECIDE = ("log", "decision", "--ticket", "ABC-7")
 AGENT = (*DECIDE, "--kind", "agent", "--decision", "Use argparse")
@@ -51,14 +49,6 @@ DECISIONS = """* #1 · 2026-12-01 · ABC-1 · answer · Keep · confidence high 
 """
 WRITES = {"CreateDocument", "UpdateDocument"}
 REWRITES = 3
-
-
-def log(fake: FakeLinear, title: str) -> str:
-    """Return the content of the oldest document with this title."""
-    held = sorted(
-        (d for d in fake.documents if d["title"] == title), key=lambda d: d["createdAt"]
-    )
-    return str(held[0]["content"])
 
 
 def writes(fake: FakeLinear) -> list[str]:
@@ -95,7 +85,7 @@ def test_decision_creates_the_log_with_entry_1(
     line = (
         f"- #1 · {TODAY} · ABC-7 · agent · Use argparse · confidence high · stakes low"
     )
-    assert log(fake, "Decision log") == FakeLinear.stored(line)
+    assert fake.log("Decision log") == FakeLinear.stored(line)
     assert fake.documents[0]["project"] == CLI_PROJECT
 
 
@@ -107,8 +97,8 @@ def test_decision_takes_one_more_than_the_highest_number(
     fake.add_document("Decision log", DECISIONS, CLI_PROJECT, OLD)
     result = run_craft(url, *AGENT, *LEVELS, cwd=craft_checkout)
     assert result.stdout == "Decision log #7\n"
-    assert log(fake, "Decision log").startswith(DECISIONS)
-    assert log(fake, "Decision log").endswith(
+    assert fake.log("Decision log").startswith(DECISIONS)
+    assert fake.log("Decision log").endswith(
         "· Use argparse · confidence high · stakes low"
     )
 
@@ -119,7 +109,7 @@ def test_a_merge_approval_writes_n_a(craft_checkout: Path, board: Board) -> None
     args = ("log", "decision", "--ticket", CLI_PROJECT, "--kind", "merge approval")
     result = run_craft(url, *args, "--decision", "cmsg_9", cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
-    assert log(fake, "Decision log").endswith("· confidence n/a · stakes n/a")
+    assert fake.log("Decision log").endswith("· confidence n/a · stakes n/a")
 
 
 def test_an_overturned_decision_names_an_entry(
@@ -177,7 +167,7 @@ def test_finding_creates_the_log_with_an_open_entry(
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #1\n"
     line = f"- #1 · {TODAY} · PR 12 · open · lens · Dup in a.py · fix none"
-    assert log(fake, "Findings log") == FakeLinear.stored(line)
+    assert fake.log("Findings log") == FakeLinear.stored(line)
 
 
 def test_a_status_change_keeps_every_other_line(
@@ -194,7 +184,7 @@ def test_a_status_change_keeps_every_other_line(
         "review · open · rule candidate · Name the helper",
         "review · fixed · rule candidate · Name the helper · fix none",
     ).rstrip("\n")
-    assert log(fake, "Findings log") == FakeLinear.stored(expected)
+    assert fake.log("Findings log") == FakeLinear.stored(expected)
 
 
 @pytest.mark.parametrize(
@@ -231,17 +221,17 @@ def test_finding_refuses_a_bad_change(
     result = run_craft(url, "log", "finding", *args, cwd=craft_checkout)
     assert result.returncode == 1
     assert writes(fake) == []
-    assert log(fake, "Findings log") == FINDINGS
+    assert fake.log("Findings log") == FINDINGS
 
 
-def undo_status(times: int) -> Callable[[Json], None]:
-    """Return a hook that sets entry `#2` back to `open`, `times` times."""
+def undo(times: int, written: str, before: str) -> Callable[[Json], None]:
+    """Return a hook that turns `written` back into `before`, `times` times."""
     left = [times]
 
     def hook(document: Json) -> None:
         if left[0] > 0:
             left[0] -= 1
-            document["content"] = document["content"].replace("· fixed ·", "· open ·")
+            document["content"] = document["content"].replace(written, before)
 
     return hook
 
@@ -255,7 +245,7 @@ def test_a_status_change_is_checked_and_rewritten(
     """A status that another writer undid is written again, up to 3 times."""
     fake, url = board
     fake.add_document("Findings log", FINDINGS, CLI_PROJECT, OLD)
-    fake.after_document_write.append(undo_status(undone))
+    fake.after_document_write.append(undo(undone, "· fixed ·", "· open ·"))
     args = ("log", "finding", "--entry", "2", "--status", "fixed")
     result = run_craft(url, *args, cwd=craft_checkout)
     assert result.returncode == code
@@ -263,13 +253,6 @@ def test_a_status_change_is_checked_and_rewritten(
     if code:
         assert "Findings log" in result.stderr
         assert "#2" in result.stderr
-
-
-def read_log(url: str, checkout: Path, *args: str) -> list[Json]:
-    """Run `craft log read` and return its JSON."""
-    result = run_craft(url, "log", "read", *args, cwd=checkout)
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
 
 
 def test_read_parses_decisions_with_named_fields(
@@ -354,7 +337,7 @@ def test_a_shared_number_is_renumbered(craft_checkout: Path, board: Board) -> No
     entries = read_log(url, craft_checkout, "decision")
     assert [e["n"] for e in entries] == [1, 4, 6, 7, 8]
     assert [e["decision"] for e in entries[-2:]] == ["Rival", "Use argparse"]
-    assert log(fake, "Decision log").startswith(DECISIONS)
+    assert fake.log("Decision log").startswith(DECISIONS)
 
 
 def test_a_number_never_unique_fails_after_three_rewrites(
@@ -405,7 +388,7 @@ def test_an_entry_that_linear_rewrites_is_written_once(
     result = run_craft(url, *REWRITTEN, "--what", WHAT, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #1\n"
-    assert f"[{PR_URL}](<{PR_URL}>)" in log(fake, "Findings log")
+    assert f"[{PR_URL}](<{PR_URL}>)" in fake.log("Findings log")
     assert len(writes(fake)) == 1
 
 
@@ -430,7 +413,7 @@ def test_a_rewritten_entry_is_renumbered_once(
     result = run_craft(url, *REWRITTEN, "--what", WHAT, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #2\n"
-    assert log(fake, "Findings log").count(PR_URL) == 2  # noqa: PLR2004 - one link, its text and its target.
+    assert fake.log("Findings log").count(PR_URL) == 2  # noqa: PLR2004 - one link, its text and its target.
     result = run_craft(
         url, "log", "finding", "--entry", "2", "--status", "fixed", cwd=craft_checkout
     )
@@ -454,7 +437,7 @@ def test_a_status_change_keeps_a_link_that_the_writer_typed(
     )
     assert result.returncode == 0, result.stderr
     line = f"- #1 · {TODAY} · PR 12 · fixed · lens · {TYPED_LINK} · fix none"
-    assert log(fake, "Findings log") == FakeLinear.stored(line)
+    assert fake.log("Findings log") == FakeLinear.stored(line)
     held = read_log(url, craft_checkout, "finding", "--status", "fixed")
     assert [e["what"] for e in held] == [TYPED_LINK]
 
@@ -540,7 +523,7 @@ def test_a_status_change_of_an_old_entry_writes_the_new_form(
     line = (
         "* #1 · 2026-12-01 · PR 3 · dropped · lens · Long function in b.py · fix none"
     )
-    assert FakeLinear.stored(line) in log(fake, "Findings log").splitlines()
+    assert FakeLinear.stored(line) in fake.log("Findings log").splitlines()
 
 
 @pytest.mark.parametrize(
@@ -566,7 +549,7 @@ def test_fix_writes_the_key(  # noqa: PLR0913, PLR0917 - the fixtures and the ca
     assert result.returncode == 0, result.stderr
     held = read_log(url, craft_checkout, "finding", "--fix", key)
     assert [(e["n"], e["status"]) for e in held] == [(int(entry), status)]
-    assert log(fake, "Findings log").count(f"fix {key}") == 1
+    assert fake.log("Findings log").count(f"fix {key}") == 1
 
 
 def test_the_same_key_again_changes_nothing(
@@ -577,7 +560,7 @@ def test_the_same_key_again_changes_nothing(
     result = run_craft(url, *fix("2", "ABC-9"), cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert writes(fake) == []
-    assert log(fake, "Findings log") == BOTH_FORMS
+    assert fake.log("Findings log") == BOTH_FORMS
 
 
 @pytest.mark.parametrize(
@@ -610,19 +593,7 @@ def test_fix_refuses(
     assert result.returncode == 1
     assert error in result.stderr
     assert writes(fake) == []
-    assert log(fake, "Findings log") == BOTH_FORMS
-
-
-def undo_fix(times: int) -> Callable[[Json], None]:
-    """Return a hook that takes the key `ABC-10` out again, `times` times."""
-    left = [times]
-
-    def hook(document: Json) -> None:
-        if left[0] > 0:
-            left[0] -= 1
-            document["content"] = document["content"].replace("fix ABC-10", "fix none")
-
-    return hook
+    assert fake.log("Findings log") == BOTH_FORMS
 
 
 @pytest.mark.parametrize(
@@ -633,7 +604,7 @@ def test_a_fix_is_checked_and_rewritten(
 ) -> None:
     """A fix key that another writer took out is written again, up to 3 times."""
     fake, url = fix_board
-    fake.after_document_write.append(undo_fix(undone))
+    fake.after_document_write.append(undo(undone, "fix ABC-10", "fix none"))
     result = run_craft(url, *fix("5", "ABC-10"), cwd=craft_checkout)
     assert result.returncode == code
     assert len(writes(fake)) == count

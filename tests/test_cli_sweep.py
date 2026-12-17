@@ -16,13 +16,12 @@ import pytest
 
 from tests.cli_fakes import FakeLinear
 from tests.github_fakes import REPO, FakeGitHub
-from tests.skill_text import CLI_PROJECT, NO_LEVELS, run_craft
+from tests.skill_text import CLI_PROJECT, NO_LEVELS, OLD, read_log, run_craft
 from tests.skill_text import log_entry as entry
 
 type Board = tuple[FakeLinear, str]
 type GitHub = tuple[FakeGitHub, dict[str, str]]
 
-OLD = "2026-12-01T00:00:00Z"
 PROJECT_APPROVAL = entry(1, CLI_PROJECT, "merge approval", "m1", NO_LEVELS)
 TICKET_APPROVAL = entry(2, "ABC-5", "merge approval", "m2", NO_LEVELS)
 OVERTURNED = entry(3, CLI_PROJECT, "overturned", "#1: owner took it back")
@@ -51,11 +50,6 @@ class Sweep:
     def decisions(self, *lines: str) -> None:
         """Add a Decision log of these entries."""
         self.linear.add_document("Decision log", "\n".join(lines), CLI_PROJECT, OLD)
-
-    def log(self, title: str) -> str:
-        """Return the content of the log with this title, or nothing."""
-        held = [d for d in self.linear.documents if d["title"] == title]
-        return str(held[0]["content"]) if held else ""
 
     def run(self) -> tuple[int, Any, str]:
         """Run `craft sweep`; return the code, the JSON or None, and stderr."""
@@ -156,7 +150,9 @@ def test_each_entry_is_marked_skipped_or_returned(sweep: Sweep) -> None:
 def test_the_marks_and_drops_are_logged(sweep: Sweep) -> None:
     """Each mark is in the Findings log, and each drop has one `agent` entry."""
     mixed_run(sweep)
-    statuses = [(e["n"], e["status"]) for e in run_log(sweep, "finding")]
+    statuses = [
+        (e["n"], e["status"]) for e in read_log(sweep.url, sweep.checkout, "finding")
+    ]
     assert statuses[:5] == [
         (1, "fixed"),
         (2, "dropped"),
@@ -164,7 +160,11 @@ def test_the_marks_and_drops_are_logged(sweep: Sweep) -> None:
         (4, "open"),
         (5, "dropped"),
     ]
-    drops = [e for e in run_log(sweep, "decision") if e["kind"] == "agent"]
+    drops = [
+        e
+        for e in read_log(sweep.url, sweep.checkout, "decision")
+        if e["kind"] == "agent"
+    ]
     assert [(d["ticket"], d["confidence"], d["stakes"]) for d in drops] == [
         ("Findings log #2", "high", "low"),
         ("Findings log #5", "high", "low"),
@@ -172,29 +172,25 @@ def test_the_marks_and_drops_are_logged(sweep: Sweep) -> None:
     assert drops[0]["decision"].startswith("dropped: ")
 
 
-def run_log(sweep: Sweep, name: str) -> list[dict[str, Any]]:
-    """Return the entries of a log, read with `craft log read`."""
-    result = run_craft(sweep.url, "log", "read", name, cwd=sweep.checkout)
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
-
-
 def test_a_second_run_marks_and_logs_nothing_again(sweep: Sweep) -> None:
     """A rerun finds the marked entries closed, and writes no log again."""
     sweep.findings(finding(1, "PR 3", "ABC-21"), finding(2, pull_url(2)))
     assert sweep.run()[0] == 0
-    findings, decisions = sweep.log("Findings log"), sweep.log("Decision log")
+    findings, decisions = (
+        sweep.linear.log("Findings log"),
+        sweep.linear.log("Decision log"),
+    )
     code, data, stderr = sweep.run()
     assert code == 0, stderr
     assert data == {"merge_approval": False, "marked": [], "weigh": [], "skipped": []}
-    assert sweep.log("Findings log") == findings
-    assert sweep.log("Decision log") == decisions
+    assert sweep.linear.log("Findings log") == findings
+    assert sweep.linear.log("Decision log") == decisions
 
 
 def test_a_source_url_stored_as_a_link_is_read(sweep: Sweep) -> None:
     """Linear links the source PR URL; the sweep still reads its repo and number."""
     sweep.findings(finding(1, pull_url(2)))
-    assert f"[{pull_url(2)}](<{pull_url(2)}>)" in sweep.log("Findings log")
+    assert f"[{pull_url(2)}](<{pull_url(2)}>)" in sweep.linear.log("Findings log")
     code, data, stderr = sweep.run()
     assert code == 0, stderr
     assert [(m["n"], m["status"]) for m in data["marked"]] == [(1, "dropped")]
@@ -215,4 +211,4 @@ def test_a_github_error_exits_1(sweep: Sweep) -> None:
     code, _, stderr = sweep.run()
     assert code == 1
     assert stderr == "craft: GitHub refused: Server Error\n"
-    assert "· open ·" in sweep.log("Findings log")
+    assert "· open ·" in sweep.linear.log("Findings log")

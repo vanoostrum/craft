@@ -23,6 +23,7 @@ import shipped
 import sweep
 import tickets
 from command import (
+    DONE_TYPE,
     RELATIONS,
     CliError,
     Issue,
@@ -46,7 +47,6 @@ from repo import GitError, git, has_ref
 
 TODO = "Todo"
 BUILDING = "Building"
-DONE_TYPE = "completed"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
 READY = (
@@ -390,7 +390,7 @@ def required_checks(cfg: config.Config, repo: str, sha: str) -> list[str] | None
 def unmet_approval(cfg: config.Config) -> str | None:
     """Return why the Decision log has no standing merge approval, or None."""
     project = where(cfg)[1]
-    if any(e["ticket"] == project for e in logs.approvals(where(cfg))):
+    if logs.project_approved(where(cfg)):
         return None
     return f"the {logs.DECISION.title} has no merge approval for {project}"
 
