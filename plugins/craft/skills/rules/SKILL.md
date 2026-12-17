@@ -55,7 +55,7 @@ Craft's own files sit next to this skill, in its base directory. The steps write
 | File | What |
 |---|---|
 | `models.md` | The model for each step, each subagent, and each pstack role. |
-| `spec-review.md` | The fresh-agent review of specs, before the spec gate, or in one-shot mode before a ticket builds and after the last spec. |
+| `domain-docs.md` | How craft asks the owner the right questions, and how a step keeps `GLOSSARY.md` and `docs/adr/`. |
 | `findings.md` | The rules of every fresh review and every fix: the full review, blocking and non-blocking findings, the follow-up review, and the ripple check. |
 | `gallery.md` | The gallery rules: platforms, page rules, who changes the gallery, and the rollout stages. |
 | `scripts/gallery-shot` | Takes a screenshot of a gallery page for one platform. |
@@ -87,7 +87,7 @@ The engineering rules are the written rules that a project's code must follow. T
   - an optional `## Lessons` section, after the topic sections: the rules from lessons that fit no topic section;
   - an optional `## Metrics` table `| Metric | Threshold |`, after `## Lessons` and just before `## In CLAUDE.md`, with a threshold that replaces the one of the profile and of `engineering.md` for this project, as **Metric report** says;
   - last, a section `## In CLAUDE.md`: one bullet per rule that `CLAUDE.md` holds, such as the test seam rule, with its bold name and a link to its line in `CLAUDE.md`, and no copy of its text.
-- **Read the rules.** `craft:spec` and `craft:build` read the rules right after they load `craft:bstack`, before their first numbered step. Read each rule file with the Read tool, in full. First read `<rules>/engineering.md`: it holds for every project, so read it before anything else, also when `.claude/craft.md` is missing. Then read `Stacks` in `.claude/craft.md`, each profile that `Stacks` names, and `docs/engineering.md`. `craft:review` gives the fresh reviewer the absolute path of each of these files, with `<rules>` written out as the base directory of `craft:rules`, because the subagent does not know `<rules>`, and with `docs/engineering.md` as the base branch holds it, as **Copy the base rules** in `craft:review` says. A subagent of `craft:spec` gets the absolute paths with `<rules>` written out in the same way.
+- **Read the rules.** `craft:plan` and `craft:build` read the rules right after they load `craft:bstack`, before their first numbered step. Read each rule file with the Read tool, in full. First read `<rules>/engineering.md`: it holds for every project, so read it before anything else, also when `.claude/craft.md` is missing. Then read `Stacks` in `.claude/craft.md`, each profile that `Stacks` names, and `docs/engineering.md`. `craft:review` gives the fresh reviewer the absolute path of each of these files, with `<rules>` written out as the base directory of `craft:rules`, because the subagent does not know `<rules>`, and with `docs/engineering.md` as the base branch holds it, as **Copy the base rules** in `craft:review` says.
 - **Skips.** Do not ask the owner about a missing rule file. Skip it, go on, and name each skip in the step comment:
   - no `Stacks` key, `none`, or no `.claude/craft.md`: `Stacks: none`;
   - a profile that `Stacks` names, without a file: `profile <stack> missing`;
@@ -103,7 +103,7 @@ The engineering rules are the written rules that a project's code must follow. T
   Touched: a function is touched when the PR adds it or changes a line in it. A file is touched when the PR adds or changes it. A renamed or moved file takes its base value from the old path, through git's rename detection, and a renamed function from its old name, where the tool can tell. Only where it cannot tell does a renamed function count as new. A deleted function or file has no row.
 
   Crossing: the head value is over the threshold, and the base value is at or under it, or `—`. A value equal to the threshold is not over it. A function or file that is already over at the base gives no metric finding, also when the PR makes it worse: that excess is for the codebase review. A function that the diff shows moved from another file or name with its body unchanged is no crossing, also when the report shows it as new. The threshold of a file or function comes from the first layer that sets it: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A profile's `shared` keeps the threshold of `engineering.md`.
-- **Rule exception.** A spec can let its ticket break one rule, with the decision `(exception: <rule name>)` under **Decisions**. The owner picks it in the grill of `craft:spec`. In a build review, a break of that rule is no finding. A codebase review applies no spec exception.
+- **Rule exception.** The owner can let a ticket break one rule, by option 2 of **Rule conflicts** in `domain-docs.md`. It is an `answer` entry for that ticket in the Decision log, whose decision starts with `(exception: <rule name>)`. A craft 2 ticket's `## Spec` can still hold `(exception: <rule name>)` under **Decisions**, and that counts too. In a build review, a break of that rule is no finding. A codebase review applies no exception.
 
 ## Flow
 
@@ -112,10 +112,9 @@ The engineering rules are the written rules that a project's code must follow. T
 | Brainstorm an idea into a brief, with a fresh-agent check | `craft:brainstorm` | — | — |
 | Describe the environments into a brief: dev at the start, deploy after v1 | `craft:setup` | — | — |
 | Plan, once per project or increment, with a fresh-agent review | `craft:plan` | — | Plan ticket: Specifying |
+| Design, for the main flows and for each planned ticket that adds or changes a screen | `craft:design` | — | Plan ticket: Specifying |
 | 🚦 The gate: plan | — | — | Plan ticket: Specifying |
 | Pick the next ticket for each lane | `craft:next` | — | Todo, or Ready to build |
-| Spec, with `craft:grill-with-docs` and a fresh-agent spec review | `craft:spec` | spec | Specifying |
-| Design, for tickets with the `ui` label | `craft:design` | spec | Specifying |
 | 🚦 The gate: spec, with the replan check | — | spec | Specifying, then Ready to build |
 | Build + test | `craft:build` | build | Building |
 | Review | `craft:review` | build | In Review |
