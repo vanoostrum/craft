@@ -15,32 +15,32 @@ import argparse
 import re
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any
 
 import config
 import github
 import logs
 import shipped
+import tickets
 from command import (
-    ISSUE,
     RELATIONS,
     CliError,
     Issue,
+    choice,
     comments,
     github_place,
     issue,
+    one_line,
     out,
     post_comment,
     read_body,
     show,
+    update_issue,
     where,
 )
 from linear import LinearError, gql
 from repo import GitError, git, has_ref
 
 TODO = "Todo"
-BACKLOG = "Backlog"
 BUILDING = "Building"
 DONE_TYPE = "completed"
 NO_PRIORITY = 0
@@ -53,26 +53,6 @@ READY = (
     f"{RELATIONS} }} }} }}"
 )
 
-SETUP = (
-    "query TicketSetup($team: String!, $project: String!) { "
-    "teams(filter: { key: { eq: $team } }) { nodes { id "
-    "states(first: 50) { nodes { id name } } "
-    "labels(first: 250) { nodes { id name } } "
-    "projects(first: 1, filter: { name: { eq: $project } }) { nodes { id "
-    "projectMilestones(first: 250) { nodes { id name } } } } } } }"
-)
-CHILD = (
-    "id identifier title url projectMilestone { name } "
-    f"labels(first: 50) {{ nodes {{ name }} }} {RELATIONS}"
-)
-PARENT = (
-    "query Parent($id: String!) { issue(id: $id) { id identifier "
-    f"children(first: 250) {{ nodes {{ {CHILD} }} }} }} }}"
-)
-# Linear's priority numbers, by the names that Linear shows.
-PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
-CRITERIA_HEADING = "## Acceptance criteria"
-TICKET_HEADINGS = ["## Intent", CRITERIA_HEADING]
 RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 # A comment after which the failed attempts count from 0 again.
 RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
@@ -107,15 +87,6 @@ def move(ticket: Issue, state: str) -> None:
     update_issue(ticket, {"stateId": states[state]})
 
 
-def update_issue(ticket: Issue, change: dict[str, Any]) -> None:
-    """Change the fields of a ticket, such as its state, labels, or milestone."""
-    gql(
-        "mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) "
-        "{ issueUpdate(id: $id, input: $input) { success } }",
-        {"id": ticket["id"], "input": change},
-    )
-
-
 def slug(title: str) -> str:
     """Return the branch slug of a title: lowercase words joined by `-`."""
     words = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
@@ -144,18 +115,12 @@ def priority_order(ticket: Issue) -> tuple[int, int]:
     return rank, int(ticket["identifier"].rsplit("-", 1)[1])
 
 
-def has_criteria(description: str | None) -> bool:
-    """Return whether a line of the description is `## Acceptance criteria`."""
-    lines = (description or "").split("\n")
-    return any(line.rstrip() == CRITERIA_HEADING for line in lines)
-
-
 def cmd_next(_: argparse.Namespace) -> None:
     """Print the Todo tickets of the project whose blockers are all Done."""
     team, project = where(config.read())
     variables = {"team": team, "project": project, "state": TODO}
-    tickets = gql(READY, variables)["issues"]["nodes"]
-    ready = sorted((t for t in tickets if not open_blockers(t)), key=priority_order)
+    todo = gql(READY, variables)["issues"]["nodes"]
+    ready = sorted((t for t in todo if not open_blockers(t)), key=priority_order)
     show(
         [
             {
@@ -163,7 +128,7 @@ def cmd_next(_: argparse.Namespace) -> None:
                 "title": t["title"],
                 "priority": t["priorityLabel"],
                 "url": t["url"],
-                "criteria": has_criteria(t["description"]),
+                "criteria": tickets.has_criteria(t["description"]),
             }
             for t in ready
         ]
@@ -227,216 +192,6 @@ def cmd_comment(args: argparse.Namespace) -> None:
     ticket = issue(args.key)
     post_comment(ticket, comment)
     out(f"Commented on {ticket['identifier']}")
-
-
-@dataclass
-class NewTicket:
-    """The checked values of `craft ticket create`, read before any write."""
-
-    title: str
-    body: str
-    priority: int
-    labels: list[str]
-    milestone: str | None
-    team: Issue
-    project: Issue
-    blockers: list[Issue]
-    parent: Issue | None
-
-
-def body_refusal(body: str) -> str | None:
-    """Return why a ticket body breaks the ticket format, or None."""
-    lines = [line.rstrip() for line in body.split("\n")]
-    starts = [i for i, line in enumerate(lines) if line.startswith("## ")]
-    if [lines[i] for i in starts] != TICKET_HEADINGS:
-        return (
-            "the body needs `## Intent`, then `## Acceptance criteria`, "
-            "once each, and no other `## ` heading"
-        )
-    if has_text(lines[: starts[0]]):
-        return "the body has text before `## Intent`"
-    for start, end in zip(starts, [*starts[1:], len(lines)], strict=True):
-        if not has_text(lines[start + 1 : end]):
-            return f"the section `{lines[start]}` has no text"
-    return None
-
-
-def has_text(lines: list[str]) -> bool:
-    """Return whether any of the lines holds text."""
-    return any(line.strip() for line in lines)
-
-
-def known(key: str, role: str, query: str = ISSUE) -> Issue:
-    """Return a ticket by key, or refuse an unknown key."""
-    try:
-        return gql(query, {"id": key})["issue"]
-    except LinearError as error:
-        if "not found" not in str(error).lower():
-            raise
-        message = f"unknown {role} {key}"
-        raise CliError(message) from error
-
-
-def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
-    """Return the team and the project of the config, with their parts."""
-    teams = gql(SETUP, {"team": team_key, "project": project})["teams"]["nodes"]
-    if not teams:
-        message = f"Linear has no team {team_key}"
-        raise CliError(message)
-    projects = teams[0]["projects"]["nodes"]
-    if not projects:
-        message = f"team {team_key} has no Linear project {project}"
-        raise CliError(message)
-    if not any(s["name"] == BACKLOG for s in teams[0]["states"]["nodes"]):
-        message = f"team {team_key} has no state {BACKLOG}"
-        raise CliError(message)
-    return teams[0], projects[0]
-
-
-def one_line(name: str, value: str) -> str:
-    """Return a value with text on one line, or refuse it, naming it as `name`."""
-    if not value.strip() or "\n" in value or "\r" in value:
-        message = f"{name} is empty or holds a newline"
-        raise CliError(message)
-    return value.strip()
-
-
-def new_ticket(args: argparse.Namespace) -> NewTicket:
-    """Check every value of `craft ticket create`, and return them."""
-    title = one_line("--title", args.title)
-    body = read_body(args.body_file)
-    reason = body_refusal(body)
-    if reason is not None:
-        raise CliError(reason)
-    priority = choice("priority", args.priority or "No priority", tuple(PRIORITIES))
-    labels = [one_line("--label", n) for n in dict.fromkeys(args.label)]
-    milestone = (
-        None if args.milestone is None else one_line("--milestone", args.milestone)
-    )
-    team, project = ticket_place(*where(config.read()))
-    blockers = [known(k, "blocker") for k in dict.fromkeys(args.blocked_by)]
-    parent = None if args.parent is None else known(args.parent, "parent", PARENT)
-    return NewTicket(
-        title,
-        body,
-        PRIORITIES[priority],
-        labels,
-        milestone,
-        team,
-        project,
-        blockers,
-        parent,
-    )
-
-
-def create_issue(new: NewTicket) -> Issue:
-    """Create the ticket in Backlog, and return it with no labels or relations."""
-    backlog = next(s for s in new.team["states"]["nodes"] if s["name"] == BACKLOG)
-    given = {
-        "teamId": new.team["id"],
-        "projectId": new.project["id"],
-        "title": new.title,
-        "description": new.body,
-        "stateId": backlog["id"],
-        "priority": new.priority,
-    }
-    if new.parent is not None:
-        given["parentId"] = new.parent["id"]
-    data = gql(
-        "mutation CreateIssue($input: IssueCreateInput!) "
-        "{ issueCreate(input: $input) { issue { id identifier url } } }",
-        {"input": given},
-    )
-    empty = {"nodes": []}
-    return {
-        **data["issueCreate"]["issue"],
-        "projectMilestone": None,
-        "labels": empty,
-        "inverseRelations": empty,
-    }
-
-
-def label_id(new: NewTicket, name: str) -> str:
-    """Return the id of a team label, created when the team has none."""
-    for label in new.team["labels"]["nodes"]:
-        if label["name"] == name:
-            return str(label["id"])
-    data = gql(
-        "mutation CreateLabel($input: IssueLabelCreateInput!) "
-        "{ issueLabelCreate(input: $input) { issueLabel { id } } }",
-        {"input": {"teamId": new.team["id"], "name": name}},
-    )
-    return str(data["issueLabelCreate"]["issueLabel"]["id"])
-
-
-def milestone_id(new: NewTicket, name: str) -> str:
-    """Return the id of a project milestone, created when the project has none."""
-    for milestone in new.project["projectMilestones"]["nodes"]:
-        if milestone["name"] == name:
-            return str(milestone["id"])
-    data = gql(
-        "mutation CreateMilestone($input: ProjectMilestoneCreateInput!) "
-        "{ projectMilestoneCreate(input: $input) { projectMilestone { id } } }",
-        {"input": {"projectId": new.project["id"], "name": name}},
-    )
-    return str(data["projectMilestoneCreate"]["projectMilestone"]["id"])
-
-
-def add_blockers(ticket: Issue, new: NewTicket) -> None:
-    """Add each "blocked by" relation that the ticket does not have yet."""
-    held = {
-        r["issue"]["identifier"]
-        for r in ticket["inverseRelations"]["nodes"]
-        if r["type"] == "blocks"
-    }
-    for blocker in new.blockers:
-        if blocker["identifier"] in held:
-            continue
-        gql(
-            "mutation CreateRelation($input: IssueRelationCreateInput!) "
-            "{ issueRelationCreate(input: $input) { success } }",
-            {
-                "input": {
-                    "issueId": blocker["id"],
-                    "relatedIssueId": ticket["id"],
-                    "type": "blocks",
-                }
-            },
-        )
-
-
-def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
-    """Add the labels and the milestone that the ticket does not have yet."""
-    held = {label["name"] for label in ticket["labels"]["nodes"]}
-    change: dict[str, Any] = {}
-    missing = [label_id(new, n) for n in new.labels if n not in held]
-    if missing:
-        change["addedLabelIds"] = missing
-    current = (ticket["projectMilestone"] or {}).get("name")
-    if new.milestone is not None and current != new.milestone:
-        change["projectMilestoneId"] = milestone_id(new, new.milestone)
-    if change:
-        update_issue(ticket, change)
-
-
-def cmd_ticket_create(args: argparse.Namespace) -> None:
-    """Create a ticket in Backlog, or complete the sub-issue of the same title."""
-    new = new_ticket(args)
-    children = [] if new.parent is None else new.parent["children"]["nodes"]
-    ticket = next((c for c in children if c["title"] == new.title), None)
-    if ticket is None:
-        ticket = create_issue(new)
-    add_blockers(ticket, new)
-    add_labels_and_milestone(ticket, new)
-    out(f"{ticket['identifier']} {ticket['url']}")
-
-
-def choice(name: str, value: str | None, allowed: tuple[str, ...]) -> str:
-    """Return a value that is one of the allowed ones, or refuse it."""
-    if value not in allowed:
-        message = f"--{name} must be one of {', '.join(allowed)}, not {value!r}"
-        raise CliError(message)
-    return str(value)
 
 
 def decision_values(args: argparse.Namespace) -> dict[str, str]:
@@ -670,7 +425,7 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--label", action="append", default=[])
     create.add_argument("--milestone")
     create.add_argument("--priority")
-    create.set_defaults(run=cmd_ticket_create)
+    create.set_defaults(run=tickets.cmd_ticket_create)
     log = commands.add_parser("log").add_subparsers(dest="log_command", required=True)
     decision = log.add_parser("decision")
     for name in ("--ticket", "--kind", "--decision"):
