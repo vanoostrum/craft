@@ -1,0 +1,98 @@
+# Copyright (C) 2026 Theo van Oostrum
+"""What every `craft` command needs: its errors, its output, and its reads.
+
+A command refuses with `CliError`, prints one line with `out()` or JSON with
+`show()`, reads a body file with `read_body()`, reads a ticket and its comments
+from Linear, posts a comment, and reads the places of the config.
+"""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import config
+from linear import gql
+
+RELATIONS = (
+    "inverseRelations(first: 50) { nodes { type issue { identifier "
+    "state { name type } } } }"
+)
+ISSUE = (
+    "query Issue($id: String!) { issue(id: $id) { id identifier title url "
+    "state { name type } team { key states(first: 50) { nodes { id name } } } "
+    f"project {{ name }} {RELATIONS} }} }}"
+)
+COMMENTS = (
+    "query Comments($id: String!, $first: Int!, $after: String) { issue(id: $id) "
+    "{ comments(first: $first, after: $after) { nodes { body createdAt url } "
+    "pageInfo { hasNextPage endCursor } } } }"
+)
+COMMENT_PAGE = 100
+
+type Issue = dict[str, Any]
+
+
+class CliError(Exception):
+    """The CLI refused a command."""
+
+
+def out(line: str) -> None:
+    """Print one line on stdout."""
+    sys.stdout.write(line + "\n")
+
+
+def show(data: object) -> None:
+    """Print data as JSON on stdout."""
+    out(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+def read_body(path: str) -> str:
+    """Return the comment body from a file, or from stdin for `-`."""
+    try:
+        body = sys.stdin.read() if path == "-" else Path(path).read_text("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        message = f"cannot read the body file {path}: {error}"
+        raise CliError(message) from error
+    if not body.strip():
+        message = f"the body file {path} is empty"
+        raise CliError(message)
+    return str(body).rstrip("\n")
+
+
+def issue(key: str) -> Issue:
+    """Return a ticket with its state, team states, project, and blockers."""
+    return gql(ISSUE, {"id": key})["issue"]
+
+
+def comments(key: str) -> list[Issue]:
+    """Return every comment of a ticket, oldest first, read 100 at a time."""
+    held: list[Issue] = []
+    after = None
+    while True:
+        variables = {"id": key, "first": COMMENT_PAGE, "after": after}
+        page = gql(COMMENTS, variables)["issue"]["comments"]
+        held += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return sorted(held, key=lambda c: c["createdAt"])
+        after = page["pageInfo"]["endCursor"]
+
+
+def post_comment(ticket: Issue, body: str) -> str:
+    """Post a comment on a ticket, and return the comment's URL."""
+    data = gql(
+        "mutation CreateComment($input: CommentCreateInput!) "
+        "{ commentCreate(input: $input) { success comment { url } } }",
+        {"input": {"issueId": ticket["id"], "body": body}},
+    )
+    return str(data["commentCreate"]["comment"]["url"])
+
+
+def where(cfg: config.Config) -> tuple[str, str]:
+    """Return the Linear team key and the Linear project of the config."""
+    return config.value(cfg, "Linear team"), config.value(cfg, "Linear project")
+
+
+def github_place(cfg: config.Config) -> tuple[str, str]:
+    """Return the GitHub repo and the base branch of the config."""
+    return config.value(cfg, "GitHub repo"), config.value(cfg, "Base branch")

@@ -81,13 +81,18 @@ def ticket_pulls(repo: str, base: str, key: str, state: str) -> list[Pull]:
     return [p for p in pulls if p["head"]["ref"].startswith(prefix)]
 
 
-def merged_commit(repo: str, base: str, key: str) -> str | None:
-    """Return the merge commit URL of the ticket's newest merged PR, or None."""
+def merged_pull(repo: str, base: str, key: str) -> Pull | None:
+    """Return the ticket's newest merged PR into the base, or None."""
     merged = [p for p in ticket_pulls(repo, base, key, "closed") if p["merged_at"]]
     if not merged:
         return None
-    newest = max(merged, key=lambda p: p["merged_at"])
-    return commit_url(repo, newest["merge_commit_sha"])
+    return max(merged, key=lambda p: p["merged_at"])
+
+
+def merged_commit(repo: str, base: str, key: str) -> str | None:
+    """Return the merge commit URL of the ticket's newest merged PR, or None."""
+    newest = merged_pull(repo, base, key)
+    return None if newest is None else commit_url(repo, newest["merge_commit_sha"])
 
 
 def commit_url(repo: str, sha: str) -> str:
