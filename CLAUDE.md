@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Craft** is a Claude Code plugin that takes a Linear ticket through spec, build, review, and merge. This repo builds craft with craft.
+**Craft** is a Claude Code plugin that plans Linear tickets, and then builds, reviews, and merges each ticket in its own ticket run. This repo builds craft with craft.
 
 ## Project
 
@@ -33,4 +33,4 @@ The `craft:*` skills hold the steps, and `craft:rules` holds the rules for every
 
 @.claude/craft.md
 
-Every code change goes through craft. Start with `craft:spec` for a single ticket, or `craft:plan` for bigger work. Never edit code outside a craft step.
+Every code change goes through craft. Start with `craft:plan`, for one ticket or a bigger piece of work. Never edit code outside a craft step.

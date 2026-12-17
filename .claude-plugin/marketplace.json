@@ -4,7 +4,7 @@
     "name": "Theo van Oostrum",
     "url": "https://github.com/vanoostrum"
   },
-  "description": "This marketplace lists craft, which runs Linear tickets through spec, build, review, and merge with Claude Code, and pstack, pinned to the version that craft is tested with.",
+  "description": "This marketplace lists craft, which plans Linear tickets with Claude Code and then builds, reviews, and merges each ticket in its own ticket run, and pstack, pinned to the version that craft is tested with.",
   "plugins": [
     {
       "name": "craft",

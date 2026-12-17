@@ -8,19 +8,18 @@ A finding is one problem that a review reports. It is blocking or non-blocking.
 
 The first review of a plan or a PR is a full review, and so is the first review of a PR after a `🤖 build: escalated — spec approach` comment.
 
-- Make one complete pass. Check each acceptance criterion, each line under **Review focus**, each row of the **Paths** table, each row of the **Places** table, and each changed file or spec section. Do not stop at the first problem.
+- Make one complete pass. Check each acceptance criterion and each changed file or plan section. Do not stop at the first problem.
 - Report all findings at once, in one review. A problem that you see now and hold back costs the ticket a round.
-- Search the repo for what the spec, the plan, or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, the other tickets, and the Decision log. Search without case, and for each way the text can say it. List the places you checked.
+- Search the repo for what the plan or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, the other tickets, and the Decision log. Search without case, and for each way the text can say it. List the places you checked.
 - For each finding, check the same pattern in the sibling steps or files that do the same job, and name each place in the same finding.
-- List what you checked: each criterion, each Review focus line, each Paths row, and each Places row, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
+- List what you checked: each criterion, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
 
 ## Blocking and non-blocking findings
 
 **Blocking**
 - an acceptance criterion that is not met or cannot be tested;
-- a line under **Review focus** without a test;
 - a bug that a user or a later step hits on a normal path, in code that the PR adds or changes, or that its change reaches;
-- a contradiction between two specs, or between two places in the text;
+- a contradiction between two tickets, or between two places in the text;
 - a name that a later ticket consumes that is missing or different;
 - a security issue in code that the PR adds or changes, or that its change reaches;
 - a change outside the scope;
@@ -36,7 +35,7 @@ The first review of a plan or a PR is a full review, and so is the first review 
 **Non-blocking**
 
 Report a non-blocking finding only when a builder, a user, or a later step would plausibly get it wrong:
-- an edge case that no criterion and no Review focus line names, and that a user or a later step could plausibly hit;
+- an edge case that no criterion names, and that a user or a later step could plausibly hit;
 - wording that a builder could plausibly read in two ways;
 - a test that would let a plausible bug pass.
 
@@ -46,7 +45,7 @@ When in doubt, a finding is blocking. Say why.
 
 In the plan review, each non-blocking finding gets one tag:
 
-- `fix`: the fix adds no decision, such as wording, text elsewhere that the spec's or plan's own decisions make wrong, a detail that its decisions already settle, or a place that the **Places** table misses.
+- `fix`: the fix adds no decision, such as wording, text elsewhere that the plan's own decisions make wrong, or a detail that its decisions already settle.
 - `ask`: a question for the owner, on behavior, UX, or an architecture choice against `docs/adr/`.
 - `decide`: the fix would add a decision that the step does not need to take now, such as an edge case; the finding gives a recommended answer.
 
@@ -56,7 +55,7 @@ The build review uses no tags.
 
 A review is FAIL only when it has at least one blocking finding. A review with only non-blocking findings, or with no findings at all, is PASS.
 
-List the blocking findings under **Blocking**, then the non-blocking findings under **Non-blocking**, numbered across both lists. For each finding, name the ticket, the file, or the spec lines it concerns. The review ends with the verdict line, which names the counts, such as `PASS — 0 blocking, 2 non-blocking` or `FAIL — 1 blocking, 3 non-blocking`.
+List the blocking findings under **Blocking**, then the non-blocking findings under **Non-blocking**, numbered across both lists. For each finding, name the ticket, the file, or the plan lines it concerns. The review ends with the verdict line, which names the counts, such as `PASS — 0 blocking, 2 non-blocking` or `FAIL — 1 blocking, 3 non-blocking`.
 
 A tagged finding names its tag in backticks after its number, such as `` 4. `decide` — <what and where> — <why> — recommended: <answer> ``.
 
@@ -64,7 +63,7 @@ A tagged finding names its tag in backticks after its number, such as `` 4. `dec
 
 The build review in `craft:review` has two parts: a **Functional part** and a **Technical part**. Each finding of the build review has exactly one label. The plan review has no parts and no labels: its findings follow the lists above, and a broken engineering rule is no finding there.
 
-- The **Functional part** checks the PR against its spec: the criteria, **Review focus**, the **Paths** rows, the **Places** rows, app evidence, the gallery, scope, project rule changes, and bugs. Its findings have the label `spec`, or `pre-existing` for a bug in code that the PR did not introduce. A **Places** row whose meaning the PR does not carry is a blocking `spec` finding. Other wording with the same meaning is no finding.
+- The **Functional part** checks the PR against its ticket: the acceptance criteria, the ticket's Decision log entries, app evidence, the gallery, scope, project rule changes, and bugs. Its findings have the label `spec`, or `pre-existing` for a bug in code that the PR did not introduce.
 - The **Technical part** checks the code against the engineering rules: the rule files, the rule exceptions of the ticket, the search for duplicates, the metric report, and the structure and fit of the change. Its findings have the label `rule`, `lens`, or `rule candidate`.
 - **Finding check.** The review step runs **Finding check** on each blocking finding of a build review before it posts it, as `craft:review` says. It checks no non-blocking finding and no `rule candidate`. A `rule candidate` with the source `from <n>` whose finding `<n>` is dropped is dropped with it, with the reason `source <n> dropped`. A finding keeps its number, also in **Dropped**. The verdict line counts only the blocking findings that hold.
 
@@ -72,7 +71,7 @@ The build review in `craft:review` has two parts: a **Functional part** and a **
 
 | Label | What | Severity |
 |---|---|---|
-| `spec` | A finding against the spec. | Blocking or non-blocking, by the lists in **Blocking and non-blocking findings**. |
+| `spec` | A finding against the ticket. | Blocking or non-blocking, by the lists in **Blocking and non-blocking findings**. |
 | `rule` | A broken written rule, or a new duplicate. | Always blocking, once the finding check keeps it. |
 | `lens` | A judgement call on the structure and fit of the change. | Always non-blocking. |
 | `rule candidate` | A proposed engineering rule, marked `project`, `stack <stack>`, or `shared`. | Always non-blocking. |
@@ -86,7 +85,7 @@ A finding that fits two labels takes the first of `rule`, `spec`, `lens`, `pre-e
 
 - **`rule`.** A `rule` finding names its rule by file and bold name, such as `engineering.md` **Reuse before you write**, or `docs/engineering.md` **<name>**. A break of a rule that the ticket has a rule exception for, as **Rule exception** in `craft:rules` says, is no finding, and the Technical part names each exception that it applied. A security issue in code that the PR adds or changes, or that its change reaches, is a `rule` finding when a written rule names it, such as **No secrets in the code**, and a blocking `spec` finding otherwise. In other code it is a `pre-existing` finding. A test that breaks the test seam rule, such as a test below the seam that only repeats a test at the seam, is a `rule` finding. It cites the `## In CLAUDE.md` bullet of `docs/engineering.md` by its bold name when the reviewer got the base copy of that file, and otherwise `CLAUDE.md` and the bold name of the line that holds the rule, such as `CLAUDE.md` **Test seams**.
 - **New duplicate.** New code in the PR that does the same job as code already in the repo, or as other new code in the same PR. A copy of code already in the repo is a `rule` finding against **Reuse before you write**. A copy of other new code in the same PR is a `rule` finding against **Clean up what you touch**. Each names both places, with file and line. Code with a similar shape that does a different job is at most a `lens` finding.
-- **Project rule change.** The reviewer and the finding checker read `docs/engineering.md` and `CLAUDE.md` as the base branch holds them. A project rule change is a change to `docs/engineering.md`, also a new one, or to the text of a `CLAUDE.md` line that the base copy's `## In CLAUDE.md` lists, or, with no base `docs/engineering.md`, to the test seam line. Each one that no acceptance criterion of the ticket asks for is a blocking `spec` finding that names the file and the rule. A criterion under `## Acceptance criteria` or in a `## Spec` counts. The reviewer reads each change from the PR diff, from the merge base to the head. An `## In CLAUDE.md` link whose line number moves to the same unchanged line is no finding.
+- **Project rule change.** The reviewer and the finding checker read `docs/engineering.md` and `CLAUDE.md` as the base branch holds them. A project rule change is a change to `docs/engineering.md`, also a new one, or to the text of a `CLAUDE.md` line that the base copy's `## In CLAUDE.md` lists, or, with no base `docs/engineering.md`, to the test seam line. Each one that no acceptance criterion of the ticket asks for is a blocking `spec` finding that names the file and the rule. The reviewer reads each change from the PR diff, from the merge base to the head. An `## In CLAUDE.md` link whose line number moves to the same unchanged line is no finding.
 - **Metric report.** The Technical part judges the report in the **Metrics** section of the PR body, as **Metric report** in `craft:rules` defines it: each crossing in the metric report is a blocking `rule` finding. It names the metric's rule from `## Metrics` in `engineering.md`, the place, the base and head values, and the threshold from the rule files, such as `` 2. `rule` — `engineering.md` **Keep a function to one read**: `src/cli.py:parse_args` complexity 9 → 13, threshold 10 — <why> ``. The reviewer does not measure: it reads the values from the report, and takes each threshold from the rule files it read, in the layer order. A function or file that is already over at the base gives no metric finding. A function that the diff shows moved with its body unchanged is no crossing. A `duplication` crossing and a new duplicate on the same clone are one finding, against the rule that **New duplicate** names. A crossing whose rule the ticket has a rule exception for is no finding. A missing **Metrics** section, or a `Head:` that is not the PR head, is a blocking `spec` finding. `None` and a `Not measured` line give no finding.
 - **`lens`.** A `lens` finding names one smell from Fowler's catalogue, or one principle from a work that `engineering.md` names, such as Shotgun Surgery or Ousterhout's deep modules. A finding without such a name is not reported. No style nitpicks: the linters handle style.
 - **`pre-existing`.** A bug or a security issue that a user or a later step hits on a normal path, whose every place is in code that the PR does not change, that the PR's change does not call or reach, and that is in the code at the merge base too. The finding shows the bug at the merge base. A bug that the PR makes worse, or that the PR's change calls or reaches, is a `spec` finding against the PR, blocking as **Blocking** says. Only bugs and security issues: a rule break or a `lens` problem in code that the PR did not change gives no finding. A security issue in such code is a `pre-existing` finding also when a written rule names it, such as **No secrets in the code**: the PR did not break the rule. It is one finding per bug, and names every place of that bug. It is always non-blocking: it is in **Non-blocking** and counts in the verdict line, so it never changes PASS or FAIL. `craft:review` writes it to the Findings log, as **Log the non-blocking findings** in `craft:review` says. A fix of it that the owner did not ask for is a change outside the scope.
@@ -94,7 +93,7 @@ A finding that fits two labels takes the first of `rule`, `spec`, `lens`, `pre-e
 
 ### Layout
 
-1. `### Functional part`: the criteria table, each **Review focus** line, each **Paths** row, each **Places** row, the app evidence, the gallery, the scope, project rule changes, and bugs.
+1. `### Functional part`: the criteria table, the app evidence, the gallery, the scope, project rule changes, and bugs.
 2. `### Technical part`: the rule files read, the rule exceptions of the ticket that it applied, the duplicate search, the `Metric report:` line with the `Head:` of the report it judged, or `Metric report: none` when the **Metrics** section says `None`, and the structure and fit. With no technical findings, it says `No technical findings`.
 3. In a follow-up review, **Earlier blocking findings**: one outcome line for each blocking finding of the previous review, as **Follow-up review** says.
 4. **Blocking**, then **Non-blocking**: one list each for the whole review, numbered across both lists. In the review to post, **Non-blocking** is one line, and after a log failure the **Not logged** list follows it, as **Log the non-blocking findings** in `craft:review` says.
