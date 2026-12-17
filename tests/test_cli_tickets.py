@@ -281,7 +281,7 @@ def test_comment_without_a_line_posts_only_step_and_result(
 def test_comment_without_a_line_keeps_the_body(
     craft_checkout: Path, board: Board
 ) -> None:
-    """`craft comment <key> Gate plan --body-file -` posts `🤖 Gate: plan` and the body."""
+    """`comment <key> Gate plan --body-file -` posts `🤖 Gate: plan` and the body."""
     fake, url = board
     fake.add_issue("ABC-7", "Comment", project=CLI_PROJECT)
     args = ("comment", "ABC-7", "Gate", "plan", "--body-file", "-")
