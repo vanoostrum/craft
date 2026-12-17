@@ -2,7 +2,7 @@
 name: setup
 description: Craft step that describes a project's environments with the owner, and writes them into a brief for craft:plan. Mode dev covers running locally, cloud agents, and CI, and connects the project to craft. Mode deploy covers staging and production, once v1 works. Use at the start of a new project, to bring an existing project into craft, or when the owner wants staging and production.
 model: opus
-argument-hint: "[dev|deploy] [<product brief or link>] [note=<text, file, or link>]..."
+argument-hint: "[dev|deploy] [<product brief or link>]"
 ---
 
 # craft:setup
@@ -22,7 +22,7 @@ The brief is a snapshot, as in `craft:brainstorm`. After the plan gate, the ADRs
 
 ## Input
 
-The mode, and optionally the link to the product brief from `craft:brainstorm`. Optional `note=` arguments follow, as Steering in `craft:rules` describes.
+The mode, and optionally the link to the product brief from `craft:brainstorm`. A `note=` in the input is not an argument: say in one line that a standing note goes under `## Standing notes` in `.claude/craft.md`, and go on.
 
 Next to this skill, in its base directory:
 
@@ -33,7 +33,7 @@ Next to this skill, in its base directory:
 
 ## Steps
 
-1. **Read what exists.** Read the product brief, the repo (code, `CLAUDE.md`, `.claude/`, CI workflows, lock files, Docker or compose files), `docs/adr/`, `GLOSSARY.md`, and the notes. Read `parts.md` and `preferences.md`. For `deploy`, also read the `Brief: Dev environment` document and the ADRs it led to. In a cloud session, read the environment documentation about setup scripts, network access, and secrets, so the cloud agent answers are what the platform offers today. Do not ask the owner what these already answer.
+1. **Read what exists.** Read the product brief, the repo (code, `CLAUDE.md`, `.claude/`, CI workflows, lock files, Docker or compose files), `docs/adr/`, and `GLOSSARY.md`. Read `parts.md` and `preferences.md`. For `deploy`, also read the `Brief: Dev environment` document and the ADRs it led to. In a cloud session, read the environment documentation about setup scripts, network access, and secrets, so the cloud agent answers are what the platform offers today. Do not ask the owner what these already answer.
 2. **Where craft works.** Only for `dev` in a repo without `.claude/craft.md`. That file is missing here by design: `craft:plan` writes it from this brief. Ask the owner for the GitHub repo first. Take the Linear team key and the Linear project from the product brief, if it names them. Otherwise ask the owner: the team that holds the owner's other craft projects, if there is one, and a new project named after the product. Use them in place of `.claude/craft.md` for the rest of this step. Then run `python3 <setup>/scripts/linear_team.py <TEAM KEY> <team name> <project name>`, where `<setup>` is this skill's base directory. It creates the Linear team, or completes an existing one, with the craft states and the `ui` label, and creates the Linear project in it if it is missing. A second run changes nothing. It needs the Linear API key: in a cloud session, a network secret for `api.linear.app` in the cloud environment (header `Authorization`, the key without `Bearer`); in a terminal, `LINEAR_API_KEY`. If it fails, such as for a missing key or a plan limit on teams, put its message and the fix on the owner checklist. A team shared by several projects is the normal case: each project is a Linear project in it. If Linear's plan limits refuse a new team, offer to use an existing team of the owner's as the shared team.
 3. **Name the parts.** A project is a set of parts, not one type: web frontend, mobile app, backend API, storage, background jobs, external services. Say back which parts you see, from the brief and the repo, and what each part is for. Ask the owner what is wrong or missing. A part that is not in `parts.md` gets the same questions as the others: how does it run locally, on a cloud agent, and in CI, or, for `deploy`, in staging and production?
 
@@ -74,7 +74,6 @@ Next to this skill, in its base directory:
    - **Product brief:** only for `dev`. The link to the product brief, if there is one. The walking skeleton's ticket run starts its plan after its merge.
    - **Later:** for `dev`, what the deploy will need that the dev setup must not block. For `deploy`, what waits for more users or a bigger plan.
    - **Open for the plan:** what the plan must still settle.
-   - **Steering:** the `note=` arguments, if any.
 7. **Builder check.** Start a subagent on the `brief reviewer` model from `models.md` from `craft:rules`. Give it only the link to the brief, and this task:
 
    > Load the `craft:bstack` skill first. You will plan this environment into tickets and build them as an agent in a fresh cloud session, and you cannot talk to the person who wrote the brief. Read it. List only the questions you would still need answered: places where you would have to guess, and a wrong guess would matter, such as a part with no way to run in one of the places, a secret or account nobody named, or a check that cannot pass in CI. For each, give the question and why the answer changes the plan. Rank them by importance. If nothing important is left, say "nothing important left".
@@ -86,11 +85,9 @@ Next to this skill, in its base directory:
 
 Ask the owner in chat to approve the brief, with its link, by 👍 on the message or a reply "approve". List the **Before the plan** items that are still open: the owner does them before the plan starts.
 
-In the same message, say that the plan of this brief runs gated: an environment plan never runs one-shot. The owner can add a note for the plan to the reply, such as "approve note=<text, file, or link>". `note=` is the only argument setup offers. Any other argument, such as `mode=`, `design-variants=`, or `platforms=`, is not an approval: say that only `note=` is accepted, and ask again. Any other reply is feedback: go back to the step it belongs to. There is no gate and no Linear comment here, because there is no ticket yet. The plan gate is the first formal gate.
+Setup takes no `key=value` argument. A reply with one, such as `design-variants=`, `mode=`, `platforms=`, or `note=`, is not an approval: say that setup takes no `key=value` argument, and ask again. Any other reply is feedback: go back to the step it belongs to. There is no gate and no Linear comment here, because there is no ticket yet. The plan gate is the first formal gate.
 
 ## After approval
-
-A `note=` given at approval is added to the notes already in **Steering** in the brief; it does not replace them.
 
 For each part that **Craft wiring** says has no profile, file a ticket `Write the <stack> profile` in the Linear team from the brief and the Linear project `Craft`, in **Backlog**, with the label `profile`. Create the label in the team when it is missing. Name in it the project and the folder that wait for the profile. If an open ticket in the Craft project has that title, add a link to the brief there instead.
 
