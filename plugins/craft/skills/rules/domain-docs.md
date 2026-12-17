@@ -12,7 +12,7 @@ Ask about each conflict between a ticket and an engineering rule, whatever your 
 
 1. The ticket follows the rule, and the ticket changes.
 2. The ticket takes an exception: an `answer` entry for the ticket, whose decision starts with `(exception: <rule name>)`, and the build review accepts the break.
-3. The rule changes. A project rule changes in `docs/engineering.md`, in the plan PR. A shared or profile rule gets a rule change ticket, as **Rule change ticket** in `craft:rules` says, and the ticket takes an exception until that ticket is released.
+3. The rule changes. A project rule changes in `docs/engineering.md`, in the plan PR, or for the **Ad hoc route** in the ticket's own PR, with a criterion that asks for it. A shared or profile rule gets a rule change ticket, as **Rule change ticket** in `craft:rules` says, and the ticket takes an exception until that ticket is released.
 
 ## Agent and default decisions
 
@@ -28,4 +28,4 @@ Write an ADR only when all three hold: the decision is hard to reverse, it would
 
 ## Who writes
 
-The plan writes the terms, ADRs, and project rule changes that several tickets share, in the plan PR. A build writes the terms and ADRs that only its own ticket needs, in its own PR.
+The plan writes the terms, ADRs, and project rule changes that several tickets share, in the plan PR. A build writes the terms and ADRs that only its own ticket needs, in its own PR. The **Ad hoc route** of `craft:plan` has no plan PR, so its ticket's build writes them in its own PR.

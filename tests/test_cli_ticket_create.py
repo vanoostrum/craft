@@ -10,14 +10,11 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_PROJECT, CLI_TEAM, run_craft
+from tests.skill_text import CLI_PROJECT, CLI_TEAM, TICKET_BODY, run_craft
 
 type Board = tuple[FakeLinear, str]
 
-BODY = (
-    "## Intent\n\nThe owner sees the version.\n\n"
-    "## Acceptance criteria\n\n1. Asking for the version returns it.\n"
-)
+BODY = TICKET_BODY
 PLAN = "ABC-1"
 BLOCKERS = ("ABC-2", "ABC-3")
 # The next key of the board below: three issues exist.

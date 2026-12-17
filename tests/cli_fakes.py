@@ -127,6 +127,7 @@ class FakeLinear:
         priority: int = 0,
         blocked_by: tuple[str, ...] = (),
         parent: str | None = None,
+        description: str = "",
     ) -> Json:
         """Add an issue `<TEAM>-<n>` of an existing team, in the named state."""
         team = self.team(key.split("-", maxsplit=1)[0])
@@ -140,7 +141,7 @@ class FakeLinear:
             "priority": priority,
             "blocked_by": list(blocked_by),
             "parent": parent,
-            "description": "",
+            "description": description,
             "labels": [],
             "milestone": None,
         }
@@ -387,6 +388,7 @@ class FakeLinear:
             "id": issue["id"],
             "identifier": issue["identifier"],
             "title": issue["title"],
+            "description": issue["description"],
             "url": self.url(issue["identifier"]),
             "priority": issue["priority"],
             "priorityLabel": PRIORITY_LABELS[issue["priority"]],
@@ -422,11 +424,13 @@ class FakeLinear:
         return {"data": {"issues": {"nodes": nodes}}}
 
     def op_UpdateIssue(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Change an issue, given by its id: its state, labels, or milestone."""
+        """Change an issue by its id: state, description, labels, or milestone."""
         issue = self.issue_by_id(variables["id"])
         given = variables["input"]
         if "stateId" in given:
             issue["state"] = given["stateId"]
+        if "description" in given:
+            issue["description"] = given["description"]
         for label_id in given.get("addedLabelIds", []):
             issue["labels"].append(label_id.removeprefix("label-"))
         if "projectMilestoneId" in given:

@@ -2,8 +2,9 @@
 """What every `craft` command needs: its errors, its output, and its reads.
 
 A command refuses with `CliError`, prints one line with `out()` or JSON with
-`show()`, reads a body file with `read_body()`, reads a ticket and its comments
-from Linear, posts a comment, and reads the places of the config.
+`show()`, checks a value with `one_line()` or `choice()`, reads a body file with
+`read_body()`, reads a ticket and its comments from Linear, changes a ticket or
+posts a comment on it, and reads the places of the config.
 """
 
 import json
@@ -19,7 +20,7 @@ RELATIONS = (
     "state { name type } } } }"
 )
 ISSUE = (
-    "query Issue($id: String!) { issue(id: $id) { id identifier title url "
+    "query Issue($id: String!) { issue(id: $id) { id identifier title description url "
     "state { name type } team { key states(first: 50) { nodes { id name } } } "
     f"project {{ name }} {RELATIONS} }} }}"
 )
@@ -88,6 +89,17 @@ def post_comment(ticket: Issue, body: str) -> str:
     return str(data["commentCreate"]["comment"]["url"])
 
 
+def misplaced(ticket: Issue, state: str, project: str) -> str | None:
+    """Return why a ticket is not in the state and the Linear project, or None."""
+    key, held_state = ticket["identifier"], ticket["state"]["name"]
+    if held_state != state:
+        return f"{key} is in {held_state}, not {state}"
+    held = (ticket["project"] or {}).get("name")
+    if held != project:
+        return f"{key} is in Linear project {held or 'none'}, not {project}"
+    return None
+
+
 def where(cfg: config.Config) -> tuple[str, str]:
     """Return the Linear team key and the Linear project of the config."""
     return config.value(cfg, "Linear team"), config.value(cfg, "Linear project")
@@ -96,3 +108,28 @@ def where(cfg: config.Config) -> tuple[str, str]:
 def github_place(cfg: config.Config) -> tuple[str, str]:
     """Return the GitHub repo and the base branch of the config."""
     return config.value(cfg, "GitHub repo"), config.value(cfg, "Base branch")
+
+
+def update_issue(ticket: Issue, change: dict[str, Any]) -> None:
+    """Change the fields of a ticket, such as its state, labels, or milestone."""
+    gql(
+        "mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) "
+        "{ issueUpdate(id: $id, input: $input) { success } }",
+        {"id": ticket["id"], "input": change},
+    )
+
+
+def one_line(name: str, value: str) -> str:
+    """Return a value with text on one line, or refuse it, naming it as `name`."""
+    if not value.strip() or "\n" in value or "\r" in value:
+        message = f"{name} is empty or holds a newline"
+        raise CliError(message)
+    return value.strip()
+
+
+def choice(name: str, value: str | None, allowed: tuple[str, ...]) -> str:
+    """Return a value that is one of the allowed ones, or refuse it."""
+    if value not in allowed:
+        message = f"--{name} must be one of {', '.join(allowed)}, not {value!r}"
+        raise CliError(message)
+    return str(value)

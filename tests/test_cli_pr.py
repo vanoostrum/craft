@@ -13,7 +13,7 @@ import pytest
 
 from tests.cli_fakes import FakeLinear
 from tests.github_fakes import FakeGitHub
-from tests.skill_text import CLI_BASE, CLI_PROJECT, git, run_craft
+from tests.skill_text import CLI_BASE, CLI_PROJECT, COMMENT_PAGE, git, run_craft
 
 type Board = tuple[FakeLinear, str]
 type GitHub = tuple[FakeGitHub, dict[str, str]]
@@ -21,8 +21,8 @@ type GitHub = tuple[FakeGitHub, dict[str, str]]
 BRANCH = "abc-7/add-the-version-endpoint"
 TITLE = "[ABC-7] Add the version endpoint"
 PR_URL = "https://github.com/owner/abc/pull/1"
-# More than one page of Linear comments: the CLI asks for 100 at a time.
-TWO_PAGES = 101
+# More than one page of Linear comments.
+TWO_PAGES = COMMENT_PAGE + 1
 
 
 @pytest.fixture

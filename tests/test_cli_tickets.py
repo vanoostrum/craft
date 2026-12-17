@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_BASE, CLI_PROJECT, git, run_craft
+from tests.skill_text import CLI_BASE, CLI_PROJECT, CRAFT_2_TICKET, git, run_craft
 
 type Board = tuple[FakeLinear, str]
 
@@ -41,6 +41,9 @@ def push_from_clone(repo: Path, branch: str, file: str) -> str:
     return git(other, "rev-parse", "HEAD")
 
 
+CRITERIA = "## Intent\n\nWhy.\n\n## Acceptance criteria\n\n1. It works."
+
+
 def ready_board(fake: FakeLinear) -> None:
     """Add tickets in every case that `craft next` sorts out."""
     fake.add_issue("ABC-1", "Done blocker", state="Done", project=CLI_PROJECT)
@@ -50,7 +53,12 @@ def ready_board(fake: FakeLinear) -> None:
     fake.add_issue("ABC-5", "Low", project=CLI_PROJECT, priority=4)
     fake.add_issue("ABC-6", "Urgent", project=CLI_PROJECT, priority=1)
     fake.add_issue(
-        "ABC-7", "High", project=CLI_PROJECT, priority=2, blocked_by=("ABC-1",)
+        "ABC-7",
+        "High",
+        project=CLI_PROJECT,
+        priority=2,
+        blocked_by=("ABC-1",),
+        description=CRITERIA,
     )
     fake.add_issue("ABC-8", "High too", project=CLI_PROJECT, priority=2)
     fake.add_issue("ABC-9", "Blocked", project=CLI_PROJECT, blocked_by=("ABC-2",))
@@ -74,8 +82,31 @@ def test_next_prints_ready_tickets_by_priority(
         "title": "High",
         "priority": "High",
         "url": "https://linear.example/issue/ABC-7",
+        "criteria": True,
     }
     assert tickets[-1]["priority"] == "No priority"
+
+
+@pytest.mark.parametrize(
+    ("description", "criteria"),
+    [
+        (CRITERIA, True),
+        (CRITERIA.replace("criteria", "criteria  "), True),
+        (CRAFT_2_TICKET, False),
+        ("", False),
+        (CRITERIA.replace("## Acceptance", "Text ## Acceptance"), False),
+    ],
+    ids=["heading", "trailing spaces", "craft 2 spec", "empty", "not a line"],
+)
+def test_next_marks_a_ticket_without_acceptance_criteria(
+    craft_checkout: Path, board: Board, description: str, *, criteria: bool
+) -> None:
+    """`criteria` is true only for a line that is exactly `## Acceptance criteria`."""
+    fake, url = board
+    fake.add_issue("ABC-1", "Ticket", project=CLI_PROJECT, description=description)
+    result = run_craft(url, "next", cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)[0]["criteria"] is criteria
 
 
 def test_next_prints_an_empty_list_when_none_is_ready(
