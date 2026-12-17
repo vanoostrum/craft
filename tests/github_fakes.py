@@ -130,6 +130,7 @@ class FakeGitHub:
         return [
             ("GET", f"repos/{repo}/pulls", self.list_pulls),
             ("POST", f"repos/{repo}/pulls", self.create_pull),
+            ("GET", f"repos/{repo}/pulls/(\\d+)", self.get_pull),
             ("PATCH", f"repos/{repo}/pulls/(\\d+)", self.update_pull),
             ("PUT", f"repos/{repo}/pulls/(\\d+)/merge", self.merge),
             ("GET", f"repos/{repo}/commits/(\\w+)/check-runs", self.list_runs),
@@ -162,6 +163,13 @@ class FakeGitHub:
         )
         pull["body"] = body["body"]
         return HTTPStatus.CREATED, pull
+
+    def get_pull(self, match: re.Match[str], _: Query, __: object) -> Answer:
+        """Return one PR by its number."""
+        number = int(match[1])
+        if not 0 < number <= len(self.pulls):
+            return HTTPStatus.NOT_FOUND, {"message": "Not Found"}
+        return HTTPStatus.OK, self.pulls[number - 1]
 
     def update_pull(self, match: re.Match[str], _: Query, body: Json) -> Answer:
         """Change a PR's title and body."""

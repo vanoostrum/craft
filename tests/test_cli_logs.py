@@ -506,7 +506,9 @@ def fix_board(board: Board) -> Board:
     return fake, url
 
 
-def test_read_gives_the_fix_of_both_forms(craft_checkout: Path, fix_board: Board) -> None:
+def test_read_gives_the_fix_of_both_forms(
+    craft_checkout: Path, fix_board: Board
+) -> None:
     """An old entry and `fix none` read as `null`; a key in `<what>` is no fix."""
     _, url = fix_board
     held = read_log(url, craft_checkout, "finding")
@@ -535,7 +537,9 @@ def test_a_status_change_of_an_old_entry_writes_the_new_form(
     args = ("log", "finding", "--entry", "1", "--status", "dropped")
     result = run_craft(url, *args, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
-    line = "* #1 · 2026-12-01 · PR 3 · dropped · lens · Long function in b.py · fix none"
+    line = (
+        "* #1 · 2026-12-01 · PR 3 · dropped · lens · Long function in b.py · fix none"
+    )
     assert FakeLinear.stored(line) in log(fake, "Findings log").splitlines()
 
 
@@ -548,7 +552,7 @@ def test_a_status_change_of_an_old_entry_writes_the_new_form(
     ],
     ids=["old entry", "craft project", "with a status"],
 )
-def test_fix_writes_the_key(  # noqa: PLR0913 - the fixtures and the case.
+def test_fix_writes_the_key(  # noqa: PLR0913, PLR0917 - the fixtures and the case.
     craft_checkout: Path,
     fix_board: Board,
     entry: str,
@@ -624,7 +628,7 @@ def undo_fix(times: int) -> Callable[[Json], None]:
 @pytest.mark.parametrize(
     ("undone", "code", "count"), [(1, 0, 2), (1 + REWRITES, 1, 1 + REWRITES)]
 )
-def test_a_fix_is_checked_and_rewritten(  # noqa: PLR0913 - the fixtures and the case.
+def test_a_fix_is_checked_and_rewritten(
     craft_checkout: Path, fix_board: Board, undone: int, code: int, count: int
 ) -> None:
     """A fix key that another writer took out is written again, up to 3 times."""

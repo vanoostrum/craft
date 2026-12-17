@@ -20,6 +20,7 @@ import config
 import github
 import logs
 import shipped
+import sweep
 import tickets
 from command import (
     RELATIONS,
@@ -476,6 +477,7 @@ def parser() -> argparse.ArgumentParser:
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("config").set_defaults(run=cmd_config)
     commands.add_parser("next").set_defaults(run=cmd_next)
+    commands.add_parser("sweep").set_defaults(run=sweep.cmd_sweep)
     start = commands.add_parser("start")
     start.add_argument("key")
     start.set_defaults(run=cmd_start)
