@@ -127,6 +127,7 @@ class FakeLinear:
         priority: int = 0,
         blocked_by: tuple[str, ...] = (),
         parent: str | None = None,
+        description: str = "",
     ) -> Json:
         """Add an issue `<TEAM>-<n>` of an existing team, in the named state."""
         team = self.team(key.split("-", maxsplit=1)[0])
@@ -140,7 +141,7 @@ class FakeLinear:
             "priority": priority,
             "blocked_by": list(blocked_by),
             "parent": parent,
-            "description": "",
+            "description": description,
             "labels": [],
             "milestone": None,
         }
@@ -387,6 +388,7 @@ class FakeLinear:
             "id": issue["id"],
             "identifier": issue["identifier"],
             "title": issue["title"],
+            "description": issue["description"],
             "url": self.url(issue["identifier"]),
             "priority": issue["priority"],
             "priorityLabel": PRIORITY_LABELS[issue["priority"]],

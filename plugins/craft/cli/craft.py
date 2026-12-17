@@ -49,7 +49,8 @@ READY = (
     "query Ready($team: String!, $project: String!, $state: String!) { "
     "issues(first: 100, filter: { team: { key: { eq: $team } }, "
     "project: { name: { eq: $project } }, state: { name: { eq: $state } } }) "
-    f"{{ nodes {{ identifier title url priority priorityLabel {RELATIONS} }} }} }}"
+    "{ nodes { identifier title description url priority priorityLabel "
+    f"{RELATIONS} }} }} }}"
 )
 
 SETUP = (
@@ -70,7 +71,8 @@ PARENT = (
 )
 # Linear's priority numbers, by the names that Linear shows.
 PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
-TICKET_HEADINGS = ["## Intent", "## Acceptance criteria"]
+CRITERIA_HEADING = "## Acceptance criteria"
+TICKET_HEADINGS = ["## Intent", CRITERIA_HEADING]
 RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 # A comment after which the failed attempts count from 0 again.
 RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
@@ -142,6 +144,12 @@ def priority_order(ticket: Issue) -> tuple[int, int]:
     return rank, int(ticket["identifier"].rsplit("-", 1)[1])
 
 
+def has_criteria(description: str | None) -> bool:
+    """Return whether a line of the description is `## Acceptance criteria`."""
+    lines = (description or "").split("\n")
+    return any(line.rstrip() == CRITERIA_HEADING for line in lines)
+
+
 def cmd_next(_: argparse.Namespace) -> None:
     """Print the Todo tickets of the project whose blockers are all Done."""
     team, project = where(config.read())
@@ -155,6 +163,7 @@ def cmd_next(_: argparse.Namespace) -> None:
                 "title": t["title"],
                 "priority": t["priorityLabel"],
                 "url": t["url"],
+                "criteria": has_criteria(t["description"]),
             }
             for t in ready
         ]
