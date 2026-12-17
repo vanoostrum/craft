@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Spec, build, and the fresh reviewer read the three layers of engineering rules."""
+"""The three layers of engineering rules, and the fresh reviewer that reads them."""
 
 import re
 from pathlib import Path

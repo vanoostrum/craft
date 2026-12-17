@@ -1,9 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
 """CRAFT-127: a build review files a pre-existing bug as a cleanup ticket.
 
-The label `pre-existing` in `findings.md`, the filing step in `craft:review`,
-the copy forward, the merge gate, the fix, the merge, the done report, the
-audit, the glossary, ADR 0012, and the reviewer case format.
+The label `pre-existing` in `findings.md`, the reviewer task in `craft:review`,
+the audit, the glossary, and ADR 0012.
 """
 
 from tests.skill_text import (

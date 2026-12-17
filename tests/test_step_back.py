@@ -83,7 +83,7 @@ def test_plan_review_fix_steps_back() -> None:
     [("plan", "Gate.")],
 )
 def test_each_gate_lists_the_step_back_lines(name: str, gate: str) -> None:
-    """The spec gate, the plan gate, and the merge gate."""
+    """The plan gate lists the step back lines."""
     assert (
         "the step back lines that **At the gate** in `findings.md` lists"
         in numbered_step(skill(name), gate)

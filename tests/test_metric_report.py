@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""The build puts the metric report in the PR body, and the review judges it."""
+"""The metric report: its two forms, and how the build review judges it."""
 
 from tests.skill_text import (
     EVALS,
