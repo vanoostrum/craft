@@ -14,7 +14,7 @@ import pytest
 
 from tests.cli_fakes import FakeLinear
 from tests.github_fakes import FakeGitHub
-from tests.skill_text import CLI_PROJECT, COMMENT_PAGE, NO_LEVELS, run_craft
+from tests.skill_text import CLI_PROJECT, COMMENT_PAGE, LOST_REPLY, NO_LEVELS, run_craft
 from tests.skill_text import log_entry as entry
 
 type Board = tuple[FakeLinear, str]
@@ -26,7 +26,6 @@ HEAD_LINE = f"🤖 shipped: success — {PULL}"
 WHAT = "## What changed\n\nThe app shows its version on `/version`."
 FOR_YOU = "## For you\n\n- Delete the branch `abc-7/add-the-version-endpoint`."
 BODY = f"{WHAT}\n\n{FOR_YOU}\n"
-LOST_REPLY = "Linear did not answer"
 
 
 @dataclass

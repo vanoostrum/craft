@@ -13,6 +13,8 @@ from tests.cli_fakes import FakeLinear
 from tests.skill_text import (
     CLI_PROJECT,
     COMMENT_PAGE,
+    CRAFT_2_TICKET,
+    LOST_REPLY,
     TICKET_BODY,
     run_craft,
 )
@@ -21,15 +23,12 @@ type Board = tuple[FakeLinear, str]
 
 KEY = "ABC-7"
 URL_LINE = f"{KEY} https://linear.example/issue/{KEY}\n"
-# A craft 2 ticket: its criteria sit one level down, under `## Spec`.
-CRAFT_2 = "## Spec\n\n### Acceptance criteria\n\n1. It works."
 SAVED = "🤖 plan: old description"
-LOST_REPLY = "Linear did not answer"
 
 
 def ticket(
     fake: FakeLinear,
-    description: str = CRAFT_2,
+    description: str = CRAFT_2_TICKET,
     *,
     state: str = "Backlog",
     project: str = CLI_PROJECT,
@@ -63,7 +62,7 @@ def test_update_saves_a_craft_2_description_then_sets_the_new_one(
     ticket(fake)
     code, stdout, stderr = update(craft_checkout, url)
     assert (code, stdout) == (0, URL_LINE), stderr
-    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2}"]
+    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2_TICKET}"]
     assert fake.mutations == ["CreateComment", "UpdateIssue"]
     assert fake.issues[KEY]["description"] == TICKET_BODY.rstrip("\n")
     assert fake.issue_state(KEY) == "Backlog"
@@ -108,7 +107,7 @@ def test_update_twice_writes_nothing_the_second_time(
     code, stdout, stderr = update(craft_checkout, url)
     assert (code, stdout) == (0, URL_LINE), stderr
     assert len(fake.mutations) == writes
-    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2}"]
+    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2_TICKET}"]
 
 
 def test_a_rerun_after_a_failed_write_posts_no_second_comment(
@@ -121,11 +120,11 @@ def test_a_rerun_after_a_failed_write_posts_no_second_comment(
     code, stdout, stderr = update(craft_checkout, url)
     assert (code, stdout) == (1, "")
     assert stderr == f"craft: Linear refused: {LOST_REPLY}\n"
-    assert fake.issues[KEY]["description"] == CRAFT_2
+    assert fake.issues[KEY]["description"] == CRAFT_2_TICKET
     fake.failing.clear()
     code, stdout, stderr = update(craft_checkout, url)
     assert (code, stdout) == (0, URL_LINE), stderr
-    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2}"]
+    assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2_TICKET}"]
     assert fake.issues[KEY]["description"] == TICKET_BODY.rstrip("\n")
 
 
@@ -137,7 +136,7 @@ def test_a_saved_description_on_a_later_page_counts(
     ticket(fake)
     for second in range(COMMENT_PAGE):
         fake.add_comment(KEY, "🤖 build: success", f"2026-12-30T00:00:{second:02d}Z")
-    fake.add_comment(KEY, f"{SAVED}\n\n{CRAFT_2}", "2026-12-30T01:00:00Z")
+    fake.add_comment(KEY, f"{SAVED}\n\n{CRAFT_2_TICKET}", "2026-12-30T01:00:00Z")
     code, _, stderr = update(craft_checkout, url)
     assert code == 0, stderr
     assert fake.mutations == ["UpdateIssue"]
@@ -150,7 +149,7 @@ def test_a_saved_description_on_a_later_page_counts(
         ("Building", CLI_PROJECT, KEY, TICKET_BODY),
         ("Backlog", "Other app", KEY, TICKET_BODY),
         ("Backlog", CLI_PROJECT, "ABC-99", TICKET_BODY),
-        ("Backlog", CLI_PROJECT, KEY, CRAFT_2),
+        ("Backlog", CLI_PROJECT, KEY, CRAFT_2_TICKET),
         ("Backlog", CLI_PROJECT, KEY, " \n"),
     ],
     ids=["todo", "building", "other project", "unknown key", "bad body", "empty"],
@@ -167,7 +166,7 @@ def test_update_refuses_and_writes_nothing(
     assert stderr.startswith("craft: ")
     assert stderr.count("\n") == 1
     assert fake.mutations == []
-    assert fake.issues[KEY]["description"] == CRAFT_2
+    assert fake.issues[KEY]["description"] == CRAFT_2_TICKET
 
 
 def test_update_refuses_an_unreadable_body_file(

@@ -18,6 +18,7 @@ from command import (
     Issue,
     choice,
     comments,
+    misplaced,
     one_line,
     out,
     post_comment,
@@ -260,15 +261,9 @@ def checked_body(path: str) -> str:
 def rewritable(key: str) -> Issue:
     """Return a Backlog ticket of the project, or refuse it."""
     ticket = known(key, "ticket")
-    name, state = ticket["identifier"], ticket["state"]["name"]
-    if state != BACKLOG:
-        message = f"{name} is in {state}, not {BACKLOG}"
-        raise CliError(message)
-    project = where(config.read())[1]
-    held = (ticket["project"] or {}).get("name")
-    if held != project:
-        message = f"{name} is in Linear project {held or 'none'}, not {project}"
-        raise CliError(message)
+    reason = misplaced(ticket, BACKLOG, where(config.read())[1])
+    if reason is not None:
+        raise CliError(reason)
     return ticket
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import FakeLinear
-from tests.skill_text import CLI_BASE, CLI_PROJECT, git, run_craft
+from tests.skill_text import CLI_BASE, CLI_PROJECT, CRAFT_2_TICKET, git, run_craft
 
 type Board = tuple[FakeLinear, str]
 
@@ -42,8 +42,6 @@ def push_from_clone(repo: Path, branch: str, file: str) -> str:
 
 
 CRITERIA = "## Intent\n\nWhy.\n\n## Acceptance criteria\n\n1. It works."
-# A craft 2 ticket: its criteria sit one level down, under `## Spec`.
-CRAFT_2 = "## Spec\n\n### Acceptance criteria\n\n1. It works."
 
 
 def ready_board(fake: FakeLinear) -> None:
@@ -94,7 +92,7 @@ def test_next_prints_ready_tickets_by_priority(
     [
         (CRITERIA, True),
         (CRITERIA.replace("criteria", "criteria  "), True),
-        (CRAFT_2, False),
+        (CRAFT_2_TICKET, False),
         ("", False),
         (CRITERIA.replace("## Acceptance", "Text ## Acceptance"), False),
     ],

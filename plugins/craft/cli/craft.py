@@ -29,6 +29,7 @@ from command import (
     comments,
     github_place,
     issue,
+    misplaced,
     one_line,
     out,
     post_comment,
@@ -137,15 +138,12 @@ def cmd_next(_: argparse.Namespace) -> None:
 
 def refusal(ticket: Issue, project: str) -> str | None:
     """Return why `craft start` refuses a ticket, or None."""
-    key, state = ticket["identifier"], ticket["state"]["name"]
-    if state != TODO:
-        return f"{key} is in {state}, not {TODO}"
-    held = (ticket["project"] or {}).get("name")
-    if held != project:
-        return f"{key} is in Linear project {held or 'none'}, not {project}"
+    reason = misplaced(ticket, TODO, project)
+    if reason is not None:
+        return reason
     blockers = open_blockers(ticket)
     if blockers:
-        return f"{key} is blocked by {', '.join(blockers)}, not Done"
+        return f"{ticket['identifier']} is blocked by {', '.join(blockers)}, not Done"
     return None
 
 

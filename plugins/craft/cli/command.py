@@ -89,6 +89,17 @@ def post_comment(ticket: Issue, body: str) -> str:
     return str(data["commentCreate"]["comment"]["url"])
 
 
+def misplaced(ticket: Issue, state: str, project: str) -> str | None:
+    """Return why a ticket is not in the state and the Linear project, or None."""
+    key, held_state = ticket["identifier"], ticket["state"]["name"]
+    if held_state != state:
+        return f"{key} is in {held_state}, not {state}"
+    held = (ticket["project"] or {}).get("name")
+    if held != project:
+        return f"{key} is in Linear project {held or 'none'}, not {project}"
+    return None
+
+
 def where(cfg: config.Config) -> tuple[str, str]:
     """Return the Linear team key and the Linear project of the config."""
     return config.value(cfg, "Linear team"), config.value(cfg, "Linear project")

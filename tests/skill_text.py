@@ -42,6 +42,10 @@ CLI_PROJECT = "Abc app"
 CLI_BASE = "dev"
 # Linear comments per page that the CLI reads.
 COMMENT_PAGE = 100
+# A craft 2 ticket: its criteria sit one level down, under `## Spec`.
+CRAFT_2_TICKET = "## Spec\n\n### Acceptance criteria\n\n1. It works."
+# The error of a fake Linear operation whose reply is lost.
+LOST_REPLY = "Linear did not answer"
 # A ticket body in the ticket format of `craft ticket create` and update.
 TICKET_BODY = (
     "## Intent\n\nThe owner sees the version.\n\n"
