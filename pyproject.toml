@@ -41,8 +41,9 @@ python-version = "3.12"
 # ci_helpers.py imports the metric report. reviewer_cases.py and release_tag.py
 # import release_prep.py, and release_prep.py imports reviewer_section.py. The
 # release scripts import the metric report, and release_metrics.py imports the
-# transcript hooks. craft.py imports its sibling modules, and linear_team.py and
-# codebase_modules.py import the CLI's Linear client and config.
+# transcript hooks. craft.py imports its sibling modules. linear_team.py imports
+# the CLI's Linear client, codebase_modules.py its config, and base_rules.py its
+# git helper.
 extra-paths = [
     "plugins/craft/cli",
     ".github/scripts",

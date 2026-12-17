@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
-from tests.skill_text import (
+from tests.cli_fakes import (
     CLI_PROJECT,
     COMMENT_PAGE,
     CRAFT_2_TICKET,
     LOST_REPLY,
     TICKET_BODY,
+    FakeLinear,
     run_craft,
 )
 

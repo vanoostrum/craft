@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import FakeLinear, Json
-from tests.skill_text import CLI_PROJECT, OLD, read_log, run_craft
+from tests.cli_fakes import CLI_PROJECT, OLD, FakeLinear, Json, read_log, run_craft
 
 type Board = tuple[FakeLinear, str]
 

@@ -9,17 +9,8 @@ import subprocess
 from http import HTTPStatus
 from typing import Any
 
-from tests.cli_fakes import CRAFT_STATES, LINEAR_DEFAULT_STATES, FakeLinear
-from tests.skill_text import (
-    LINEAR_TEAM,
-    README,
-    SKILLS,
-    linear_env,
-    numbered_step,
-    rules_bullet,
-    run_python,
-    skill,
-)
+from tests.cli_fakes import CRAFT_STATES, LINEAR_DEFAULT_STATES, FakeLinear, linear_env
+from tests.helpers import LINEAR_TEAM, run_python
 
 STARTED_ORDER = ["Specifying", "Ready to build", "Building", "In Review", "Needs human"]
 
@@ -151,39 +142,3 @@ def test_sends_linear_api_key_when_set(linear: tuple[FakeLinear, str]) -> None:
     fake, url = linear
     run(url, "ABC", "Abc team", "Abc app", key="lin_api_test")
     assert set(fake.auth) == {"lin_api_test"}
-
-
-def test_setup_creates_the_team_before_asking_the_owner() -> None:
-    """Setup runs the script, and only an unmade team stays on the owner's list."""
-    where = numbered_step(skill("setup"), "Where craft works.")
-    assert "scripts/linear_team.py" in where
-    assert "the Linear team" not in numbered_step(skill("setup"), "Owner checklist.")
-    assert "api.linear.app" in README.read_text(encoding="utf-8")
-
-
-def test_one_linear_project_per_project() -> None:
-    """Briefs, plans, and tickets live in the Linear project from the config."""
-    rules = skill("rules")
-    assert "| Linear project |" in rules
-    assert "Linear project from the config" in numbered_step(
-        skill("brainstorm"), "Write the brief."
-    )
-    assert "as a Linear document in the Linear project" in numbered_step(
-        skill("plan"), "Write the plan"
-    )
-    assert "sub-issue of the plan ticket" in skill("plan")
-    assert "Create a Linear project for" not in skill("brainstorm")
-    assert "Create a Linear project named" not in skill("setup")
-
-
-def test_no_step_reads_a_plan_from_the_plan_ticket() -> None:
-    """The plan is a `Plan: <name>` document, not a `## Plan` ticket section."""
-    for path in SKILLS.rglob("*.md"):
-        assert "## Plan`" not in path.read_text(encoding="utf-8"), path
-
-
-def test_a_step_refuses_a_ticket_of_another_project() -> None:
-    """In a shared team, a step checks the ticket's Linear project first."""
-    rule = rules_bullet("One project's tickets")
-    assert "Linear project from the config" in rule
-    assert "stop and tell the owner" in rule

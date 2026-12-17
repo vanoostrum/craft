@@ -7,9 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import GALLERY, RULES, section, table
+from tests.helpers import RULES
 
 SCRIPT = RULES / "scripts" / "gallery-shot"
+# The window of each platform of the gallery, as `<width>,<height>`.
+PLATFORMS = {
+    "desktop": "1280,800",
+    "mobile": "390,844",
+    "ios": "393,852",
+    "android": "412,915",
+}
 
 
 # A browser that writes the screenshot and records its window size.
@@ -37,17 +44,9 @@ def run_script(
     )
 
 
-def platforms() -> dict[str, str]:
-    """Return the window of each platform in the gallery rules, as `<w>,<h>`."""
-    rows = table(section(GALLERY.read_text(encoding="utf-8"), "Platforms"))
-    return {
-        row["Platform"].strip("`"): row["Window"].replace("\u00d7", ",") for row in rows
-    }
-
-
-@pytest.mark.parametrize("platform", platforms())
+@pytest.mark.parametrize("platform", PLATFORMS)
 def test_opens_each_platform_at_its_window(tmp_path: Path, platform: str) -> None:
-    """The browser opens at the window size of the gallery rules' platform table."""
+    """The browser opens at the window size of the platform."""
     page = tmp_path / "design" / "pages" / "a" / "default.html"
     page.parent.mkdir(parents=True)
     page.write_text("<p>a</p>", encoding="utf-8")
@@ -62,18 +61,18 @@ def test_opens_each_platform_at_its_window(tmp_path: Path, platform: str) -> Non
     )
 
     assert result.returncode == 0, result.stderr
-    assert log.read_text(encoding="utf-8").strip() == platforms()[platform]
+    assert log.read_text(encoding="utf-8").strip() == PLATFORMS[platform]
 
 
-def test_unknown_platform_names_the_table_platforms(tmp_path: Path) -> None:
-    """The unknown-platform message names the platforms of the gallery rules."""
+def test_unknown_platform_names_the_platforms(tmp_path: Path) -> None:
+    """The unknown-platform message names each platform."""
     result = run_script(tmp_path, "design/pages/a/default.html", "tv", str(tmp_path))
     named = result.stderr.split("Use ", 1)[1].rstrip(".\n")
-    assert set(named.replace(", or ", ", ").split(", ")) == set(platforms())
+    assert set(named.replace(", or ", ", ").split(", ")) == set(PLATFORMS)
 
 
 def test_rejects_an_unknown_platform(tmp_path: Path) -> None:
-    """A platform outside the gallery rules is an error."""
+    """A platform that the gallery does not have is an error."""
     result = run_script(tmp_path, "design/pages/a/default.html", "tv", str(tmp_path))
     assert result.returncode != 0
     assert "unknown platform 'tv'" in result.stderr

@@ -11,8 +11,9 @@ from typing import Any
 
 import pytest
 
-from tests.audit_fixtures import FOOTER, comments_file
-from tests.skill_text import AUDIT_SCRIPTS, run_python
+from tests.audit_fixtures import comments_file
+from tests.helpers import AUDIT_SCRIPTS, FOOTER, load_script, run_python
+from tests.skill_text import audit_step, review_rubric, subsection, unjudged
 
 SCRIPT = AUDIT_SCRIPTS / "labels.py"
 LABELS = (
@@ -355,3 +356,51 @@ def test_a_wrong_command_prints_the_usage(tmp_path: Path) -> None:
     done = run_python(SCRIPT, "counts", str(comments_file(tmp_path)))
     assert done.returncode == 2  # noqa: PLR2004 - the usage exit code.
     assert "Usage:" in done.stderr
+
+
+def finding_labels_item() -> str:
+    """Return the **Finding labels** item of the Review rubric."""
+    return subsection(review_rubric(), "Finding labels")
+
+
+def test_the_unjudged_value_does_not_read_higher_as_worse() -> None:
+    """The rubric names each value of `patterns.py` `UNJUDGED` as not worse."""
+    for name in unjudged():
+        value = name.removeprefix("Finding labels: ")
+        assert (
+            f"Each value but {value} reads higher as worse: every finding is a "
+            "problem that the build let through, and every lesson is a missing "
+            "rule. Pre-existing counts bugs that were in the code before the PR, "
+            "and does not judge the build."
+        ) in finding_labels_item()
+
+
+def test_the_audit_gives_no_data_for_pre_existing_before_version_4() -> None:
+    """Audit step 8 **Measures**."""
+    assert (
+        "For a ticket whose earliest review ran on a craft version with a "
+        "`Rubric version:` below 4, found the same way, set the `pre-existing` "
+        "value of `labels` to `null`: its reviews had no such label."
+    ) in audit_step("Measures")
+
+
+def script_labels() -> tuple[str, ...]:
+    """Return `LABELS` of `labels.py`."""
+    labels = load_script(AUDIT_SCRIPTS / "labels.py").LABELS
+    return tuple(str(label) for label in labels)
+
+
+def test_the_score_line_names_each_label_of_labels_py() -> None:
+    """The `Score:` line lists `LABELS` in order, and nothing else."""
+    names = ", ".join(script_labels()[:-1])
+    last = script_labels()[-1]
+    assert (
+        "prints seven values, each the number of the PR's build review findings "
+        f"with that label: {names}, and {last}."
+    ) in finding_labels_item()
+
+
+def test_the_aggregate_line_names_each_label_of_labels_py() -> None:
+    """The `Aggregate:` line has one mean per label of `LABELS`, in order."""
+    means = ", ".join(f"{label} mean" for label in script_labels())
+    assert f"\nAggregate: {means}\n" in finding_labels_item()

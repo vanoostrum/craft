@@ -6,17 +6,8 @@ in `craft:rules`, `craft:bstack`, and `models.md`. The rubric files and the
 scripts have their own tests.
 """
 
-from tests.skill_text import (
-    AUDIT,
-    after,
-    audit_step,
-    frontmatter,
-    glossary_row,
-    in_order,
-    models,
-    section,
-    skill,
-)
+from tests.helpers import AUDIT, after, frontmatter, section
+from tests.skill_text import audit_step, glossary_row, in_order, models, skill
 
 # The skill, outside the ticket flow, its models, and today's date.
 

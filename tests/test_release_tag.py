@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from tests.skill_text import (
+from tests.helpers import (
     RELEASE_YML,
     ROOT,
     commit_all,

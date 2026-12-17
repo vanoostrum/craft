@@ -9,10 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
-    AUDIT_SCRIPTS,
-    run_python,
-)
+from tests.helpers import AUDIT_SCRIPTS, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "test_diff.py"
 LIMIT = 40_000

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import run_python
+from tests.helpers import run_python
 from tests.transcripts import (
     BSTACK_HOOK,
     HOOKS,

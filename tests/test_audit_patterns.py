@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.audit_fixtures import ROUNDS, SCORES
-from tests.skill_text import AUDIT_SCRIPTS, load_script, run_python, table
+from tests.helpers import AUDIT_SCRIPTS, load_script, run_python, table
 
 SCRIPT = AUDIT_SCRIPTS / "patterns.py"
 HEADER = load_script(SCORES).HEADER

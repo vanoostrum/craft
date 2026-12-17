@@ -1,11 +1,14 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Fixtures for the tests of the hooks, the re-process command, and the CLI."""
+"""Fixtures for the tests of the hooks and the re-process command.
+
+It also installs the guard that fails a test that reads skill wording.
+"""
 
 from pathlib import Path
 
 import pytest
 
-from tests.skill_text import CLI_BASE, CLI_CONFIG, git
+from tests.helpers import ROOT
 from tests.transcripts import (
     OPUS,
     SECRET,
@@ -18,6 +21,9 @@ from tests.transcripts import (
     stamp,
     write_jsonl,
 )
+from tests.wording_guard import install
+
+install(ROOT)
 
 # The `linear`, `board`, and `github` fixtures: a fake Linear and a fake GitHub on
 # local ports.
@@ -95,17 +101,3 @@ def transcript(tmp_path: Path, project: Path, outside: Path) -> Path:
     (subagents / "agent-a1.meta.json").write_text('{"agentType": "general"}', "utf-8")
     write_jsonl(subagents / "agent-b2.jsonl", [reply(12, "s2", OPUS, 50)])
     return main
-
-
-@pytest.fixture
-def craft_checkout(tmp_path: Path) -> Path:
-    """Return a checkout on the base branch with a craft config and a bare `origin`."""
-    origin = tmp_path / "origin.git"
-    git(tmp_path, "init", "-q", "--bare", "-b", CLI_BASE, str(origin))
-    repo = git_repo(tmp_path / "checkout", CLI_BASE, str(origin))
-    (repo / ".claude").mkdir()
-    (repo / ".claude" / "craft.md").write_text(CLI_CONFIG, encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "config")
-    git(repo, "push", "-q", "-u", "origin", CLI_BASE)
-    return repo

@@ -1,25 +1,70 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""The fake Linear and its server, for the `craft` CLI and `linear_team.py` tests.
+"""The fake Linear, the `craft` runner, and the CLI test values.
+
+The `craft` CLI tests and the `linear_team.py` tests share them.
 
 The fake keeps teams, workflow states, labels, projects, milestones, issues,
 relations, comments, and documents in memory, and answers each GraphQL operation by its
 name with a method `op_<Name>`. A test reads what a script sent from the fake.
 `tests/conftest.py` registers this module, so its `linear` fixture serves a fake
-on a local port, and its `board` fixture adds the team of the CLI tests.
+on a local port, its `board` fixture adds the team of the CLI tests, and its
+`craft_checkout` fixture gives a checkout with a craft config.
 """
 
 import json
+import os
 import re
+import subprocess
 import threading
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from typing import Any, override
 
 import pytest
 
-from tests.skill_text import CLI_PROJECT, CLI_TEAM
+from tests.helpers import ROOT, git, run_python
+from tests.transcripts import git_repo
+
+CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
+# The Linear team, the Linear project, and the base branch of the CLI tests.
+CLI_TEAM = "ABC"
+CLI_PROJECT = "Abc app"
+CLI_BASE = "dev"
+# Linear comments per page that the CLI reads.
+COMMENT_PAGE = 100
+# A craft 2 ticket: its criteria sit one level down, under `## Spec`.
+CRAFT_2_TICKET = "## Spec\n\n### Acceptance criteria\n\n1. It works."
+# The error of a fake Linear operation whose reply is lost.
+LOST_REPLY = "Linear did not answer"
+# A ticket body in the ticket format of `craft ticket create` and update.
+TICKET_BODY = (
+    "## Intent\n\nThe owner sees the version.\n\n"
+    "## Acceptance criteria\n\n1. Asking for the version returns it.\n"
+)
+# When the logs that a test adds to the fake Linear were created.
+OLD = "2026-12-01T00:00:00Z"
+# The levels of a Decision log entry: those of a decision, and of a merge approval.
+HIGH = "confidence high · stakes high"
+NO_LEVELS = "confidence n/a · stakes n/a"
+CLI_CONFIG = f"""# Craft config
+
+| Key | Value |
+|---|---|
+| Linear team | `{CLI_TEAM}` |
+| Linear project | `{CLI_PROJECT}` |
+| GitHub repo | `owner/abc` |
+| Base branch | `{CLI_BASE}` |
+| Required CI checks | `checks`, `e2e` |
+| Stacks | `/` → `python-fastapi`, `web/` → `nextjs` |
+
+## Standing notes
+
+- Run the checks before each push.
+- The cloud agents run on Linux.
+"""
 
 type Json = dict[str, Any]
 type Reply = dict[str, Any]
@@ -591,3 +636,53 @@ def board(linear: tuple[FakeLinear, str]) -> tuple[FakeLinear, str]:
     team = fake.add_team(CLI_TEAM, list(CRAFT_STATES.items()))
     team["projects"] += [CLI_PROJECT, "Other app"]
     return fake, url
+
+
+def linear_env(url: str, key: str | None = None) -> dict[str, str]:
+    """Return this environment pointed at the Linear at `url`, with `key` if given."""
+    env = {k: v for k, v in os.environ.items() if k != "LINEAR_API_KEY"}
+    env["LINEAR_API_URL"] = url
+    if key is not None:
+        env["LINEAR_API_KEY"] = key
+    return env
+
+
+def log_entry(n: int, ticket: str, kind: str, decision: str, levels: str = HIGH) -> str:
+    """Return a Decision log entry as Linear stores it."""
+    return f"* #{n} · 2026-12-16 · {ticket} · {kind} · {decision} · {levels}"
+
+
+def run_craft(
+    url: str,
+    *args: str,
+    cwd: Path,
+    input: str | None = None,  # noqa: A002 - the name of the `subprocess.run` option.
+    gh: Mapping[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run the `craft` CLI in `cwd` against the Linear at `url`.
+
+    `gh` is the environment of the fake GitHub's `gh` shim, if given.
+    """
+    env = {**linear_env(url), **(gh or {})}
+    return run_python(CRAFT_CLI, *args, cwd=cwd, env=env, input=input)
+
+
+def read_log(url: str, checkout: Path, *args: str) -> list[dict[str, Any]]:
+    """Run `craft log read` with `args` in `checkout`, and return its JSON."""
+    result = run_craft(url, "log", "read", *args, cwd=checkout)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@pytest.fixture
+def craft_checkout(tmp_path: Path) -> Path:
+    """Return a checkout on the base branch with a craft config and a bare `origin`."""
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", CLI_BASE, str(origin))
+    repo = git_repo(tmp_path / "checkout", CLI_BASE, str(origin))
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "craft.md").write_text(CLI_CONFIG, encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "config")
+    git(repo, "push", "-q", "-u", "origin", CLI_BASE)
+    return repo

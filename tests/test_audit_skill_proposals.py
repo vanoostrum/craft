@@ -5,17 +5,8 @@ These tests check the text of the audit step, and the proposal terms of
 `GLOSSARY.md`. The scripts have their own tests.
 """
 
-from tests.skill_text import (
-    AUDIT,
-    GLOSSARY,
-    after,
-    audit_step,
-    frontmatter,
-    in_order,
-    section,
-    skill,
-    unjudged,
-)
+from tests.helpers import AUDIT, GLOSSARY, after, frontmatter, section
+from tests.skill_text import audit_step, in_order, skill, unjudged
 
 # **Patterns** and **Proposals**.
 

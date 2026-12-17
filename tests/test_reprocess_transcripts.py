@@ -14,10 +14,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    git,
-    run_python,
-)
+from tests.helpers import git, run_python
 from tests.transcripts import (
     BUCKET,
     HOOKS,

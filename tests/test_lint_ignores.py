@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import PYPROJECT, ROOT, git
+from tests.helpers import PYPROJECT, ROOT, git
 
 SCRIPTS = [
     ".claude/skills/project-verify/scripts/metric_report.py",

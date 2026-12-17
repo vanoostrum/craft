@@ -22,7 +22,7 @@ from tests.audit_fixtures import (
     score_row,
     scores_output,
 )
-from tests.skill_text import load_script, table, write_file
+from tests.helpers import load_script, table, write_file
 
 HEADER = load_script(SCORES).HEADER
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
+from tests.helpers import (
     PLUGIN_JSON,
     commit_all,
     git,
@@ -22,7 +22,7 @@ from tests.skill_text import (
     run_python,
     write_plugin_json,
 )
-from tests.skill_text import RELEASE_PREP as SCRIPT
+from tests.helpers import RELEASE_PREP as SCRIPT
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "t",

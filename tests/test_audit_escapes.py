@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 from tests.audit_fixtures import Json
-from tests.skill_text import AUDIT_SCRIPTS, run_python
+from tests.helpers import AUDIT_SCRIPTS, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "escapes.py"
 START = "2026-03-10T00:00:00Z"

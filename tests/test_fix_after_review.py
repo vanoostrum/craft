@@ -11,11 +11,6 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    SKILLS,
-    numbered_step,
-    skill,
-)
 from tests.transcripts import (
     OPUS,
     SECOND,
@@ -29,10 +24,7 @@ from tests.transcripts import (
 )
 
 TICKET = "LIBRAG-30"
-RELOAD_BUILD = "load `craft:build` again with the Skill tool, with the ticket key"
 
-
-# The upload hook.
 
 WORK = {"build": 40.0, "review": 10.0, "merge": 5.0}
 
@@ -82,32 +74,3 @@ def test_each_fix_round_gets_its_own_build_segment(
     for segment, step in zip(segments, steps, strict=True):
         # 1 second from the wake into the Skill call, then the step's own work.
         assert float(segment["work_seconds"]) == 1 + WORK[step]
-
-
-# The skill text.
-
-
-def test_review_fail_loads_build_again_before_any_fix() -> None:
-    """`craft:review` **If FAIL** loads `craft:build` again before it changes a file."""
-    text = numbered_step(skill("review"), "If FAIL:")
-    assert RELOAD_BUILD in text
-    assert "Before you change any file" in text
-    assert "**Fix** in `craft:build`" in text
-    assert "failed attempt" in text
-
-
-# The ripple check.
-
-
-@pytest.mark.parametrize(
-    "path", sorted(SKILLS.rglob("*.md")), ids=lambda p: str(p.relative_to(SKILLS))
-)
-def test_no_skill_keeps_the_fix_in_the_review_step(path: Path) -> None:
-    """No skill file sends a fix or a review on without a new Skill call."""
-    text = path.read_text(encoding="utf-8")
-    for phrase in (
-        "go back to `craft:build` with the review",
-        "continue with `craft:review`: its next review",
-        "go back to `craft:review`.",
-    ):
-        assert phrase not in text
