@@ -17,8 +17,10 @@ from command import (
     CliError,
     Issue,
     choice,
+    comments,
     one_line,
     out,
+    post_comment,
     read_body,
     update_issue,
     where,
@@ -26,6 +28,7 @@ from command import (
 from linear import LinearError, gql
 
 BACKLOG = "Backlog"
+SAVED = "🤖 plan: old description"
 SETUP = (
     "query TicketSetup($team: String!, $project: String!) { "
     "teams(filter: { key: { eq: $team } }) { nodes { id "
@@ -121,10 +124,7 @@ def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
 def new_ticket(args: argparse.Namespace) -> NewTicket:
     """Check every value of `craft ticket create`, and return them."""
     title = one_line("--title", args.title)
-    body = read_body(args.body_file)
-    reason = body_refusal(body)
-    if reason is not None:
-        raise CliError(reason)
+    body = checked_body(args.body_file)
     priority = choice("priority", args.priority or "No priority", tuple(PRIORITIES))
     labels = [one_line("--label", n) for n in dict.fromkeys(args.label)]
     milestone = (
@@ -245,4 +245,49 @@ def cmd_ticket_create(args: argparse.Namespace) -> None:
         ticket = create_issue(new)
     add_blockers(ticket, new)
     add_labels_and_milestone(ticket, new)
+    out(f"{ticket['identifier']} {ticket['url']}")
+
+
+def checked_body(path: str) -> str:
+    """Return the body of a body file, or refuse one that breaks the ticket format."""
+    body = read_body(path)
+    reason = body_refusal(body)
+    if reason is not None:
+        raise CliError(reason)
+    return body
+
+
+def rewritable(key: str) -> Issue:
+    """Return a Backlog ticket of the project, or refuse it."""
+    ticket = known(key, "ticket")
+    name, state = ticket["identifier"], ticket["state"]["name"]
+    if state != BACKLOG:
+        message = f"{name} is in {state}, not {BACKLOG}"
+        raise CliError(message)
+    project = where(config.read())[1]
+    held = (ticket["project"] or {}).get("name")
+    if held != project:
+        message = f"{name} is in Linear project {held or 'none'}, not {project}"
+        raise CliError(message)
+    return ticket
+
+
+def save_old_description(ticket: Issue) -> None:
+    """Post the old description once, when only a comment can restore it."""
+    old = ticket["description"] or ""
+    if not old.strip() or body_refusal(old) is None:
+        return
+    saved = f"{SAVED}\n\n{old}"
+    if any(c["body"] == saved for c in comments(ticket["identifier"])):
+        return
+    post_comment(ticket, saved)
+
+
+def cmd_ticket_update(args: argparse.Namespace) -> None:
+    """Rewrite the text of a Backlog ticket, after saving a craft 2 description."""
+    body = checked_body(args.body_file)
+    ticket = rewritable(args.key)
+    if ticket["description"] != body:
+        save_old_description(ticket)
+        update_issue(ticket, {"description": body})
     out(f"{ticket['identifier']} {ticket['url']}")

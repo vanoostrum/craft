@@ -386,6 +386,24 @@ def cmd_merge(args: argparse.Namespace) -> None:
         raise CliError(message) from error
 
 
+def add_ticket_commands(top: argparse.ArgumentParser) -> None:
+    """Add `create` and `update` to the parser of `craft ticket`."""
+    ticket = top.add_subparsers(dest="ticket_command", required=True)
+    create = ticket.add_parser("create")
+    create.add_argument("--title", required=True)
+    create.add_argument("--body-file", required=True)
+    create.add_argument("--parent")
+    create.add_argument("--blocked-by", action="append", default=[])
+    create.add_argument("--label", action="append", default=[])
+    create.add_argument("--milestone")
+    create.add_argument("--priority")
+    create.set_defaults(run=tickets.cmd_ticket_create)
+    rewrite = ticket.add_parser("update")
+    rewrite.add_argument("key")
+    rewrite.add_argument("--body-file", required=True)
+    rewrite.set_defaults(run=tickets.cmd_ticket_update)
+
+
 def parser() -> argparse.ArgumentParser:
     """Return the command line parser."""
     top = argparse.ArgumentParser(prog="craft", description=__doc__.split("\n")[0])
@@ -414,18 +432,7 @@ def parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("key")
         command.set_defaults(run=run)
-    ticket = commands.add_parser("ticket").add_subparsers(
-        dest="ticket_command", required=True
-    )
-    create = ticket.add_parser("create")
-    create.add_argument("--title", required=True)
-    create.add_argument("--body-file", required=True)
-    create.add_argument("--parent")
-    create.add_argument("--blocked-by", action="append", default=[])
-    create.add_argument("--label", action="append", default=[])
-    create.add_argument("--milestone")
-    create.add_argument("--priority")
-    create.set_defaults(run=tickets.cmd_ticket_create)
+    add_ticket_commands(commands.add_parser("ticket"))
     log = commands.add_parser("log").add_subparsers(dest="log_command", required=True)
     decision = log.add_parser("decision")
     for name in ("--ticket", "--kind", "--decision"):

@@ -20,7 +20,7 @@ RELATIONS = (
     "state { name type } } } }"
 )
 ISSUE = (
-    "query Issue($id: String!) { issue(id: $id) { id identifier title url "
+    "query Issue($id: String!) { issue(id: $id) { id identifier title description url "
     "state { name type } team { key states(first: 50) { nodes { id name } } } "
     f"project {{ name }} {RELATIONS} }} }}"
 )
