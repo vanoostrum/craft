@@ -1,8 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The fake Linear and its server, for the `craft` CLI and `linear_team.py` tests.
 
-The fake keeps teams, workflow states, labels, projects, issues, relations,
-comments, and documents in memory, and answers each GraphQL operation by its
+The fake keeps teams, workflow states, labels, projects, milestones, issues,
+relations, comments, and documents in memory, and answers each GraphQL operation by its
 name with a method `op_<Name>`. A test reads what a script sent from the fake.
 `tests/conftest.py` registers this module, so its `linear` fixture serves a fake
 on a local port, and its `board` fixture adds the team of the CLI tests.
@@ -66,6 +66,10 @@ class FakeLinear:
         self.comments: list[Json] = []
         self.documents: list[Json] = []
         self.mutations: list[str] = []
+        # The milestone names of each project, by project name.
+        self.milestones: dict[str, list[str]] = {}
+        # The state of the blocked issue at each relation write.
+        self.relation_write_states: list[str] = []
         self.auth: list[str] = []
         self.http_status = 200
         self.next_id = 0
@@ -112,6 +116,7 @@ class FakeLinear:
         project: str | None = None,
         priority: int = 0,
         blocked_by: tuple[str, ...] = (),
+        parent: str | None = None,
     ) -> Json:
         """Add an issue `<TEAM>-<n>` of an existing team, in the named state."""
         team = self.team(key.split("-", maxsplit=1)[0])
@@ -124,9 +129,17 @@ class FakeLinear:
             "project": project,
             "priority": priority,
             "blocked_by": list(blocked_by),
+            "parent": parent,
+            "description": "",
+            "labels": [],
+            "milestone": None,
         }
         self.issues[key] = issue
         return issue
+
+    def issue_by_id(self, issue_id: str) -> Json:
+        """Return the issue with this id."""
+        return next(i for i in self.issues.values() if i["id"] == issue_id)
 
     def issue_state(self, key: str) -> str:
         """Return the state name of the issue with this key."""
@@ -230,10 +243,111 @@ class FakeLinear:
         return {"data": {"projectCreate": {"success": True}}}
 
     def op_CreateLabel(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Add a label to a team."""
+        """Add a label to a team; its id is `label-<name>`."""
         given = variables["input"]
         self.teams[given["teamId"]]["labels"].append(given["name"])
-        return {"data": {"issueLabelCreate": {"success": True}}}
+        label = {"id": f"label-{given['name']}"}
+        return {"data": {"issueLabelCreate": {"success": True, "issueLabel": label}}}
+
+    def op_CreateMilestone(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Add a milestone to a project; its id is `milestone-<name>`."""
+        given = variables["input"]
+        project = given["projectId"].removeprefix("project-")
+        self.milestones.setdefault(project, []).append(given["name"])
+        milestone = {"id": f"milestone-{given['name']}"}
+        return {"data": {"projectMilestoneCreate": {"projectMilestone": milestone}}}
+
+    def op_TicketSetup(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return a team by key, with its states, labels, and its project by name."""
+        teams = [t for t in self.teams.values() if t["key"] == variables["team"]]
+        nodes = []
+        for team in teams:
+            milestones = [
+                {"id": f"milestone-{n}", "name": n}
+                for n in self.milestones.get(variables["project"], [])
+            ]
+            projects = [
+                {
+                    "id": self.project_id(name),
+                    "projectMilestones": {"nodes": milestones},
+                }
+                for name in team["projects"]
+                if name == variables["project"]
+            ]
+            nodes.append(
+                {
+                    "id": team["id"],
+                    "states": {
+                        "nodes": [
+                            {"id": s["id"], "name": s["name"]} for s in team["states"]
+                        ]
+                    },
+                    "labels": {
+                        "nodes": [
+                            {"id": f"label-{n}", "name": n} for n in team["labels"]
+                        ]
+                    },
+                    "projects": {"nodes": projects},
+                }
+            )
+        return {"data": {"teams": {"nodes": nodes}}}
+
+    def op_CreateIssue(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Create an issue with the next number of its team."""
+        given = variables["input"]
+        team = self.teams[given["teamId"]]
+        numbers = [
+            int(i["identifier"].rsplit("-", 1)[1])
+            for i in self.issues.values()
+            if i["team"] == team["id"]
+        ]
+        key = f"{team['key']}-{max(numbers, default=0) + 1}"
+        state = self.state(given["stateId"])["name"]
+        parent = given.get("parentId")
+        issue = self.add_issue(
+            key,
+            given["title"],
+            state=state,
+            project=given["projectId"].removeprefix("project-"),
+            priority=given.get("priority", 0),
+            parent=self.issue_by_id(parent)["identifier"] if parent else None,
+        )
+        issue["description"] = given["description"]
+        node = {"id": issue["id"], "identifier": key, "url": self.url(key)}
+        return {"data": {"issueCreate": {"issue": node}}}
+
+    def op_CreateRelation(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Add a `blocks` relation: `issueId` blocks `relatedIssueId`."""
+        given = variables["input"]
+        blocker = self.issue_by_id(given["issueId"])
+        blocked = self.issue_by_id(given["relatedIssueId"])
+        if given["type"] != "blocks":
+            return {"errors": [{"message": f"unknown relation {given['type']}"}]}
+        self.relation_write_states.append(self.issue_state(blocked["identifier"]))
+        blocked["blocked_by"].append(blocker["identifier"])
+        return {"data": {"issueRelationCreate": {"success": True}}}
+
+    def op_Parent(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return an issue by key with its sub-issues, or Linear's error."""
+        parent = self.issues.get(variables["id"])
+        if parent is None:
+            return {"errors": [{"message": "Entity not found: Issue"}]}
+        children = [
+            self.issue_node(i)
+            for i in self.issues.values()
+            if i["parent"] == parent["identifier"]
+        ]
+        node = {
+            "id": parent["id"],
+            "identifier": parent["identifier"],
+            "children": {"nodes": children},
+        }
+        return {"data": {"issue": node}}
+
+    @staticmethod
+    def url(key: str) -> str:
+        """Return the URL the fake gives an issue."""
+        return f"https://linear.example/issue/{key}"
 
     def issue_node(self, issue: Json) -> Json:
         """Return an issue as Linear's `Issue` and `Ready` operations give it."""
@@ -258,7 +372,7 @@ class FakeLinear:
             "id": issue["id"],
             "identifier": issue["identifier"],
             "title": issue["title"],
-            "url": f"https://linear.example/issue/{issue['identifier']}",
+            "url": self.url(issue["identifier"]),
             "priority": issue["priority"],
             "priorityLabel": PRIORITY_LABELS[issue["priority"]],
             "state": {"name": state["name"], "type": state["type"]},
@@ -267,6 +381,10 @@ class FakeLinear:
                 "states": {"nodes": states},
             },
             "project": {"name": issue["project"]} if issue["project"] else None,
+            "projectMilestone": (
+                {"name": issue["milestone"]} if issue["milestone"] else None
+            ),
+            "labels": {"nodes": [{"name": n} for n in issue["labels"]]},
             "inverseRelations": {"nodes": relations},
         }
 
@@ -289,9 +407,15 @@ class FakeLinear:
         return {"data": {"issues": {"nodes": nodes}}}
 
     def op_UpdateIssue(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Move an issue, given by its id, to a state."""
-        issue = next(i for i in self.issues.values() if i["id"] == variables["id"])
-        issue["state"] = variables["input"]["stateId"]
+        """Change an issue, given by its id: its state, labels, or milestone."""
+        issue = self.issue_by_id(variables["id"])
+        given = variables["input"]
+        if "stateId" in given:
+            issue["state"] = given["stateId"]
+        for label_id in given.get("addedLabelIds", []):
+            issue["labels"].append(label_id.removeprefix("label-"))
+        if "projectMilestoneId" in given:
+            issue["milestone"] = given["projectMilestoneId"].removeprefix("milestone-")
         return {"data": {"issueUpdate": {"success": True}}}
 
     def op_CreateComment(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
