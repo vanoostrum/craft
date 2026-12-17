@@ -15,8 +15,8 @@ Then read the engineering rules, as **Engineering rules** in `craft:rules` says.
 A ticket run takes one ticket from **Todo** to merged, in one thread. It starts on one of these:
 
 - `Run craft:build on <key>.`: run **Start**.
+- The owner's reply in the run's thread on a ticket in **Done**, whatever it says, also "fixed", "merge", "resume", or a merge approval sentence: run items 1 and 2 of **Start**. The bullets below do not apply to it.
 - The owner's reply in the run's thread that holds a standing merge approval sentence: run **The owner's answer** in **Merge**.
-- The owner's reply in the run's thread on a ticket in **Done**: run item 2 of **Start**.
 - The owner's "fixed", "merge", or "resume" in the run's thread: run **Resume**.
 - Any other reply of the owner in the run's thread is feedback: run **Fix**, with no `craft merge` call first. When the ticket is in **Needs human**, first run `craft comment <key> resume "$cause"`, with the owner's words as the cause, so `craft attempts` counts from 0 again.
 - `<key> merge` from `craft:review` after a PASS: run **Merge**.

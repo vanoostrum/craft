@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import FakeLinear
+from tests.cli_fakes import NO_LEVELS, FakeLinear
+from tests.cli_fakes import log_entry as entry
 from tests.github_fakes import FakeGitHub
 from tests.skill_text import CLI_PROJECT, run_craft
 
@@ -27,14 +28,6 @@ FOR_YOU = "## For you\n\n- Delete the branch `abc-7/add-the-version-endpoint`."
 BODY = f"{WHAT}\n\n{FOR_YOU}\n"
 COMMENT_PAGE = 100
 LOST_REPLY = "Linear did not answer"
-
-
-def entry(n: int, ticket: str, kind: str, decision: str) -> str:
-    """Return a Decision log entry as Linear stores it."""
-    levels = "confidence n/a · stakes n/a"
-    if kind != "merge approval":
-        levels = "confidence medium · stakes low"
-    return f"* #{n} · 2026-12-16 · {ticket} · {kind} · {decision} · {levels}"
 
 
 @dataclass
@@ -105,11 +98,11 @@ def test_shipped_posts_the_report_and_prints_its_url(shipped: Shipped) -> None:
         (
             f"{HEAD_LINE}\n\n{WHAT}\n\n"
             "## Decisions the agent took\n\n"
-            "- #1 · Read the package version · confidence medium · stakes low\n"
-            "- #3 · Cache the version at start · confidence medium · stakes low\n\n"
+            "- #1 · Read the package version · confidence high · stakes high\n"
+            "- #3 · Cache the version at start · confidence high · stakes high\n\n"
             "## Adjusted criteria\n\n"
             "- #2 · Old: a JSON body. New: plain text. Why: the ADR"
-            " · confidence medium · stakes low\n\n"
+            " · confidence high · stakes high\n\n"
             f"{FOR_YOU}"
         )
     ]
@@ -123,7 +116,7 @@ def test_the_report_lists_only_the_ticket_s_agent_and_criterion_entries(
         entry(1, "ABC-1", "agent", "A plan-wide choice"),
         entry(2, "ABC-8", "agent", "Another ticket's choice"),
         entry(3, KEY, "answer", "The owner's answer"),
-        entry(4, CLI_PROJECT, "merge approval", "m1"),
+        entry(4, CLI_PROJECT, "merge approval", "m1", NO_LEVELS),
         entry(5, "abc-7", "agent", "Name the route /version"),
         entry(6, "ABC-1", "overturned", "#5: the route is /about"),
         entry(7, KEY, "overturned", "#2 was wrong"),
@@ -134,7 +127,7 @@ def test_the_report_lists_only_the_ticket_s_agent_and_criterion_entries(
         (
             f"{HEAD_LINE}\n\n{WHAT}\n\n"
             "## Decisions the agent took\n\n"
-            "- #5 · Name the route /version · confidence medium · stakes low"
+            "- #5 · Name the route /version · confidence high · stakes high"
             " · overturned by #6"
         )
     ]
@@ -157,7 +150,7 @@ def test_without_for_you_the_sections_go_at_the_end(shipped: Shipped) -> None:
         (
             f"{HEAD_LINE}\n\n{WHAT}\n\n"
             "## Adjusted criteria\n\n"
-            "- #1 · Old: 200. New: 204. Why: no body · confidence medium · stakes low"
+            "- #1 · Old: 200. New: 204. Why: no body · confidence high · stakes high"
         )
     ]
 
