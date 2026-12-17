@@ -9,9 +9,7 @@ import pytest
 from tests.skill_text import (
     GLOSSARY,
     SKILLS,
-    SPEC_APPROACH,
     after,
-    build_fix,
     checked_line,
     findings,
     follow_up_review,
@@ -20,7 +18,6 @@ from tests.skill_text import (
     plan_review_step,
     reviewer_task,
     ripple_check,
-    rules_bullet,
     section,
     skill,
 )
@@ -79,26 +76,6 @@ def test_findings_asks_for_one_complete_pass() -> None:
     assert "List what you checked" in text
 
 
-def test_full_review_searches_the_repo_and_lists_the_places() -> None:
-    """Each changed rule, term, format, or value is searched in every kind of place."""
-    text = section(findings(), "Full review")
-    assert "Search the repo for what the spec, the plan, or the PR adds" in text
-    assert "For each rule, term, format, or value" in text
-    for place in (
-        "the glossary",
-        "the ADRs",
-        "the skills",
-        "the code",
-        "the tests",
-        "the docs",
-        "the ticket text",
-        "the other specs",
-    ):
-        assert place in text, place
-    assert "List the places you checked" in text
-    assert "and the places of the repo search" in text
-
-
 def test_full_review_checks_siblings_and_the_places_table() -> None:
     """Each finding is checked in sibling steps, and each Places row is checked."""
     text = section(findings(), "Full review")
@@ -115,15 +92,6 @@ def test_findings_lists_each_changed_file_of_a_pr_in_craft_review() -> None:
         " it in full" in line
     )
     assert "craft:plan" not in line
-
-
-def test_full_review_after_a_spec_approach_escalation() -> None:
-    """`findings.md` **Full review**."""
-    assert (
-        "The first review of a spec, a plan, or a PR is a full review, and so is "
-        f"the first review of a PR after a {SPEC_APPROACH}` comment."
-        in section(findings(), "Full review")
-    )
 
 
 # **Follow-up review** of `findings.md`.
@@ -182,29 +150,7 @@ def test_follow_up_checks_each_finding_the_step_back_lists() -> None:
     )
 
 
-def test_follow_up_review_excepts_the_review_after_the_escalation() -> None:
-    """The first sentence of **Follow-up review**."""
-    assert (
-        follow_up_review()
-        .strip()
-        .startswith(
-            "Each later review of the same spec, plan, or PR, in the same scope, is a "
-            "follow-up review, except the first review of a PR after a "
-            f"{SPEC_APPROACH}` comment."
-        )
-    )
-
-
 # **Ripple check** of `findings.md`.
-
-
-def test_findings_defines_the_ripple_check() -> None:
-    """A fix searches every place that states the changed rule, and fixes them."""
-    text = ripple_check()
-    assert "every place that states it" in text
-    for place in ("the spec", "the other specs", "the skills", "the tests", "docs"):
-        assert place in text
-    assert "in the same fix" in text
 
 
 def test_fix_summary_starts_with_the_step_back_section() -> None:
@@ -254,7 +200,6 @@ def test_build_review_marks_its_checks() -> None:
     [
         ("review", lambda: numbered_step(skill("review"), "Review in a fresh agent.")),
         ("plan", plan_review_step),
-        ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
     ],
 )
 def test_calling_steps_pass_the_follow_up_inputs(
@@ -265,65 +210,18 @@ def test_calling_steps_pass_the_follow_up_inputs(
     assert "fix summaries" in text(), name
 
 
-@pytest.mark.parametrize(
-    ("name", "text"),
-    [
-        ("next", lambda: numbered_step(skill("next"), "Plan-scope review.")),
-    ],
-)
-def test_verdict_templates_carry_the_counts(name: str, text: Callable[[], str]) -> None:
-    """Each `🤖 spec review:` template names the counts."""
-    assert "<n> blocking, <m> non-blocking" in text(), name
-
-
 # The fix steps, and the plan-scope FAIL.
 
 
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("build", lambda: skill("build")),
         ("plan review", plan_review_step),
-        ("rules gate", lambda: rules_bullet("The gate")),
     ],
 )
 def test_fix_steps_run_the_ripple_check(name: str, text: Callable[[], str]) -> None:
     """Every fix step follows the ripple check in `findings.md`."""
     assert "**Ripple check** in `findings.md`" in text(), name
-
-
-def test_build_fixes_review_fails_and_merge_gate_feedback() -> None:
-    """`craft:build` runs the ripple check after a review FAIL and gate feedback."""
-    fix = build_fix()
-    assert "review FAIL" in fix
-    assert "merge gate" in fix
-    assert "PR comment" in fix
-
-
-def test_plan_scope_fail_acts_on_blocking_findings_only() -> None:
-    """Only blocking findings send a ticket back to Todo."""
-    text = numbered_step(skill("next"), "Plan-scope review.")
-    assert "blocking finding" in text
-    assert "A ticket with only non-blocking findings stays" in text
-
-
-def test_rules_one_shot_sends_back_only_blocking_findings() -> None:
-    """Item 4 of One-shot mode in `craft:rules` names blocking findings."""
-    text = numbered_step(skill("rules"), "Plan-scope review.")
-    assert "A blocking finding in a ticket" in text
-
-
-# The gates and the done report.
-
-
-def test_done_report_counts_non_blocking_findings() -> None:
-    """The one-shot done report counts the non-blocking findings per ticket."""
-    report = numbered_step(skill("next"), "Done report.")
-    assert "non-blocking findings" in report
-    assert "per ticket" in report
-
-
-# The Paths table and the split proposal.
 
 
 # The glossary.
@@ -395,13 +293,6 @@ def test_follow_up_review_opens_the_files_the_fix_changed() -> None:
         "In a follow-up review, open in full each file that the fix changed since"
         " the previous review" in reviewer_task()
     )
-
-
-def test_reviewer_task_keeps_the_spec_diff_and_verdict() -> None:
-    """The task still reads the spec and diff, and ends the review."""
-    task = reviewer_task()
-    assert "Read the `## Spec` of the Linear ticket and the PR diff" in task
-    assert task.rstrip().endswith("such as `PASS — 0 blocking, 2 non-blocking`.")
 
 
 def test_reviewer_opens_and_lists_the_file_of_each_cited_test() -> None:

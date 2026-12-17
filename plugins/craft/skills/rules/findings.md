@@ -6,11 +6,11 @@ A finding is one problem that a review reports. It is blocking or non-blocking.
 
 ## Full review
 
-The first review of a spec, a plan, or a PR is a full review, and so is the first review of a PR after a `🤖 build: escalated — spec approach` comment.
+The first review of a plan or a PR is a full review, and so is the first review of a PR after a `🤖 build: escalated — spec approach` comment.
 
 - Make one complete pass. Check each acceptance criterion, each line under **Review focus**, each row of the **Paths** table, each row of the **Places** table, and each changed file or spec section. Do not stop at the first problem.
 - Report all findings at once, in one review. A problem that you see now and hold back costs the ticket a round.
-- Search the repo for what the spec, the plan, or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, and the other specs. Search without case, and for each way the text can say it. List the places you checked.
+- Search the repo for what the spec, the plan, or the PR adds or changes. For each rule, term, format, or value, search the glossary, the ADRs, the skills, the code, the tests, the docs, the ticket text, the other tickets, and the Decision log. Search without case, and for each way the text can say it. List the places you checked.
 - For each finding, check the same pattern in the sibling steps or files that do the same job, and name each place in the same finding.
 - List what you checked: each criterion, each Review focus line, each Paths row, and each Places row, and for a PR each changed file, with the result of each one, and the places of the repo search. For a PR in `craft:review`, list each changed file with whether you read it in full. The owner and the follow-up reviewer then see that the pass was complete.
 
@@ -30,7 +30,7 @@ The first review of a spec, a plan, or a PR is a full review, and so is the firs
 - in the build review only, a project rule change that no acceptance criterion of the ticket asks for: a `spec` finding, as **Project rule change** says;
 - missing or wrong app evidence;
 - for a `ui` ticket, a platform without screenshots, or a difference from the gallery;
-- a change to `design/` that is not a polish fix asked at the merge gate.
+- a change to `design/`.
 
 **Non-blocking**
 
@@ -146,11 +146,11 @@ A finding check rereads each finding of a review at the code before a step acts 
 
 ## Follow-up review
 
-Each later review of the same spec, plan, or PR, in the same scope, is a follow-up review, except the first review of a PR after a `🤖 build: escalated — spec approach` comment. Its inputs are the previous review and the fix summaries since it. It checks:
+Each later review of the same plan or PR, in the same scope, is a follow-up review, except the first review of a PR after a `🤖 build: escalated — spec approach` comment. Its inputs are the previous review and the fix summaries since it. It checks:
 
 - each blocking finding of the previous review, and each item of owner feedback in the fix summaries: fixed or not;
 - the changed text;
-- every place that states a changed rule, name, or value. Search for them yourself, in the spec, the other specs, the skills, the code, the tests, and the docs. The fix summary lists the places that the fix changed, but a place that it missed is what this check is for;
+- every place that states a changed rule, name, or value. Search for them yourself, in the ticket, the other tickets, the skills, the code, the tests, and the docs. The fix summary lists the places that the fix changed, but a place that it missed is what this check is for;
 - each item under **New decisions** in the fix summaries, as a full review would check it;
 - after a step back, each blocking finding and each item of owner feedback that the **Step back** section lists: fixed or not. An older finding that the fix opened again is a blocking finding.
 
@@ -169,7 +169,7 @@ In a build review, a follow-up review lists each earlier blocking finding under 
 Every fix step runs it: a fix after a blocking finding, and a fix after owner feedback at a gate. An item of owner feedback counts as a blocking finding here, and in the follow-up review.
 
 1. Fix each blocking finding and each item of owner feedback. A plan fix also fixes each `fix` finding of the review. A build fix never fixes a non-blocking finding on its own: it fixes one only when the owner turns it into feedback.
-2. For each rule, name, or value that the fix changes, search every place that states it: the spec, the other specs, the skills, the code, the tests, and the docs. Search without case, and for each way the text can say it. Change each place in the same fix.
+2. For each rule, name, or value that the fix changes, search every place that states it: the ticket, the other tickets, the skills, the code, the tests, and the docs. Search without case, and for each way the text can say it. Change each place in the same fix.
 3. In a plan fix, for each new decision that the fix adds, list the new states and edge cases that it creates. Name each one in the plan document, under **Decisions** or **Out of scope**, or as an acceptance criterion of the ticket it concerns.
 4. Post a fix summary: each blocking finding and each item of owner feedback, as fixed, or as disputed, with a reason; and every place that the fix changed. Number each item of owner feedback from 1. A build fix or a plan fix posts it as a PR comment. A plan fix summary also has a **New decisions** list. After a step back, the fix summary starts with a **Step back** section: the line `**Step back:** kept — <why>` or `**Step back:** changed — <what changed and why>`, then each blocking finding and each item of owner feedback so far, grouped by cause, with the link of its review.
 
@@ -179,16 +179,16 @@ The follow-up reviewer reads the fix summary, but searches the changed rules its
 
 ## Step back
 
-A fix after the third failed review of the same spec, plan, or PR, and after each failed review after it, steps back before the ripple check. A failed review is a build review in `craft:review` or a plan review in `craft:plan` that ends in FAIL and counts as a failed attempt. For the build review, that is the posted review after the finding check. CI, the app driver, and a failed merge give failed attempts, but no failed reviews.
+A fix after the third failed review of the same plan or PR, and after each failed review after it, steps back before the ripple check. A failed review is a build review in `craft:review` or a plan review in `craft:plan` that ends in FAIL and counts as a failed attempt. For the build review, that is the posted review after the finding check. CI and the app driver give failed attempts, but no failed reviews.
 
-Count the FAIL verdict lines of the reviews of this spec, plan, or PR that count in the retry count. After a `🤖 build: escalated — spec approach` comment, count only after it. In one-shot mode, for a spec and a build alike, count after the latest `🤖 resume:` comment.
+Count the FAIL verdict lines of the reviews of this plan or PR that count in the retry count. After a `🤖 build: escalated — spec approach` comment, count only after it. Count only after the latest `🤖 resume:` comment too.
 
-1. List every blocking finding and every item of owner feedback of every review of this spec, plan, or PR so far.
+1. List every blocking finding and every item of owner feedback of every review of this plan or PR so far.
 2. Name their common cause: the class of problem, and the part of the approach that let it in, or say that they have none.
-3. Decide: keep the approach, or change it. A changed approach stays inside the spec for a build, and inside the owner's decisions and the plan for a spec or a plan.
+3. Decide: keep the approach, or change it. A changed approach stays inside the ticket's acceptance criteria and Decision log entries for a build, and inside the owner's decisions and the plan for a plan.
 4. Fix as **Ripple check** says.
 
-When a build step back finds that the spec causes the findings, such as a spec that cannot be met without breaking a rule, or two criteria that contradict each other, the build does not fix, and escalates as **Fix** in `craft:build` says. When a plan step back would change a decision of the owner, ask it as a numbered question in the one question message, and keep the decision until the answer.
+When a build step back finds that the ticket causes the findings, such as criteria that cannot be met without breaking a rule, or two criteria that contradict each other, the build does not fix, and escalates as **Fix** in `craft:build` says. When a plan step back would change a decision of the owner, ask it as a numbered question in the one question message, and keep the decision until the answer.
 
 A step back adds no failed attempt and saves none: the fifth failed attempt escalates by Retries in `craft:rules`.
 
@@ -196,10 +196,6 @@ A step back adds no failed attempt and saves none: the fifth failed attempt esca
 
 The plan gate lists each `ask` and `decide` finding and each `fix` finding of the latest review as a numbered question in its one question message, each with its recommended answer. As **Follow-up review** says, the latest review holds the open findings of the whole gate cycle. A bare "approve" takes each recommended answer.
 
-At the merge gate, the gate lists the posted review's `**Non-blocking:**` line and **Dropped findings**: each finding that the finding check dropped, with its reason. The owner can turn an entry of the line, or a dropped finding, into feedback, which the build fixes. For an entry, the fix summary names its `#<n>`, and `craft:merge` marks it `fixed` after the merge.
+The plan gate also lists each step back since the previous gate, one line each: `Step back after review <n>: kept — <why>` or `changed — <why>`, with the link of the fix summary.
 
-A list with no findings says `**Non-blocking:** none` or `**Dropped findings:** none`, or is left out.
-
-Each gate also lists each step back since the previous gate, and the merge gate each step back of the PR, one line each: `Step back after review <n>: kept — <why>` or `changed — <why>`, with the link of the fix summary.
-
-In one-shot mode there is no gate. The non-blocking findings are in the Findings log, and the sweep decides on them.
+A ticket run has no gate. Its non-blocking findings are in the Findings log, and the sweep decides on them.

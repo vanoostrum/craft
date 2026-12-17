@@ -83,26 +83,6 @@ def test_plan_starts_an_environment_plan_with_a_skeleton() -> None:
         assert skeleton in numbered_step(text, "Review in a fresh agent.")
 
 
-def test_the_walking_skeleton_proves_its_own_values() -> None:
-    """The ticket that fills a `none yet` value uses it for its own checks."""
-    rules = skill("rules")
-    assert "`none yet`" in rules
-    assert "its own branch" in rules
-    assert "its own branch" in numbered_step(skill("merge"), "Check CI.")
-
-
-def test_merging_the_walking_skeleton_plans_the_product() -> None:
-    """The product brief gets its plan once the dev environment works."""
-    merge = numbered_step(skill("merge"), "Next.")
-    assert "walking skeleton" in merge
-    assert "Product brief" in merge
-
-
-def test_v1_offers_the_deploy_setup() -> None:
-    """The milestone checkpoint offers `craft:setup deploy` at v1."""
-    assert "craft:setup deploy" in section(skill("next"), "Milestone checkpoint")
-
-
 def test_setup_offers_only_a_note_at_approval() -> None:
     """The environment plan runs gated, so setup asks only for a note."""
     approval = section(skill("setup"), "Approval")

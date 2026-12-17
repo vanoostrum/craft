@@ -182,16 +182,6 @@ def test_no_step_reads_a_plan_from_the_plan_ticket() -> None:
         assert "## Plan`" not in path.read_text(encoding="utf-8"), path
 
 
-def test_several_plans_share_one_linear_project() -> None:
-    """Several plans share one Linear project, and old projects get the key."""
-    nxt = skill("next")
-    assert "ticket's plan document" in nxt
-    assert "For each open plan ticket" in nxt
-    assert "`<plan name>: <milestone>`" in skill("plan")
-    assert "no `Linear project` key" in skill("rules")
-    assert "Upgrade to 2.3" in README.read_text(encoding="utf-8")
-
-
 def test_a_step_refuses_a_ticket_of_another_project() -> None:
     """In a shared team, a step checks the ticket's Linear project first."""
     rule = rules_bullet("One project's tickets")

@@ -48,10 +48,9 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 
 ## Who changes the gallery
 
-- `craft:design` adds and changes pages, with the owner, before the spec gate.
-- `craft:build` does not change the gallery, except for polish fixes asked at the merge gate. A polish fix changes the code and the gallery in the same PR.
+- `craft:design` adds and changes pages, with the owner, before the plan gate.
+- `craft:build` does not change the gallery.
 - Feedback that changes the design, not only polishes it, goes back to `craft:design`.
-- The replan check in `craft:next` marks the pages of later tickets stale when a decision changes their screen. `craft:design` redraws a stale page when its ticket is grilled.
 
 ## Rollout stages
 

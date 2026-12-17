@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Spec, build, and the fresh reviewer read the three layers of engineering rules."""
+"""The three layers of engineering rules, and the fresh reviewer that reads them."""
 
 import re
 from pathlib import Path
@@ -152,18 +152,6 @@ def test_rules_table_lists_the_rule_files() -> None:
     assert table_row(text, "`profiles/`")
 
 
-# Criterion 5: spec and build read the rules first.
-
-
-# Criterion 6: the grill raises each conflict with a rule.
-
-
-# Criterion 7: Domain docs hold project rules, and build writes them.
-
-
-# Criterion 8: the one-shot scout and writer read the rules.
-
-
 # Criterion 9 and Review focus 4 and 5: the fresh reviewer.
 
 
@@ -183,24 +171,6 @@ def test_reviewer_reads_each_rule_file_and_blocks_on_a_break() -> None:
         "Report each break of a rule as the `rule` bullet of `## Build review` says."
         in task
     )
-
-
-def test_review_names_each_skip_in_its_step_comment() -> None:
-    """A skipped rule file shows on every path: gate, one-shot, and FAIL."""
-    paths = item(skill("review"), "Copy the base rules.")
-    assert "name each skip in the step comment" in paths
-    assert "**Skips** in `craft:rules`" in paths
-    assert "and also `no CLAUDE.md` when the script prints it" in paths
-    for comment in (
-        "`🤖 Gate: merge`",
-        "`🤖 review: success`",
-        "review comment on the PR",
-    ):
-        assert comment in paths
-    assert "gate comment" not in paths
-
-
-# Criterion 10: the blocking list.
 
 
 # Criterion 11: the test seam rule in `CLAUDE.md`.

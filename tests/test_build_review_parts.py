@@ -15,10 +15,8 @@ from tests.skill_text import (
     follow_up_review,
     glossary_row,
     layout,
-    numbered_step,
     plan_review_step,
     reviewer_task,
-    skill,
 )
 
 LABELS = ("`spec`", "`rule`", "`lens`", "`lesson`")
@@ -50,9 +48,6 @@ def test_spec_and_plan_review_tasks_name_no_labels(
     for label in LABELS:
         assert label not in body, name
     assert "Technical part" not in body, name
-
-
-# Criterion 2: the labels and their severity.
 
 
 # Criterion 3: `rule` findings and new duplicates.
@@ -116,12 +111,6 @@ def test_blocking_list_has_build_review_rule_findings() -> None:
     assert len(lines) == BLOCKING_RULE_LINES
 
 
-# Criterion 12: follow-up review.
-
-
-# Criterion 10: the merge gate.
-
-
 # Criteria 8 and 9: the reviewer task.
 
 
@@ -160,20 +149,6 @@ def test_reviewer_reports_a_test_seam_break_as_a_rule_finding() -> None:
         "A test that breaks the test seam rule, such as a test below the seam that "
         "only repeats a test at the seam, is a `rule` finding." in rule
     )
-
-
-# Criterion 11: the done report.
-
-
-def test_done_report_lists_lens_findings_per_ticket() -> None:
-    """The one-shot done report lists each `lens` finding of each ticket."""
-    report = numbered_step(skill("next"), "Done report.")
-    assert (
-        "each `lens` finding of each ticket's latest build review, one line each with "
-        "its smell or principle and a link to the review, without the `gone` findings "
-        "and the findings in **Dropped**" in report
-    )
-    assert "non-blocking findings per ticket" in report
 
 
 # Domain docs.

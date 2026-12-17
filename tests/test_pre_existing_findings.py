@@ -1,9 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
 """CRAFT-127: a build review files a pre-existing bug as a cleanup ticket.
 
-The label `pre-existing` in `findings.md`, the filing step in `craft:review`,
-the copy forward, the merge gate, the fix, the merge, the done report, the
-audit, the glossary, ADR 0012, and the reviewer case format.
+The label `pre-existing` in `findings.md`, the reviewer task in `craft:review`,
+the audit, the glossary, and ADR 0012.
 """
 
 from tests.skill_text import (
@@ -15,11 +14,9 @@ from tests.skill_text import (
     glossary_row,
     item,
     load_script,
-    numbered_step,
     review_rubric,
     reviewer_task,
     section,
-    skill,
     subsection,
     table_row,
     unjudged,
@@ -166,30 +163,6 @@ def test_the_reviewer_task_blocks_only_on_bugs_the_pr_adds_or_reaches() -> None:
         "Report every finding at once, blocking or non-blocking, as `findings.md` says."
         in reviewer_task()
     )
-
-
-# Criteria 4 to 7: the filing step.
-
-
-# Criterion 8: the follow-up review.
-
-
-# Criterion 9: the merge gate.
-
-
-# Criterion 10: the fix and the merge.
-
-
-# Criterion 11: the done report.
-
-
-def test_the_done_report_lists_pre_existing_findings() -> None:
-    """Decision 14."""
-    assert (
-        "- each `pre-existing` finding of each ticket's latest build review, one "
-        "line each with its ticket and a link to the review, without the `gone` "
-        "findings and the findings in **Dropped**;"
-    ) in numbered_step(skill("next"), "Done report.")
 
 
 # Criterion 12: the rubric and the audit step.

@@ -39,22 +39,20 @@ Approval applies only to that specific cluster. Do not reuse earlier approval.
 
 ## In a craft step
 
-Craft runs without the owner between the gates, so a question stalls the
-ticket. Inside a `craft:*` step:
+A ticket run works without the owner, so a question stalls the ticket.
+Inside a `craft:*` step:
 
 * Never create a cluster. Do not ask for one either: use the parent agent or
   one focused helper, and go on.
 * The single-purpose subagents that the craft steps name (verify, app driver,
-  CI polling, fresh reviewer, finding checker, replan check, audit judge) are
-  not a cluster. Each one has its own goal.
+  CI polling, fresh reviewer, finding checker, audit judge) are not a
+  cluster. Each one has its own goal.
 * The codebase review, `craft:review scope=codebase`, runs outside the ticket
   flow, and the owner starts it. When the owner's start message asks for more
   than one reviewer at a time, ask for that cluster as **Non-negotiables**
   says.
-* In a grill, look up facts with one sub-agent at a time, not one per fact
-  in parallel.
 * If a cluster would clearly change the result, say so in the step's Linear
-  comment, so the owner can ask for it at the next gate.
+  comment, so the owner sees it.
 
 ## Writing
 
@@ -84,14 +82,3 @@ stop exploring once the implementation is clear.
 
 Do not reduce verification quality to save tokens. Prefer concrete checks and
 runtime evidence over additional model opinions.
-
-## Examples
-
-If one explorer can trace an unclear runtime path, use one.
-
-If Poteto wants 3 architecture candidates:
-
-> This would benefit from 3 architecture agents comparing the viable designs.
-> That will increase token usage. Approve the 3-agent panel?
-
-If approval is declined, continue with the parent agent or one focused helper.

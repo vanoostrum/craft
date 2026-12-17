@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """Read a Claude Code transcript: its lines, typed commands, and step calls.
 
-The three hooks read the transcript only through this module, so a change of
+The hooks read the transcript only through this module, so a change of
 the transcript format needs one fix. A transcript is a JSONL file. A broken
 line, a line that is not an object, and a content block that is not an object
 are skipped.
@@ -20,14 +20,15 @@ from pathlib import Path
 from typing import Any
 
 SPEC_STEP = "craft:spec"
-BUILD_STEPS = ("craft:build", "craft:review", "craft:merge")
 STEPS = (
     "craft:brainstorm",
     "craft:setup",
     "craft:plan",
     SPEC_STEP,
     "craft:design",
-    *BUILD_STEPS,
+    "craft:build",
+    "craft:review",
+    "craft:merge",
     "craft:next",
 )
 SLASH_COMMAND = re.compile(

@@ -5,7 +5,7 @@ import pytest
 
 from tests.skill_text import rules_bullet, skill
 
-GATE_STEPS = ["plan", "review"]
+GATE_STEPS = ["plan"]
 
 
 def test_gate_rule_accepts_a_thumbs_up() -> None:

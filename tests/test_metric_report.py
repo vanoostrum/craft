@@ -1,9 +1,8 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""The build puts the metric report in the PR body, and the review judges it."""
+"""The metric report: its two forms, and how the build review judges it."""
 
 from tests.skill_text import (
     EVALS,
-    build_fix,
     build_review,
     bullet,
     engineering_rules,
@@ -12,14 +11,11 @@ from tests.skill_text import (
     in_order,
     item,
     layout,
-    numbered_step,
     reviewer_task,
     section,
-    skill,
 )
 
 CASE = "review-flags-metric-over-threshold"
-NONE_SECTION = "None: the verify skill prints no metric report."
 
 
 def metric_report() -> str:
@@ -102,58 +98,6 @@ def test_project_rules_may_set_thresholds() -> None:
     text = item(engineering_rules(), "`docs/engineering.md` format.")
     assert "an optional `## Metrics` table `| Metric | Threshold |`" in text
     assert in_order(text, ["`## Metrics`", "`## In CLAUDE.md`"])
-
-
-# Criterion 7 and Review focus 1: the build.
-
-
-def test_verify_subagent_returns_the_report() -> None:
-    """The verify run of step 4 returns the metric report with its pass or fail."""
-    text = numbered_step(skill("build"), "Per task in the plan:")
-    assert "returns the metric report text" in text
-
-
-def test_pr_body_has_the_metrics_section() -> None:
-    """Step 7 puts the report, or `None: ...`, in `## Metrics` of the PR body."""
-    text = numbered_step(skill("build"), "Open the PR")
-    assert "a `## Metrics` section" in text
-    assert NONE_SECTION in text
-
-
-def test_metrics_section_comes_from_the_committed_head() -> None:
-    """The report comes from a verify run on the committed head."""
-    text = numbered_step(skill("build"), "Open the PR")
-    assert "from a verify run on the committed head, with nothing uncommitted" in text
-    assert "its `Head:` is the commit that the push makes the PR head" in text
-
-
-def test_each_head_change_runs_verify_and_patches_the_section() -> None:
-    """Steps 5 and 8 and **Fix** run verify, then PATCH the section."""
-    text = numbered_step(skill("build"), "Open the PR")
-    assert "in step 5, step 8, and **Fix**" in text
-    assert "first runs the verify skill on the new head" in text
-    assert "`PATCH repos/<repo>/pulls/<number>`" in text
-
-
-def test_long_metrics_section_keeps_the_changed_rows() -> None:
-    """Above 50,000 characters, only changed rows stay; else the ticket holds it."""
-    text = numbered_step(skill("build"), "Open the PR")
-    assert "50,000 characters" in text
-    assert "only the rows where the head value differs from the base" in text
-    assert "how many rows it left out" in text
-    assert "attaches the full report to the Linear ticket" in text
-
-
-def test_ci_fix_runs_verify_before_the_push() -> None:
-    """Step 8 runs the verify skill on the fix, and pushes only when it is green."""
-    text = numbered_step(skill("build"), "Wait for CI")
-    assert "run the verify skill on the fixed head" in text
-    assert "push only when it is green" in text
-
-
-def test_fix_updates_the_metrics_section() -> None:
-    """**Fix** names the `## Metrics` update of step 7."""
-    assert "`## Metrics`" in build_fix()
 
 
 # Criterion 8 and Review focus 1, 2, 3, and 5: the findings.

@@ -9,14 +9,14 @@ argument-hint: "[dev|deploy] [<product brief or link>] [note=<text, file, or lin
 
 Load the `craft:rules` skill first, and follow it. Then load `craft:bstack` with the Skill tool, before any pstack skill.
 
-This step works out with the owner where the project runs, and writes it into a brief. `craft:plan` turns the brief into tickets, and the tickets go through spec, build, review, and merge like any other. This step does not build the environment, and it does not commit to the repo.
+This step works out with the owner where the project runs, and writes it into a brief. `craft:plan` turns the brief into tickets, and a ticket run builds, reviews, and merges each ticket like any other. This step does not build the environment, and it does not commit to the repo.
 
 It has two modes:
 
 | Mode | When | Covers | Brief |
 |---|---|---|---|
 | `dev` (default) | At the start of a new project, after `craft:brainstorm`, or to bring an existing project into craft. | Running locally, on cloud agents, and in CI, and the craft wiring: the values of `.claude/craft.md`, the stack profiles and first project rules, the required checks, the verify skill, and the app driver skill. | `Brief: Dev environment` |
-| `deploy` | When the owner wants real users on the app: by default when the milestone checkpoint in `craft:next` finishes the milestone that the owner calls v1. | Staging, production, and how a change gets from one to the other. | `Brief: Staging and production` |
+| `deploy` | When the owner asks for it, once the app should reach real users. | Staging, production, and how a change gets from one to the other. | `Brief: Staging and production` |
 
 The brief is a snapshot, as in `craft:brainstorm`. After the plan gate, the ADRs, the code, `.claude/craft.md`, and the tickets are the truth.
 
@@ -71,7 +71,7 @@ Next to this skill, in its base directory:
    - **Constraints:** hard values, word for word as the owner gave them, such as versions, regions, plan limits, and budgets.
    - **Decisions:** each decision from the conversation, one line each. Mark the ones you took yourself `(agent)`. Mark the lasting ones `(ADR)`: `craft:plan` writes them to `docs/adr/`.
    - **Owner checklist:** from step 5, under its three headings.
-   - **Product brief:** only for `dev`. The link to the product brief, if there is one. `craft:merge` starts its plan when the walking skeleton is merged.
+   - **Product brief:** only for `dev`. The link to the product brief, if there is one. The walking skeleton's ticket run starts its plan after its merge.
    - **Later:** for `dev`, what the deploy will need that the dev setup must not block. For `deploy`, what waits for more users or a bigger plan.
    - **Open for the plan:** what the plan must still settle.
    - **Steering:** the `note=` arguments, if any.
