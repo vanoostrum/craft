@@ -4,8 +4,12 @@
 Each entry is one bullet `- #<n> · <date> · ...`, in the formats of
 `docs/adr/0020`. A write reads the log right before it and again after it, and
 when its entry is missing or another entry has its number, it renumbers and
-writes again, up to REWRITES times. A status change checks its entry the same
-way.
+writes again, up to REWRITES times. A change of a Findings log entry, its
+status or its fix key, checks the entry the same way.
+
+A Findings log entry ends with `fix <KEY>`, the key of its fix ticket, or
+`fix none`. An entry written before that field reads as `fix none`, and the
+CLI writes the field when it changes the entry.
 
 Linear rewrites Markdown when it stores a document: it turns a URL or a file
 name such as `a.py` into a link, escapes some characters, turns `_x_` into
@@ -37,6 +41,8 @@ MERGE_APPROVAL = "merge approval"
 NOT_APPLICABLE = "n/a"
 STATUSES = ("open", "fixed", "dropped")
 OPEN = "open"
+# The value of a field that holds no key, such as `fix none`.
+NONE = "none"
 LOG_QUERY = (
     "query Log($team: String!, $project: String!, $title: String!) { "
     "projects(first: 5, filter: { name: { eq: $project }, "
@@ -60,6 +66,9 @@ class Log:
     fields: tuple[str, ...]
     # A field written with a word before its value, such as `confidence high`.
     prefixes: tuple[tuple[str, str], ...] = ()
+    # A last field that a line written before it lacks. It reads as None, as
+    # its value `none` does.
+    late: str | None = None
 
     def parse(self, line: str) -> Entry | None:
         """Return the entry of a line with named fields, or None for another line."""
@@ -67,6 +76,8 @@ class Log:
         if match is None:
             return None
         parts = [plain(part) for part in match.group(2).split(SEP)]
+        if self.late is not None and len(parts) == len(self.fields):
+            parts.append(self.prefix(self.late) + NONE)
         if len(parts) != 1 + len(self.fields):
             return None
         entry: Entry = {"n": int(match.group(1)), "date": parts[0]}
@@ -75,12 +86,17 @@ class Log:
             if not entry[field].startswith(prefix):
                 return None
             entry[field] = entry[field].removeprefix(prefix)
+        if self.late is not None and entry[self.late] == NONE:
+            entry[self.late] = None
         return entry
+
+    def prefix(self, field: str) -> str:
+        """Return the word written before a field's value, or nothing."""
+        return dict(self.prefixes).get(field, "")
 
     def text(self, entry: Entry) -> str:
         """Return an entry's text after its number, as it is written."""
-        prefixes = dict(self.prefixes)
-        parts = [prefixes.get(f, "") + entry[f] for f in self.fields]
+        parts = [self.prefix(f) + (entry.get(f) or NONE) for f in self.fields]
         return SEP.join([str(entry["date"]), *parts])
 
 
@@ -89,7 +105,12 @@ DECISION = Log(
     ("ticket", "kind", "decision", "confidence", "stakes"),
     (("confidence", "confidence "), ("stakes", "stakes ")),
 )
-FINDING = Log("Findings log", ("source", "status", "label", "what"))
+FINDING = Log(
+    "Findings log",
+    ("source", "status", "label", "what", "fix"),
+    (("fix", "fix "),),
+    late="fix",
+)
 LOGS = {"decision": DECISION, "finding": FINDING}
 
 
@@ -253,16 +274,36 @@ def finding(lines: list[str], n: int) -> tuple[int, Entry]:
     raise LogError(message)
 
 
-def set_status(where: tuple[str, str], n: int, status: str) -> None:
-    """Rewrite the status of Findings log entry `#<n>`, and check it holds."""
-    for _ in range(1 + REWRITES):
+def change(
+    where: tuple[str, str],
+    n: int,
+    values: dict[str, str],
+    check: Callable[[Entry], None] | None = None,
+) -> None:
+    """Rewrite fields of Findings log entry `#<n>`, and check that they hold.
+
+    `check` sees the entry before the first write, and raises LogError to
+    refuse it.
+    """
+    for attempt in range(1 + REWRITES):
         document = find(*where, FINDING)
         lines = list(document.lines)
         index, entry = finding(lines, n)
+        if attempt == 0 and check is not None:
+            check(entry)
         bullet = lines[index][: lines[index].index("#")]
-        lines[index] = f"{bullet}#{n}{SEP}{FINDING.text({**entry, 'status': status})}"
+        lines[index] = f"{bullet}#{n}{SEP}{FINDING.text({**entry, **values})}"
         save(document, FINDING, lines)
-        if finding(find(*where, FINDING).lines, n)[1]["status"] == status:
+        held = finding(find(*where, FINDING).lines, n)[1]
+        if all(held[k] == v for k, v in values.items()):
             return
-    message = f"{FINDING.title}: entry #{n} does not hold status {status}"
+    wanted = ", ".join(f"{k} {v}" for k, v in values.items())
+    message = f"{FINDING.title}: entry #{n} does not hold {wanted}"
     raise LogError(message)
+
+
+def approvals(where: tuple[str, str]) -> list[Entry]:
+    """Return the merge approval entries that no later `overturned` entry names."""
+    held = read(*where, DECISION)
+    revoked = overturned_by(held)
+    return [e for e in held if e["kind"] == MERGE_APPROVAL and e["n"] not in revoked]

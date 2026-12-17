@@ -176,7 +176,7 @@ def test_finding_creates_the_log_with_an_open_entry(
     result = run_craft(url, *FIND, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #1\n"
-    line = f"- #1 · {TODAY} · PR 12 · open · lens · Dup in a.py"
+    line = f"- #1 · {TODAY} · PR 12 · open · lens · Dup in a.py · fix none"
     assert log(fake, "Findings log") == FakeLinear.stored(line)
 
 
@@ -190,7 +190,10 @@ def test_a_status_change_keeps_every_other_line(
     result = run_craft(url, *args, cwd=craft_checkout)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "Findings log #2: fixed\n"
-    expected = FINDINGS.replace("review · open ·", "review · fixed ·").rstrip("\n")
+    expected = FINDINGS.replace(
+        "review · open · rule candidate · Name the helper",
+        "review · fixed · rule candidate · Name the helper · fix none",
+    ).rstrip("\n")
     assert log(fake, "Findings log") == FakeLinear.stored(expected)
 
 
@@ -309,6 +312,7 @@ def test_read_skips_other_lines_and_filters_findings(
             "status": "open",
             "label": "lens",
             "what": "Long function in b.py",
+            "fix": None,
         }
     ]
     assert read_log(url, craft_checkout, "finding", "--status", "fixed") == []
@@ -449,7 +453,7 @@ def test_a_status_change_keeps_a_link_that_the_writer_typed(
         url, "log", "finding", "--entry", "1", "--status", "fixed", cwd=craft_checkout
     )
     assert result.returncode == 0, result.stderr
-    line = f"- #1 · {TODAY} · PR 12 · fixed · lens · {TYPED_LINK}"
+    line = f"- #1 · {TODAY} · PR 12 · fixed · lens · {TYPED_LINK} · fix none"
     assert log(fake, "Findings log") == FakeLinear.stored(line)
     held = read_log(url, craft_checkout, "finding", "--status", "fixed")
     assert [e["what"] for e in held] == [TYPED_LINK]
@@ -463,3 +467,172 @@ def test_a_backslash_in_a_field_reads_back(craft_checkout: Path, board: Board) -
     assert [e["what"] for e in read_log(url, craft_checkout, "finding")] == [
         BACKSLASHES
     ]
+
+
+# A log with both forms: old 4-field entries, new entries with a fix field,
+# and a `<what>` that ends with a key, which is no fix field.
+BOTH_FORMS = """# Findings log
+
+* #1 · 2026-12-01 · PR 3 · open · lens · Long function in b.py
+* #2 · 2026-12-02 · PR 4 · open · spec · Rename it · fix ABC-9
+* #3 · 2026-12-03 · PR 5 · open · lens · Same as fix ABC-9
+* #4 · 2026-12-04 · PR 6 · fixed · lens · Done before · fix none
+* #5 · 2026-12-05 · PR 7 · open · lens · Another place · fix none
+"""
+
+
+def fix(entry: str, key: str, *more: str) -> tuple[str, ...]:
+    """Return the arguments of `craft log finding --entry <n> --fix <key>`."""
+    return ("log", "finding", "--entry", entry, "--fix", key, *more)
+
+
+@pytest.fixture
+def fix_board(board: Board) -> Board:
+    """Return a board with the Findings log of both forms, and fix tickets.
+
+    `ABC-9` and `ABC-10` are in the config's project, `ABC-11` in `Craft`, and
+    `ABC-12` in another project.
+    """
+    fake, url = board
+    fake.team("ABC")["projects"].append("Craft")
+    fake.add_document("Findings log", BOTH_FORMS, CLI_PROJECT, OLD)
+    for key, project in (
+        ("ABC-9", CLI_PROJECT),
+        ("ABC-10", CLI_PROJECT),
+        ("ABC-11", "Craft"),
+        ("ABC-12", "Other app"),
+    ):
+        fake.add_issue(key, f"Fix {key}", state="Backlog", project=project)
+    return fake, url
+
+
+def test_read_gives_the_fix_of_both_forms(craft_checkout: Path, fix_board: Board) -> None:
+    """An old entry and `fix none` read as `null`; a key in `<what>` is no fix."""
+    _, url = fix_board
+    held = read_log(url, craft_checkout, "finding")
+    assert [(e["n"], e["fix"]) for e in held] == [
+        (1, None),
+        (2, "ABC-9"),
+        (3, None),
+        (4, None),
+        (5, None),
+    ]
+    assert held[2]["what"] == "Same as fix ABC-9"
+
+
+def test_read_filters_by_fix(craft_checkout: Path, fix_board: Board) -> None:
+    """`--fix <KEY>` gives only the entries that hold that key."""
+    _, url = fix_board
+    held = read_log(url, craft_checkout, "finding", "--fix", "ABC-9")
+    assert [e["n"] for e in held] == [2]
+
+
+def test_a_status_change_of_an_old_entry_writes_the_new_form(
+    craft_checkout: Path, fix_board: Board
+) -> None:
+    """`--entry` finds an old entry; the rewrite adds `fix none`."""
+    fake, url = fix_board
+    args = ("log", "finding", "--entry", "1", "--status", "dropped")
+    result = run_craft(url, *args, cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    line = "* #1 · 2026-12-01 · PR 3 · dropped · lens · Long function in b.py · fix none"
+    assert FakeLinear.stored(line) in log(fake, "Findings log").splitlines()
+
+
+@pytest.mark.parametrize(
+    ("entry", "key", "more", "status"),
+    [
+        ("1", "ABC-10", (), "open"),
+        ("5", "ABC-11", (), "open"),
+        ("3", "ABC-10", ("--status", "fixed"), "fixed"),
+    ],
+    ids=["old entry", "craft project", "with a status"],
+)
+def test_fix_writes_the_key(  # noqa: PLR0913 - the fixtures and the case.
+    craft_checkout: Path,
+    fix_board: Board,
+    entry: str,
+    key: str,
+    more: tuple[str, ...],
+    status: str,
+) -> None:
+    """`--fix` writes the key into an `open` entry, with or without `--status`."""
+    fake, url = fix_board
+    result = run_craft(url, *fix(entry, key, *more), cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    held = read_log(url, craft_checkout, "finding", "--fix", key)
+    assert [(e["n"], e["status"]) for e in held] == [(int(entry), status)]
+    assert log(fake, "Findings log").count(f"fix {key}") == 1
+
+
+def test_the_same_key_again_changes_nothing(
+    craft_checkout: Path, fix_board: Board
+) -> None:
+    """`--fix` with the key the entry already holds exits 0 with no write."""
+    fake, url = fix_board
+    result = run_craft(url, *fix("2", "ABC-9"), cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert writes(fake) == []
+    assert log(fake, "Findings log") == BOTH_FORMS
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        (fix("1", "ABC-99"), "Entity not found"),
+        (fix("1", "ABC-12"), "Other app"),
+        (fix("4", "ABC-9"), "not open"),
+        (fix("2", "ABC-10"), "ABC-9"),
+        (fix("9", "ABC-9"), "no entry #9"),
+        (fix("1", "ABC-9", "--status", "done"), "--status"),
+        (fix("1", "ABC-9", "--what", "x"), "--entry"),
+    ],
+    ids=[
+        "unknown key",
+        "other project",
+        "entry not open",
+        "another fix key",
+        "missing entry",
+        "invalid status",
+        "both modes",
+    ],
+)
+def test_fix_refuses(
+    craft_checkout: Path, fix_board: Board, args: tuple[str, ...], error: str
+) -> None:
+    """A refused `--fix` exits 1 with its reason, and changes nothing."""
+    fake, url = fix_board
+    result = run_craft(url, *args, cwd=craft_checkout)
+    assert result.returncode == 1
+    assert error in result.stderr
+    assert writes(fake) == []
+    assert log(fake, "Findings log") == BOTH_FORMS
+
+
+def undo_fix(times: int) -> Callable[[Json], None]:
+    """Return a hook that takes the key `ABC-10` out again, `times` times."""
+    left = [times]
+
+    def hook(document: Json) -> None:
+        if left[0] > 0:
+            left[0] -= 1
+            document["content"] = document["content"].replace("fix ABC-10", "fix none")
+
+    return hook
+
+
+@pytest.mark.parametrize(
+    ("undone", "code", "count"), [(1, 0, 2), (1 + REWRITES, 1, 1 + REWRITES)]
+)
+def test_a_fix_is_checked_and_rewritten(  # noqa: PLR0913 - the fixtures and the case.
+    craft_checkout: Path, fix_board: Board, undone: int, code: int, count: int
+) -> None:
+    """A fix key that another writer took out is written again, up to 3 times."""
+    fake, url = fix_board
+    fake.after_document_write.append(undo_fix(undone))
+    result = run_craft(url, *fix("5", "ABC-10"), cwd=craft_checkout)
+    assert result.returncode == code
+    assert len(writes(fake)) == count
+    if code:
+        assert "#5" in result.stderr
+        assert "ABC-10" in result.stderr
