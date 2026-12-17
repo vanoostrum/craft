@@ -51,9 +51,9 @@ TICKET_BODY = (
     "## Intent\n\nThe owner sees the version.\n\n"
     "## Acceptance criteria\n\n1. Asking for the version returns it.\n"
 )
-# The levels of a Decision log entry: those of a decision, and of a merge approval.
 # When the logs that a test adds to the fake Linear were created.
 OLD = "2026-12-01T00:00:00Z"
+# The levels of a Decision log entry: those of a decision, and of a merge approval.
 HIGH = "confidence high · stakes high"
 NO_LEVELS = "confidence n/a · stakes n/a"
 CLI_CONFIG = f"""# Craft config
@@ -166,11 +166,9 @@ def run_craft(
     return run_python(CRAFT_CLI, *args, cwd=cwd, env=env, input=input)
 
 
-def read_log(
-    url: str, checkout: Path, *args: str, gh: Mapping[str, str] | None = None
-) -> list[dict[str, Any]]:
+def read_log(url: str, checkout: Path, *args: str) -> list[dict[str, Any]]:
     """Run `craft log read` with `args` in `checkout`, and return its JSON."""
-    result = run_craft(url, "log", "read", *args, cwd=checkout, gh=gh)
+    result = run_craft(url, "log", "read", *args, cwd=checkout)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
