@@ -16,7 +16,7 @@ Craft takes a Linear ticket from plan to merge for the owner. The owner approves
 | the owner | The human who owns the project. |
 | gate | A point where work stops for the owner's approval: the plan gate. |
 | retry | Another try after a step fails. |
-| note | A `note=` argument on a ticket. |
+| note | A standing note: a bullet under `## Standing notes` in `.claude/craft.md`, for every ticket. |
 
 ## Files of the project and of craft
 
@@ -38,7 +38,7 @@ A project set up before craft 2.3 has no `Linear project` key. Before any step r
 
 A key with the value `none yet` waits for the ticket that creates it, such as the walking skeleton from a `Brief: Dev environment`. That ticket reads the new values from its own branch, and its own build, review, and merge use them: it proves its verify skill, its app driver skill, and its checks on its own PR. Any other step that needs a `none yet` value skips that work and says so in its step comment.
 
-Its `## Standing notes` section holds notes for every ticket. Follow them as if each ticket had them under `## Steering`.
+Its `## Standing notes` section holds notes for every ticket. Every step reads them before it starts, and follows the notes that concern it. It reads a file or link in a note when the note concerns its work.
 
 These paths and names are fixed in every project:
 
@@ -137,16 +137,8 @@ When asked to "work on" a ticket, start a ticket run on it with the prompt `Run 
 - **Linear is the source of truth.** Read the ticket's current state and comments before acting. Do not rely on memory of earlier sessions.
 - **Craft comments.** Every comment craft writes in Linear starts with `🤖`. Comments without it are from the owner. Each step adds one comment when it ends: `🤖 <step>: <success|failed|escalated> — <one line>`.
 - **Dependencies.** A ticket with a Linear "blocked by" relation is not built until each ticket that blocks it is Done. `craft next` and `craft start` check this.
-- **Steering.** `craft:plan` takes optional arguments after their input, as `key=value`. `craft:brainstorm` and `craft:setup` take `note=` as input, and write it into the brief for `craft:plan`. At the brief approval, `craft:brainstorm` asks the owner for the plan's arguments, and `craft:setup` only for a `note=`. A brief's **Steering** holds only the arguments the owner gave, with no defaults filled in: `craft:plan` fills them in on the plan ticket. Scope is not an argument: `craft:plan` decides from the repo whether the work is a new project or an increment.
-
-  | Argument | Default | Effect |
-  |---|---|---|
-  | `design-variants=<n>` | `1` | `craft:design` draws `n` distinct prototypes of each new screen, side by side, and the owner picks one. After a brainstorm, a new screen is one that is not in the brief's **Look**. |
-  | `platforms=<list>` | derived | The platforms the gallery covers, primary first, from `desktop`, `mobile`, `ios`, `android`; for example `platforms=ios,android`. By default `craft:design` derives them from the project, as `gallery.md` describes. |
-  | `mode=<gated|one-shot>` | `gated` | Only for `craft:plan`, and not for an environment brief: its plan always runs gated. `one-shot` runs the plan as **One-shot mode** below describes. `craft:plan` writes `mode=gated` on each staging or production ticket of a one-shot plan. |
-  | `note=<text, file, or link>` | none | A note: guidance for any step, such as a document on the local or cloud deployment setup. Repeat it for more notes. |
-
-  The step writes the arguments under `## Steering` in the ticket description, with the default for each one not given. Every step reads `## Steering` on its ticket, and the standing notes in `.claude/craft.md`, before it starts, and follows the notes that concern it. It reads a file or link in a note when the note concerns its work.
+- **Audit data stays in Linear.** On a ticket with the label `audit` or `reviewer case`, the evidence stays in Linear (`docs/adr/0009`). The evidence is the `## Evidence` section of the ticket, or of its `🤖 plan: old description` comment after a rewrite, and the audit report. The acceptance criteria name no findings. The title names only the craft change. The PR (its title, its body, every comment, and every commit), the branch name, and every repo file, tests and fixtures too, quote only craft's skill text and summary numbers, such as "0 of 41 reviews". The build review checks this, as `findings.md` says.
+- **Steering.** `craft:plan` takes one optional argument after its input: `design-variants=<n>`, default `1`. `craft:design` then draws `n` distinct prototypes of each new screen, side by side, and the owner picks one. After a brainstorm, a new screen is one that is not in the brief's **Look**. At the brief approval, `craft:brainstorm` names it when the brief has screens, and writes only a value the owner gave into the brief's **Steering**. `craft:setup` takes no `key=value` argument. `craft:plan` writes `design-variants=<n>` under `## Steering` on the plan ticket, with `1` when no value was given. `craft:design` derives the platforms as `gallery.md` says. No argument sets them. Scope is not an argument: `craft:plan` decides from the repo whether the work is a new project or an increment.
 - **The gate.** At the plan gate, post the one question message, as step 10 of `craft:plan` says, then stop. The gate is approved when either:
   - the owner says "approve" in this chat. Then post `🤖 Approved: <gate> (in chat)` on the ticket, or
   - the owner reacts with 👍 to the gate message in this chat. Then post `🤖 Approved: <gate> (👍 in chat)` on the ticket. Only a 👍 on the gate message counts, and only if the chat delivers reactions to the agent. A 👍 that the owner removes again does not count, or

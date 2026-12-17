@@ -11,7 +11,6 @@ from tests.skill_text import (
     numbered_step,
     paragraph,
     readme_section,
-    rules_bullet,
     section,
     skill,
     table_row,
@@ -81,38 +80,6 @@ def test_plan_starts_an_environment_plan_with_a_skeleton() -> None:
     for skeleton in ("walking skeleton", "deploy skeleton"):
         assert skeleton in tickets
         assert skeleton in numbered_step(text, "Review in a fresh agent.")
-
-
-def test_setup_offers_only_a_note_at_approval() -> None:
-    """The environment plan runs gated, so setup asks only for a note."""
-    approval = section(skill("setup"), "Approval")
-    assert "runs gated" in approval
-    assert "`note=` is the only argument setup offers" in approval
-    assert "mode=<gated|one-shot>" not in approval
-
-
-def test_setup_adds_an_approval_note_to_the_brief_notes() -> None:
-    """A note given at approval joins the notes already in Steering."""
-    after = section(skill("setup"), "After approval")
-    assert "added to the notes already in **Steering**" in after
-    assert "`Run craft:plan on <brief link>.`" in after
-
-
-def test_setup_asks_again_for_an_argument_it_does_not_offer() -> None:
-    """`mode=` or an unknown value is not an approval."""
-    approval = section(skill("setup"), "Approval")
-    assert "not an approval" in approval
-    assert "ask again" in approval
-
-
-def test_rules_say_what_the_brief_approval_asks() -> None:
-    """Brainstorm asks for plan arguments, setup for a note; briefs hold only those."""
-    steering = rules_bullet("Steering")
-    assert "take only `note=`" not in steering
-    assert "brief approval" in steering
-    assert "only the arguments the owner gave" in steering
-    mode_row = table_row(steering, "`mode=<gated|one-shot>`")
-    assert "environment brief" in mode_row
 
 
 CRAFT_ONLY_RULE = (

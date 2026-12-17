@@ -541,13 +541,3 @@ def bullet_names(text: str) -> list[str]:
 def text_of(path: Path) -> str:
     """Return the text of a profile file."""
     return path.read_text(encoding="utf-8")
-
-
-# The `docs/adr/0009` note on an audit's reviewer case ticket and proposal ticket.
-REVIEWER_CASE_NOTE = (
-    "note: The acceptance criteria name no findings. The examples stay in the "
-    "`## Evidence` section of this ticket, which links the audit report. The PR "
-    "(its title, its body, every comment, and every commit), the branch name, and "
-    "every repo file, tests and fixtures too, quote only craft's skill text and "
-    "summary numbers."
-)

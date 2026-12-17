@@ -16,7 +16,7 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 
 ## Platforms
 
-`Platforms` lists the screens that the project targets, primary platform first. `craft:design` sets it on its first run, and changes it only when the owner asks or the steering argument `platforms` says so.
+`Platforms` lists the screens that the project targets, primary platform first. `craft:design` sets it on its first run, and changes it only when the owner asks.
 
 | Platform | What | Window |
 |---|---|---|
@@ -25,7 +25,7 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 | `ios` | Native iOS app. Follows Apple's Human Interface Guidelines. | 393×852 |
 | `android` | Native Android app. Follows Material Design. | 412×915 |
 
-`craft:design` derives the platforms from the project information: the plan or ticket, the notes under `## Steering`, `CLAUDE.md`, and the code. A web app gets `desktop, mobile`, unless the project says it is desktop-only or mobile-first. A native app gets `ios`, `android`, or both, and no web platform unless the project also has a web app. The owner confirms the platforms in the first prototype round.
+`craft:design` derives the platforms from the project information: the plan or ticket, the standing notes, `CLAUDE.md`, and the code. A web app gets `desktop, mobile`, unless the project says it is desktop-only or mobile-first. A native app gets `ios`, `android`, or both, and no web platform unless the project also has a web app. The owner confirms the platforms in the first prototype round.
 
 ## Layout
 

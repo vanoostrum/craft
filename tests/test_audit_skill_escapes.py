@@ -7,7 +7,6 @@ These tests check the text of the audit step, and the escape terms of
 
 from tests.skill_text import (
     GLOSSARY,
-    REVIEWER_CASE_NOTE,
     audit_step,
     item,
     section,
@@ -260,15 +259,11 @@ def test_a_reviewer_case_ticket_is_filed_once_per_title() -> None:
     assert "Create the label in the team when it does not exist." in text
 
 
-def test_a_reviewer_case_ticket_links_the_report_and_carries_the_note() -> None:
-    """Its description links the report, gives the traces, and has `## Steering`."""
+def test_a_reviewer_case_ticket_links_the_report() -> None:
+    """Its description links the report and gives the traces."""
     text = reviewer_case_bullet()
     assert "the line `Filed by [Audit: <today>](<report link>).`" in text
     assert "`## Evidence`: each escape trace line that the ticket covers" in text
-    assert "`## Steering`: `design-variants=1`, `platforms=derived`, `mode=gated`" in (
-        text
-    )
-    assert REVIEWER_CASE_NOTE in text
     assert "Before the first reviewer case ticket, create the Linear document" in text
 
 
