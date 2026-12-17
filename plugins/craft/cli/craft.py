@@ -491,12 +491,16 @@ def decision_values(args: argparse.Namespace) -> dict[str, str]:
     return {**values, "confidence": confidence, "stakes": stakes}
 
 
+def named(decision: str) -> set[int]:
+    """Return the entry numbers `#<n>` that an `overturned` decision names."""
+    return {int(n) for n in re.findall(r"#(\d+)", decision)}
+
+
 def overturns(decision: str) -> Callable[[list[logs.Entry]], None]:
     """Return a check that an `overturned` decision names an existing entry."""
 
     def check(held: list[logs.Entry]) -> None:
-        named = {int(n) for n in re.findall(r"#(\d+)", decision)}
-        if not named & {e["n"] for e in held}:
+        if not named(decision) & {e["n"] for e in held}:
             message = f"an overturned decision names no #<n> of {logs.DECISION.title}"
             raise CliError(message)
 
@@ -560,6 +564,15 @@ def github_place(cfg: config.Config) -> tuple[str, str]:
     return config.value(cfg, "GitHub repo"), config.value(cfg, "Base branch")
 
 
+def open_pull(repo: str, base: str, key: str) -> github.Pull | None:
+    """Return the ticket's one open PR into the base, or None; refuse two or more."""
+    pulls = github.ticket_pulls(repo, base, key, "open")
+    if len(pulls) > 1:
+        message = f"{len(pulls)} open PRs for {key} into {base}"
+        raise CliError(message)
+    return pulls[0] if pulls else None
+
+
 def cmd_pr(args: argparse.Namespace) -> None:
     """Open the ticket's PR from the checked-out branch, or update it; print its URL."""
     key = args.key.upper()
@@ -570,20 +583,15 @@ def cmd_pr(args: argparse.Namespace) -> None:
         raise CliError(message)
     repo, base = github_place(config.read())
     title = f"[{key}] {issue(key)['title']}"
-    pulls = github.ticket_pulls(repo, base, key, "open")
-    if len(pulls) > 1:
-        message = f"{len(pulls)} open PRs for {key} into {base}"
-        raise CliError(message)
-    if not pulls:
+    found = open_pull(repo, base, key)
+    if found is None:
         given = {"title": title, "head": branch, "base": base, "body": body}
         pull = github.api("POST", f"repos/{repo}/pulls", given)
-    elif pulls[0]["head"]["ref"] != branch:
-        message = (
-            f"the open PR for {key} is from {pulls[0]['head']['ref']}, not {branch}"
-        )
+    elif found["head"]["ref"] != branch:
+        message = f"the open PR for {key} is from {found['head']['ref']}, not {branch}"
         raise CliError(message)
     else:
-        endpoint = f"repos/{repo}/pulls/{pulls[0]['number']}"
+        endpoint = f"repos/{repo}/pulls/{found['number']}"
         pull = github.api("PATCH", endpoint, {"title": title, "body": body})
     out(pull["html_url"])
 
@@ -631,11 +639,11 @@ def unmet_approval(cfg: config.Config) -> str | None:
     held = logs.read(team, project, logs.DECISION)
     # An `overturned` entry revokes each earlier entry that it names.
     revoked = {
-        int(n)
+        n
         for e in held
         if e["kind"] == "overturned"
-        for n in re.findall(r"#(\d+)", e["decision"])
-        if int(n) < e["n"]
+        for n in named(e["decision"])
+        if n < e["n"]
     }
     approvals = [
         e
@@ -671,22 +679,19 @@ def cmd_merge(args: argparse.Namespace) -> None:
     key = args.key.upper()
     cfg = config.read()
     repo, base = github_place(cfg)
-    pulls = github.ticket_pulls(repo, base, key, "open")
-    if not pulls:
+    pull = open_pull(repo, base, key)
+    if pull is None:
         merged = github.merged_commit(repo, base, key)
         if merged is None:
             message = f"no open or merged PR for {key} into {base}"
             raise CliError(message)
         out(merged)
         return
-    if len(pulls) > 1:
-        message = f"{len(pulls)} open PRs for {key} into {base}"
-        raise CliError(message)
-    lines = unmet(cfg, repo, base, pulls[0])
+    lines = unmet(cfg, repo, base, pull)
     if lines:
         raise UnmetChecksError(lines)
     try:
-        out(github.squash(repo, pulls[0], key))
+        out(github.squash(repo, pull, key))
     except github.GitHubError as error:
         message = f"refused: {error}"
         raise CliError(message) from error
