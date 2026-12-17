@@ -35,7 +35,7 @@ BACKLOG = "Backlog"
 SAVED = "🤖 plan: old description"
 SETUP = (
     "query TicketSetup($team: String!, $project: String!) { "
-    "teams(filter: { key: { eq: $team } }) { nodes { id "
+    "teams(first: 1, filter: { key: { eq: $team } }) { nodes { id "
     "states(first: 50) { nodes { id name } } "
     "labels(first: 250) { nodes { id name } } "
     "projects(first: 1, filter: { name: { eq: $project } }) { nodes { id "
@@ -45,10 +45,13 @@ CHILD = (
     "id identifier title url projectMilestone { name } "
     f"labels(first: 50) {{ nodes {{ name }} }} {RELATIONS}"
 )
+# Each child holds only its title: with the parts of `CHILD`, 250 children cost
+# far more than Linear's complexity limit of 10,000.
 PARENT = (
     "query Parent($id: String!) { issue(id: $id) { id identifier "
-    f"children(first: 250) {{ nodes {{ {CHILD} }} }} }} }}"
+    "children(first: 250) { nodes { id title } } } }"
 )
+CHILD_QUERY = f"query Child($id: String!) {{ issue(id: $id) {{ {CHILD} }} }}"
 # Linear's priority numbers, by the names that Linear shows.
 PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
 CRITERIA_HEADING = "## Acceptance criteria"
@@ -244,9 +247,11 @@ def cmd_ticket_create(args: argparse.Namespace) -> None:
     """Create a ticket in Backlog, or complete the sub-issue of the same title."""
     new = new_ticket(args)
     children = [] if new.parent is None else new.parent["children"]["nodes"]
-    ticket = next((c for c in children if c["title"] == new.title), None)
-    if ticket is None:
+    same = next((c for c in children if c["title"] == new.title), None)
+    if same is None:
         ticket = create_issue(new)
+    else:
+        ticket = gql(CHILD_QUERY, {"id": same["id"]})["issue"]
     add_blockers(ticket, new)
     add_labels_and_milestone(ticket, new)
     out(f"{ticket['identifier']} {ticket['url']}")

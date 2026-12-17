@@ -99,6 +99,74 @@ EMPHASIS = re.compile(r"(?<!\w)_([^_\s][^_]*?)_(?!\w)")
 UNESCAPED_TICK = re.compile(r"(?<!\\)`")
 # Linear's names of the priority numbers.
 PRIORITY_LABELS = {0: "No priority", 1: "Urgent", 2: "High", 3: "Medium", 4: "Low"}
+# Linear's complexity rule, in tenths: an object costs 1, a scalar field 0.1, and
+# a connection counts its `nodes` `first` times, 50 times when `first` is missing.
+OBJECT, SCALAR, DEFAULT_FIRST = 10, 1, 50
+# The most complexity that Linear allows in one request.
+COMPLEXITY_LIMIT = 10_000
+GRAPHQL_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\$?\w+|[{}():]')
+
+type Field = tuple[str, int | None, list[Any] | None]
+
+
+def first_argument(parts: Iterator[str], variables: Json) -> int | None:
+    """Read an argument list up to its `)`, and return its `first`, if any."""
+    level, before, first = 0, ["", ""], None
+    for part in parts:
+        if part in {"(", "{"}:
+            level += 1
+        elif part in {")", "}"}:
+            if level == 0:
+                return first
+            level -= 1
+        elif level == 0 and before[-2:] == ["first", ":"]:
+            value = variables[part[1:]] if part.startswith("$") else part
+            first = int(value)
+        before.append(part)
+    return first
+
+
+def selection(parts: Iterator[str], variables: Json) -> list[Field]:
+    """Read a selection set up to its `}`: each field, its `first`, and its fields."""
+    fields: list[Field] = []
+    for part in parts:
+        if part == "}":
+            break
+        if part == "(":
+            name, _, sub = fields[-1]
+            fields[-1] = (name, first_argument(parts, variables), sub)
+        elif part == "{":
+            name, first, _ = fields[-1]
+            fields[-1] = (name, first, selection(parts, variables))
+        else:
+            fields.append((part, None, None))
+    return fields
+
+
+def cost(fields: list[Field]) -> int:
+    """Return the complexity of fields in tenths, by Linear's rule."""
+    total = 0
+    for _, first, sub in fields:
+        if sub is None:
+            total += SCALAR
+        elif any(name == "nodes" for name, _, _ in sub):
+            nodes = sum(OBJECT + cost(s or []) for name, _, s in sub if name == "nodes")
+            rest = [f for f in sub if f[0] != "nodes"]
+            total += (DEFAULT_FIRST if first is None else first) * nodes + cost(rest)
+        else:
+            total += OBJECT + cost(sub)
+    return total
+
+
+def complexity(query: str, variables: Json) -> int:
+    """Return the complexity that Linear's documented rule gives a request."""
+    parts = iter(GRAPHQL_TOKEN.findall(query))
+    for part in parts:
+        if part == "(":
+            first_argument(parts, variables)
+        elif part == "{":
+            return -(-cost(selection(parts, variables)) // 10)
+    return 0
 
 
 class FakeLinear:
@@ -118,6 +186,10 @@ class FakeLinear:
         self.relation_write_states: list[str] = []
         self.auth: list[str] = []
         self.http_status = 200
+        # Linear refuses a request over this complexity; a test can lower it.
+        self.complexity_limit = COMPLEXITY_LIMIT
+        # The estimated complexity of each request, in order.
+        self.complexities: list[int] = []
         # A page of comments after this many comments fails, when it is set.
         self.comments_fail_after: int | None = None
         # The operations that return a Linear error, by name: the message, and
@@ -244,6 +316,19 @@ class FakeLinear:
                 text = UNESCAPED_TICK.sub(r"\`", text)
             lines.append(text)
         return "\n".join(lines)
+
+    def too_complex(self, query: str, variables: Json) -> Reply | None:
+        """Return Linear's refusal of a request over the limit, or None."""
+        estimate = complexity(query, variables)
+        self.complexities.append(estimate)
+        if estimate <= self.complexity_limit:
+            return None
+        message = (
+            f"The query is too complex. Complexity: {estimate}. "
+            f"Maximum allowed complexity: {self.complexity_limit}."
+        )
+        error = {"extensions": {"userPresentableMessage": message}}
+        return {"errors": [{"message": "Query too complex", **error}]}
 
     def handle(self, operation: str, variables: Json) -> Reply:
         """Run one named operation and return its GraphQL response."""
@@ -403,7 +488,7 @@ class FakeLinear:
         if parent is None:
             return {"errors": [{"message": "Entity not found: Issue"}]}
         children = [
-            self.issue_node(i)
+            {"id": i["id"], "title": i["title"]}
             for i in self.issues.values()
             if i["parent"] == parent["identifier"]
         ]
@@ -466,8 +551,12 @@ class FakeLinear:
             return {"errors": [{"message": "Entity not found: Issue"}]}
         return {"data": {"issue": self.issue_node(issue)}}
 
+    def op_Child(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return one issue by its id, as a sub-issue of `Parent`."""
+        return {"data": {"issue": self.issue_node(self.issue_by_id(variables["id"]))}}
+
     def op_Ready(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Return the issues of a team and a project in a named state."""
+        """Return a page of the issues of a team and a project in a named state."""
         nodes = [
             self.issue_node(issue)
             for issue in self.issues.values()
@@ -475,7 +564,21 @@ class FakeLinear:
             and issue["project"] == variables["project"]
             and self.state(issue["state"])["name"] == variables["state"]
         ]
-        return {"data": {"issues": {"nodes": nodes}}}
+        return {"data": {"issues": self.page(nodes, variables)}}
+
+    @staticmethod
+    def page(nodes: list[Json], variables: Json) -> Json:
+        """Return the page of nodes after the cursor `after`, `first` long.
+
+        The cursor is the number of nodes before the page.
+        """
+        start = int(variables.get("after") or 0)
+        end = start + int(variables["first"])
+        more = end < len(nodes)
+        return {
+            "nodes": nodes[start:end],
+            "pageInfo": {"hasNextPage": more, "endCursor": str(end)},
+        }
 
     def op_UpdateIssue(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """Change an issue by its id: state, description, labels, or milestone."""
@@ -512,26 +615,19 @@ class FakeLinear:
         self.new_comment(self.issues[key]["id"], body, created)
 
     def op_Comments(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
-        """Return a page of an issue's comments, in the order they were added.
-
-        The cursor is the number of comments before the page.
-        """
+        """Return a page of an issue's comments, in the order they were added."""
         issue = self.issues.get(variables["id"])
         if issue is None:
             return {"errors": [{"message": "Entity not found: Issue"}]}
         start = int(variables.get("after") or 0)
         if self.comments_fail_after is not None and start >= self.comments_fail_after:
             return {"errors": [{"message": "Rate limit exceeded"}]}
-        held = [c for c in self.comments if c["issue"] == issue["id"]]
-        end = start + int(variables["first"])
-        page = {
-            "nodes": [
-                {"body": c["body"], "createdAt": c["createdAt"], "url": c["url"]}
-                for c in held[start:end]
-            ],
-            "pageInfo": {"hasNextPage": end < len(held), "endCursor": str(end)},
-        }
-        return {"data": {"issue": {"comments": page}}}
+        held = [
+            {"body": c["body"], "createdAt": c["createdAt"], "url": c["url"]}
+            for c in self.comments
+            if c["issue"] == issue["id"]
+        ]
+        return {"data": {"issue": {"comments": self.page(held, variables)}}}
 
     def project_id(self, name: str) -> str:
         """Return the id the fake gives a project name."""
@@ -619,11 +715,16 @@ def linear() -> Iterator[tuple[FakeLinear, str]]:
             body = self.json_body()
             fake.auth.append(self.headers.get("Authorization", ""))
             name = body["query"].split("(", 1)[0].split("{", 1)[0].split()[-1]
-            if fake.http_status == HTTPStatus.OK:
-                reply = fake.handle(name, body.get("variables") or {})
-            else:
+            variables = body.get("variables") or {}
+            if fake.http_status != HTTPStatus.OK:
                 reply = {"errors": [{"message": "Query too complex"}]}
-            self.reply(fake.http_status, reply)
+                self.reply(fake.http_status, reply)
+                return
+            refusal = fake.too_complex(body["query"], variables)
+            if refusal is not None:
+                self.reply(HTTPStatus.BAD_REQUEST, refusal)
+                return
+            self.reply(HTTPStatus.OK, fake.handle(name, variables))
 
     with serve(Handler) as url:
         yield fake, f"{url}/graphql"

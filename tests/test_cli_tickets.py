@@ -87,6 +87,28 @@ def test_next_prints_ready_tickets_by_priority(
     assert tickets[-1]["priority"] == "No priority"
 
 
+def test_next_reads_every_page_of_todo_tickets(
+    craft_checkout: Path, board: Board
+) -> None:
+    """51 Todo tickets fill two pages of 50; a blocked one in the first page drops out.
+
+    The last Todo ticket is Urgent and alone in the second page, so it comes first.
+    """
+    fake, url = board
+    fake.add_issue("ABC-1", "Open blocker", state="Building", project=CLI_PROJECT)
+    blocked, last = 2, 52
+    for n in range(blocked, last):
+        blockers = ("ABC-1",) if n == blocked else ()
+        fake.add_issue(
+            f"ABC-{n}", f"Todo {n}", project=CLI_PROJECT, blocked_by=blockers
+        )
+    fake.add_issue(f"ABC-{last}", "Last, Urgent", project=CLI_PROJECT, priority=1)
+    result = run_craft(url, "next", cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    keys = [t["key"] for t in json.loads(result.stdout)]
+    assert keys == [f"ABC-{last}", *(f"ABC-{n}" for n in range(blocked + 1, last))]
+
+
 @pytest.mark.parametrize(
     ("description", "criteria"),
     [
