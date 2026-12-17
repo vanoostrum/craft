@@ -20,13 +20,16 @@ import config
 import github
 import logs
 import shipped
+import sweep
 import tickets
 from command import (
+    DONE_TYPE,
     RELATIONS,
     CliError,
     Issue,
     choice,
     comments,
+    elsewhere,
     github_place,
     has_label,
     issue,
@@ -44,7 +47,6 @@ from repo import GitError, git, has_ref
 
 TODO = "Todo"
 BUILDING = "Building"
-DONE_TYPE = "completed"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
 READY = (
@@ -60,6 +62,8 @@ RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
 NONE_YET = "none yet"
 HARD_GATE = "hard-gate"
+# The Linear project of craft's shared and profile rules, as `craft:rules` says.
+RULES_PROJECT = "Craft"
 
 
 class UnmetChecksError(Exception):
@@ -229,20 +233,74 @@ def cmd_log_decision(args: argparse.Namespace) -> None:
     out(f"{logs.DECISION.title} #{n}")
 
 
+def fix_check(key: str, cfg: config.Config) -> Callable[[logs.Entry], None]:
+    """Return a check that a fix key may go into an entry.
+
+    The key must name a ticket of the config's Linear project or of the Linear
+    project `Craft`, and the entry must be `open`, with no other fix key.
+    """
+    project = where(cfg)[1]
+    reason = elsewhere(issue(key), project)
+    if reason is not None and elsewhere(issue(key), RULES_PROJECT) is not None:
+        message = f"{reason} or {RULES_PROJECT}"
+        raise CliError(message)
+
+    def check(entry: logs.Entry) -> None:
+        n = entry["n"]
+        if entry["status"] != logs.OPEN:
+            message = f"{logs.FINDING.title} #{n} is {entry['status']}, not open"
+            raise CliError(message)
+        if entry["fix"] not in {None, key}:
+            message = f"{logs.FINDING.title} #{n} already has fix {entry['fix']}"
+            raise CliError(message)
+
+    return check
+
+
+def change_finding(args: argparse.Namespace) -> None:
+    """Change the status or the fix key of a Findings log entry, or both."""
+    if args.status is None and args.fix is None:
+        message = "give --status or --fix with --entry"
+        raise CliError(message)
+    if not str(args.entry).isdigit():
+        message = f"--entry must be a number, not {args.entry!r}"
+        raise CliError(message)
+    n = int(args.entry)
+    values: dict[str, str] = {}
+    if args.status is not None:
+        values["status"] = choice("status", args.status, logs.STATUSES)
+    cfg = config.read()
+    check = None
+    if args.fix is not None:
+        key = one_line("--fix", str(args.fix)).upper()
+        check = fix_check(key, cfg)
+        held = logs.finding(logs.find(*where(cfg), logs.FINDING).lines, n)[1]
+        check(held)
+        if held["fix"] == key and "status" not in values:
+            out(f"{logs.FINDING.title} #{n}: fix {key}")
+            return
+        values["fix"] = key
+    logs.change(where(cfg), n, values, check)
+    out(
+        f"{logs.FINDING.title} #{n}: "
+        + ", ".join(
+            values["status"] if k == "status" else f"fix {v}" for k, v in values.items()
+        )
+    )
+
+
 def cmd_log_finding(args: argparse.Namespace) -> None:
-    """Append a finding to the Findings log, or change the status of one."""
+    """Append a finding to the Findings log, or change one."""
     adding = {"source": args.source, "label": args.label, "what": args.what}
-    changing = {"entry": args.entry, "status": args.status}
-    if any(v is not None for v in changing.values()):
-        if any(v is not None for v in adding.values()) or None in changing.values():
-            message = "give --entry and --status, and no --source, --label, or --what"
+    changing = (args.entry, args.status, args.fix)
+    if any(v is not None for v in changing):
+        if any(v is not None for v in adding.values()) or args.entry is None:
+            message = (
+                "give --entry with --status or --fix, "
+                "and no --source, --label, or --what"
+            )
             raise CliError(message)
-        if not str(args.entry).isdigit():
-            message = f"--entry must be a number, not {args.entry!r}"
-            raise CliError(message)
-        status = choice("status", args.status, logs.STATUSES)
-        logs.set_status(where(config.read()), int(args.entry), status)
-        out(f"{logs.FINDING.title} #{int(args.entry)}: {status}")
+        change_finding(args)
         return
     if None in adding.values():
         message = "give --source, --label, and --what, or --entry and --status"
@@ -260,7 +318,7 @@ def cmd_log_read(args: argparse.Namespace) -> None:
         message = f"no log {args.log!r}: decision or finding"
         raise CliError(message)
     log = logs.LOGS[args.log]
-    filters = {"kind": args.kind, "status": args.status}
+    filters = {"kind": args.kind, "status": args.status, "fix": args.fix}
     for name, value in filters.items():
         if value is not None and name not in log.fields:
             message = f"--{name} does not apply to the {log.title}"
@@ -329,26 +387,17 @@ def required_checks(cfg: config.Config, repo: str, sha: str) -> list[str] | None
     return [n.strip() for n in names.split(",") if n.strip()]
 
 
-def approvals(cfg: config.Config) -> list[logs.Entry]:
-    """Return the merge approval entries that no later `overturned` entry names."""
-    held = logs.read(*where(cfg), logs.DECISION)
-    revoked = logs.overturned_by(held)
-    return [
-        e for e in held if e["kind"] == logs.MERGE_APPROVAL and e["n"] not in revoked
-    ]
-
-
 def unmet_approval(cfg: config.Config) -> str | None:
     """Return why the Decision log has no standing merge approval, or None."""
     project = where(cfg)[1]
-    if any(e["ticket"] == project for e in approvals(cfg)):
+    if logs.project_approved(where(cfg)):
         return None
     return f"the {logs.DECISION.title} has no merge approval for {project}"
 
 
 def unmet_hard_gate(cfg: config.Config, key: str) -> str | None:
     """Return why the Decision log has no merge approval for the ticket, or None."""
-    if any(e["ticket"].upper() == key for e in approvals(cfg)):
+    if any(e["ticket"].upper() == key for e in logs.approvals(where(cfg))):
         return None
     return (
         f"{key} has the {HARD_GATE} label "
@@ -428,6 +477,7 @@ def parser() -> argparse.ArgumentParser:
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("config").set_defaults(run=cmd_config)
     commands.add_parser("next").set_defaults(run=cmd_next)
+    commands.add_parser("sweep").set_defaults(run=sweep.cmd_sweep)
     start = commands.add_parser("start")
     start.add_argument("key")
     start.set_defaults(run=cmd_start)
@@ -463,12 +513,12 @@ def parser() -> argparse.ArgumentParser:
     decision.add_argument("--stakes")
     decision.set_defaults(run=cmd_log_decision)
     finding = log.add_parser("finding")
-    for name in ("--source", "--label", "--what", "--entry", "--status"):
+    for name in ("--source", "--label", "--what", "--entry", "--status", "--fix"):
         finding.add_argument(name)
     finding.set_defaults(run=cmd_log_finding)
     read = log.add_parser("read")
     read.add_argument("log")
-    for name in ("--ticket", "--kind", "--status"):
+    for name in ("--ticket", "--kind", "--status", "--fix"):
         read.add_argument(name)
     read.set_defaults(run=cmd_log_read)
     return top

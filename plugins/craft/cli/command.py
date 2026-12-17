@@ -31,6 +31,8 @@ COMMENTS = (
     "pageInfo { hasNextPage endCursor } } } }"
 )
 COMMENT_PAGE = 100
+# The Linear state type of Done.
+DONE_TYPE = "completed"
 
 type Issue = dict[str, Any]
 
