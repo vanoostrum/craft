@@ -133,9 +133,14 @@ def run_craft(
     *args: str,
     cwd: Path,
     input: str | None = None,  # noqa: A002 - the name of the `subprocess.run` option.
+    gh: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run the `craft` CLI in `cwd` against the Linear at `url`."""
-    return run_python(CRAFT_CLI, *args, cwd=cwd, env=linear_env(url), input=input)
+    """Run the `craft` CLI in `cwd` against the Linear at `url`.
+
+    `gh` is the environment of the fake GitHub's `gh` shim, if given.
+    """
+    env = {**linear_env(url), **(gh or {})}
+    return run_python(CRAFT_CLI, *args, cwd=cwd, env=env, input=input)
 
 
 def origin_clone(tmp_path: Path, branch: str, name: str = "repo") -> tuple[Path, Path]:

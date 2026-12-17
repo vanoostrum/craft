@@ -19,8 +19,9 @@ from tests.transcripts import (
     write_jsonl,
 )
 
-# The `linear` and `board` fixtures: a fake Linear on a local port.
-pytest_plugins = ["tests.cli_fakes"]
+# The `linear`, `board`, and `github` fixtures: a fake Linear and a fake GitHub on
+# local ports.
+pytest_plugins = ["tests.cli_fakes", "tests.github_fakes"]
 
 
 @pytest.fixture

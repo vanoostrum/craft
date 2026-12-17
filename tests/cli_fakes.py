@@ -11,7 +11,8 @@ on a local port, and its `board` fixture adds the team of the CLI tests.
 import json
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, override
@@ -72,6 +73,8 @@ class FakeLinear:
         self.relation_write_states: list[str] = []
         self.auth: list[str] = []
         self.http_status = 200
+        # A page of comments after this many comments fails, when it is set.
+        self.comments_fail_after: int | None = None
         self.next_id = 0
         # Each runs after a document write, with the written document.
         self.after_document_write: list[Callable[[Json], None]] = []
@@ -421,8 +424,38 @@ class FakeLinear:
     def op_CreateComment(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """Add a comment to an issue, given by its id."""
         given = variables["input"]
-        self.comments.append({"issue": given["issueId"], "body": given["body"]})
+        created = f"2026-12-31T00:00:{len(self.comments):02d}Z"
+        self.comments.append(
+            {"issue": given["issueId"], "body": given["body"], "createdAt": created}
+        )
         return {"data": {"commentCreate": {"success": True}}}
+
+    def add_comment(self, key: str, body: str, created: str) -> None:
+        """Add a comment to the issue with this key, created at an ISO time."""
+        issue = self.issues[key]["id"]
+        self.comments.append({"issue": issue, "body": body, "createdAt": created})
+
+    def op_Comments(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return a page of an issue's comments, in the order they were added.
+
+        The cursor is the number of comments before the page.
+        """
+        issue = self.issues.get(variables["id"])
+        if issue is None:
+            return {"errors": [{"message": "Entity not found: Issue"}]}
+        start = int(variables.get("after") or 0)
+        if self.comments_fail_after is not None and start >= self.comments_fail_after:
+            return {"errors": [{"message": "Rate limit exceeded"}]}
+        held = [c for c in self.comments if c["issue"] == issue["id"]]
+        end = start + int(variables["first"])
+        page = {
+            "nodes": [
+                {"body": c["body"], "createdAt": c["createdAt"]}
+                for c in held[start:end]
+            ],
+            "pageInfo": {"hasNextPage": end < len(held), "endCursor": str(end)},
+        }
+        return {"data": {"issue": {"comments": page}}}
 
     def project_id(self, name: str) -> str:
         """Return the id the fake gives a project name."""
@@ -467,35 +500,57 @@ class FakeLinear:
         return {"data": {"documentUpdate": {"success": True}}}
 
 
+class Quiet(BaseHTTPRequestHandler):
+    """A request handler that logs nothing."""
+
+    def reply(self, status: int, data: object) -> None:
+        """Send data as JSON with this status."""
+        out = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(out)
+
+    def json_body(self) -> Any:  # noqa: ANN401 - any JSON value.
+        """Return the JSON body of the request, or None when it has none."""
+        length = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(length)) if length else None
+
+    @override
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+
+@contextmanager
+def serve(handler: type[Quiet]) -> Generator[str]:
+    """Serve a handler on a local port, and yield its base URL."""
+    server = HTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+
+
 @pytest.fixture
 def linear() -> Iterator[tuple[FakeLinear, str]]:
     """Serve a fake Linear on a local port, and return it with its URL."""
     fake = FakeLinear()
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(Quiet):
         def do_POST(self) -> None:
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body = self.json_body()
             fake.auth.append(self.headers.get("Authorization", ""))
             name = body["query"].split("(", 1)[0].split("{", 1)[0].split()[-1]
             if fake.http_status == HTTPStatus.OK:
                 reply = fake.handle(name, body.get("variables") or {})
             else:
                 reply = {"errors": [{"message": "Query too complex"}]}
-            out = json.dumps(reply).encode()
-            self.send_response(fake.http_status)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(out)
+            self.reply(fake.http_status, reply)
 
-        @override
-        def log_message(self, format: str, *args: Any) -> None:
-            pass
-
-    server = HTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield fake, f"http://127.0.0.1:{server.server_port}/graphql"
-    server.shutdown()
+    with serve(Handler) as url:
+        yield fake, f"{url}/graphql"
 
 
 @pytest.fixture

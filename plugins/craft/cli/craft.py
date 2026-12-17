@@ -6,7 +6,7 @@ Usage: craft.py <command> [options]; `craft.py --help` lists the commands.
 
 Every command reads `.claude/craft.md` at the root of the git checkout. A read
 prints JSON on stdout, a write prints one line, and an error goes to stderr.
-Exit 0 is done, 1 is refused or a Linear error, and 2 is a usage error that
+Exit 0 is done, 1 is refused or a Linear or GitHub error, and 2 is a usage error that
 `argparse` finds: an unknown command, an unknown option, or a missing argument.
 The CLI checks every value itself, after parsing, and exits 1 on a bad one.
 """
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import config
+import github
 import logs
 from linear import LinearError, gql
 from repo import GitError, git, has_ref
@@ -66,12 +67,31 @@ PARENT = (
 # Linear's priority numbers, by the names that Linear shows.
 PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
 TICKET_HEADINGS = ["## Intent", "## Acceptance criteria"]
+COMMENTS = (
+    "query Comments($id: String!, $first: Int!, $after: String) { issue(id: $id) "
+    "{ comments(first: $first, after: $after) { nodes { body createdAt } "
+    "pageInfo { hasNextPage endCursor } } } }"
+)
+COMMENT_PAGE = 100
+RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
+# A comment after which the failed attempts count from 0 again.
+RESETS = ("🤖 build: escalated — spec approach", "🤖 resume:")
+NONE_YET = "none yet"
 
 type Issue = dict[str, Any]
 
 
 class CliError(Exception):
     """The CLI refused a command."""
+
+
+class UnmetChecksError(Exception):
+    """`craft merge` found checks that do not hold; one line per check."""
+
+    def __init__(self, lines: list[str]) -> None:
+        """Keep the lines `<keyword>: <why>`."""
+        super().__init__("; ".join(lines))
+        self.lines = lines
 
 
 def out(line: str) -> None:
@@ -535,6 +555,143 @@ def cmd_log_read(args: argparse.Namespace) -> None:
     )
 
 
+def github_place(cfg: config.Config) -> tuple[str, str]:
+    """Return the GitHub repo and the base branch of the config."""
+    return config.value(cfg, "GitHub repo"), config.value(cfg, "Base branch")
+
+
+def cmd_pr(args: argparse.Namespace) -> None:
+    """Open the ticket's PR from the checked-out branch, or update it; print its URL."""
+    key = args.key.upper()
+    body = read_body(args.body_file)
+    branch = git("branch", "--show-current")
+    if not branch.startswith(f"{key.lower()}/"):
+        message = f"branch {branch or '(none)'} does not start with {key.lower()}/"
+        raise CliError(message)
+    repo, base = github_place(config.read())
+    title = f"[{key}] {issue(key)['title']}"
+    pulls = github.ticket_pulls(repo, base, key, "open")
+    if len(pulls) > 1:
+        message = f"{len(pulls)} open PRs for {key} into {base}"
+        raise CliError(message)
+    if not pulls:
+        given = {"title": title, "head": branch, "base": base, "body": body}
+        pull = github.api("POST", f"repos/{repo}/pulls", given)
+    elif pulls[0]["head"]["ref"] != branch:
+        message = (
+            f"the open PR for {key} is from {pulls[0]['head']['ref']}, not {branch}"
+        )
+        raise CliError(message)
+    else:
+        endpoint = f"repos/{repo}/pulls/{pulls[0]['number']}"
+        pull = github.api("PATCH", endpoint, {"title": title, "body": body})
+    out(pull["html_url"])
+
+
+def comments(key: str) -> list[Issue]:
+    """Return every comment of a ticket, oldest first, read 100 at a time."""
+    held: list[Issue] = []
+    after = None
+    while True:
+        variables = {"id": key, "first": COMMENT_PAGE, "after": after}
+        page = gql(COMMENTS, variables)["issue"]["comments"]
+        held += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return sorted(held, key=lambda c: c["createdAt"])
+        after = page["pageInfo"]["endCursor"]
+
+
+def cmd_attempts(args: argparse.Namespace) -> None:
+    """Print the failed attempts since the last reset: the latest retry number."""
+    count = 0
+    for comment in comments(args.key.upper()):
+        body = comment["body"]
+        retry = RETRY.match(body)
+        if body.startswith(RESETS):
+            count = 0
+        elif retry:
+            count = int(retry[1])
+    show(count)
+
+
+def required_checks(cfg: config.Config, repo: str, sha: str) -> list[str] | None:
+    """Return the required check names, from the PR head while `none yet`."""
+    names = config.value(cfg, "Required CI checks")
+    if names == NONE_YET:
+        text = github.file_at(repo, config.CONFIG.as_posix(), sha)
+        names = config.table(text).get("Required CI checks", NONE_YET)
+    if names == NONE_YET:
+        return None
+    return [n.strip() for n in names.split(",") if n.strip()]
+
+
+def unmet_approval(cfg: config.Config) -> str | None:
+    """Return why the Decision log has no standing merge approval, or None."""
+    team, project = where(cfg)
+    held = logs.read(team, project, logs.DECISION)
+    # An `overturned` entry revokes each earlier entry that it names.
+    revoked = {
+        int(n)
+        for e in held
+        if e["kind"] == "overturned"
+        for n in re.findall(r"#(\d+)", e["decision"])
+        if int(n) < e["n"]
+    }
+    approvals = [
+        e
+        for e in held
+        if e["kind"] == logs.MERGE_APPROVAL
+        and e["ticket"] == project
+        and e["n"] not in revoked
+    ]
+    if approvals:
+        return None
+    return f"the {logs.DECISION.title} has no merge approval for {project}"
+
+
+def unmet(cfg: config.Config, repo: str, base: str, pull: github.Pull) -> list[str]:
+    """Return a line `<keyword>: <why>` for each of the four checks that fails."""
+    sha = pull["head"]["sha"]
+    names = required_checks(cfg, repo, sha)
+    found = {
+        "checks": (
+            "Required CI checks is `none yet` at the PR head"
+            if names is None
+            else github.unmet_checks(repo, sha, names)
+        ),
+        "review": github.unmet_review(repo, pull),
+        "approval": unmet_approval(cfg),
+        "base": github.unmet_base(repo, base, sha),
+    }
+    return [f"{k}: {why}" for k, why in found.items() if why is not None]
+
+
+def cmd_merge(args: argparse.Namespace) -> None:
+    """Squash-merge the ticket's PR when its four checks hold; print the commit."""
+    key = args.key.upper()
+    cfg = config.read()
+    repo, base = github_place(cfg)
+    pulls = github.ticket_pulls(repo, base, key, "open")
+    if not pulls:
+        merged = github.merged_commit(repo, base, key)
+        if merged is None:
+            message = f"no open or merged PR for {key} into {base}"
+            raise CliError(message)
+        out(merged)
+        return
+    if len(pulls) > 1:
+        message = f"{len(pulls)} open PRs for {key} into {base}"
+        raise CliError(message)
+    lines = unmet(cfg, repo, base, pulls[0])
+    if lines:
+        raise UnmetChecksError(lines)
+    try:
+        out(github.squash(repo, pulls[0], key))
+    except github.GitHubError as error:
+        message = f"refused: {error}"
+        raise CliError(message) from error
+
+
 def parser() -> argparse.ArgumentParser:
     """Return the command line parser."""
     top = argparse.ArgumentParser(prog="craft", description=__doc__.split("\n")[0])
@@ -554,6 +711,14 @@ def parser() -> argparse.ArgumentParser:
     comment.add_argument("line", nargs="?")
     comment.add_argument("--body-file")
     comment.set_defaults(run=cmd_comment)
+    pr = commands.add_parser("pr")
+    pr.add_argument("key")
+    pr.add_argument("--body-file", required=True)
+    pr.set_defaults(run=cmd_pr)
+    for name, run in (("attempts", cmd_attempts), ("merge", cmd_merge)):
+        command = commands.add_parser(name)
+        command.add_argument("key")
+        command.set_defaults(run=run)
     ticket = commands.add_parser("ticket").add_subparsers(
         dest="ticket_command", required=True
     )
@@ -593,8 +758,14 @@ def main() -> int:
     except (CliError, config.ConfigError, logs.LogError) as error:
         sys.stderr.write(f"craft: {error}\n")
         return 1
+    except UnmetChecksError as error:
+        sys.stderr.writelines(f"craft: {line}\n" for line in error.lines)
+        return 1
     except LinearError as error:
         sys.stderr.write(f"craft: Linear refused: {error}\n")
+        return 1
+    except github.GitHubError as error:
+        sys.stderr.write(f"craft: GitHub refused: {error}\n")
         return 1
     return 0
 
