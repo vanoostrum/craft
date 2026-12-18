@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import (
+from tests.helpers import (
     PYPROJECT,
     ROOT,
     commit_all,

@@ -5,14 +5,8 @@ These tests check the text of the audit step, and the escape terms of
 `GLOSSARY.md`. The scripts have their own tests.
 """
 
-from tests.skill_text import (
-    GLOSSARY,
-    REVIEWER_CASE_NOTE,
-    audit_step,
-    item,
-    section,
-    skill,
-)
+from tests.helpers import GLOSSARY, section
+from tests.skill_text import audit_step, item, skill
 
 # **Escapes**: the escape search, the escape judge, and the report.
 
@@ -73,10 +67,9 @@ def test_the_escape_judge_gets_its_inputs() -> None:
         ),
         "each gate span with feedback, as `escapes.py gates` prints it",
         "at the release tag `v<version>` of the ticket's craft version in that phase",
-        "plan: `plan/SKILL.md`",
         (
-            "spec: `spec/SKILL.md`, `rules/spec-review.md`, `design/SKILL.md`, and "
-            "`rules/gallery.md`"
+            "plan: `plan/SKILL.md`, `design/SKILL.md`, `rules/gallery.md`, and "
+            "`rules/domain-docs.md`"
         ),
         "build: `build/SKILL.md`",
         "review: `review/SKILL.md` and `rules/findings.md`",
@@ -261,15 +254,11 @@ def test_a_reviewer_case_ticket_is_filed_once_per_title() -> None:
     assert "Create the label in the team when it does not exist." in text
 
 
-def test_a_reviewer_case_ticket_links_the_report_and_carries_the_note() -> None:
-    """Its description links the report, gives the traces, and has `## Steering`."""
+def test_a_reviewer_case_ticket_links_the_report() -> None:
+    """Its description links the report and gives the traces."""
     text = reviewer_case_bullet()
     assert "the line `Filed by [Audit: <today>](<report link>).`" in text
     assert "`## Evidence`: each escape trace line that the ticket covers" in text
-    assert "`## Steering`: `design-variants=1`, `platforms=derived`, `mode=gated`" in (
-        text
-    )
-    assert REVIEWER_CASE_NOTE in text
     assert "Before the first reviewer case ticket, create the Linear document" in text
 
 

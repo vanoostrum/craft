@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.audit_fixtures import ROUNDS, SCORES
-from tests.skill_text import AUDIT_SCRIPTS, load_script, run_python, table
+from tests.helpers import AUDIT_SCRIPTS, load_script, run_python, table
 
 SCRIPT = AUDIT_SCRIPTS / "patterns.py"
 HEADER = load_script(SCORES).HEADER
@@ -690,7 +690,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         [
             "process logic",
             "Review",
-            "5",
+            "6",
             "2.10.0",
             LOGIC,
             "fail",
@@ -699,7 +699,7 @@ def test_find_reads_what_scores_prints(tmp_path: Path) -> None:
         [
             "check",
             "Review",
-            "5",
+            "6",
             "all",
             DESIGN,
             "0.00",

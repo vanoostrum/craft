@@ -17,13 +17,12 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import ROOT, git, run_python
+from tests.helpers import ROOT, git, run_python
 
 HOOKS = ROOT / "plugins" / "craft" / "hooks"
 HOOKS_JSON = HOOKS / "hooks.json"
 HOOK = HOOKS / "upload_transcripts.py"
 BSTACK_HOOK = HOOKS / "require_bstack.py"
-ONE_STEP_HOOK = HOOKS / "one_step_per_session.py"
 SESSION = "0b1c2d3e-session"
 SECRET = "sk-test-0123456789abcdef"  # noqa: S105 - a fake secret to redact.
 KEY = {"type": "service_account", "client_email": "factory@example.iam"}

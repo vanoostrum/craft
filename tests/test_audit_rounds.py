@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tests.audit_fixtures import FOOTER, comments_file
-from tests.skill_text import AUDIT_SCRIPTS, run_python
+from tests.audit_fixtures import comments_file
+from tests.helpers import AUDIT_SCRIPTS, FOOTER, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "rounds.py"
 VALUES = (

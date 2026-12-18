@@ -8,12 +8,7 @@ as `## Codebase scope` in `craft:review` runs it.
 from collections.abc import Mapping
 from pathlib import Path
 
-from tests.skill_text import (
-    SKILLS,
-    commit_files,
-    git,
-    run_python,
-)
+from tests.helpers import SKILLS, commit_files, git, run_python
 
 SCRIPT = SKILLS / "review" / "scripts" / "codebase_modules.py"
 # The line limit of one module, from Decision 5 of CRAFT-119.

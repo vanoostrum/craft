@@ -1,10 +1,14 @@
 # Copyright (C) 2026 Theo van Oostrum
-"""Fixtures for the tests of the upload hook and the re-process command."""
+"""Fixtures for the tests of the hooks and the re-process command.
+
+It also installs the guard that fails a test that reads skill wording.
+"""
 
 from pathlib import Path
 
 import pytest
 
+from tests.helpers import ROOT
 from tests.transcripts import (
     OPUS,
     SECRET,
@@ -17,6 +21,13 @@ from tests.transcripts import (
     stamp,
     write_jsonl,
 )
+from tests.wording_guard import install
+
+install(ROOT)
+
+# The `linear`, `board`, and `github` fixtures: a fake Linear and a fake GitHub on
+# local ports.
+pytest_plugins = ["tests.cli_fakes", "tests.github_fakes"]
 
 
 @pytest.fixture

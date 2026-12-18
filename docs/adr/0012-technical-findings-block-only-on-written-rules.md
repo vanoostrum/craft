@@ -1,5 +1,9 @@
 # Technical findings block only on written rules
 
+Changed by `docs/adr/0020`: the build review writes each `lens` and `pre-existing` finding to the Findings log, and writes a rule candidate with the label `rule candidate` in place of `lesson`. It posts only its blocking findings. No lesson becomes a proposed rule at the merge gate, and no `pre-existing` finding becomes a cleanup ticket.
+
+Changed by CRAFT-343: the spec review is gone (CRAFT-325 "Plan short tickets with one question message"). The functional part checks the ticket's acceptance criteria and its Decision log entries.
+
 The build review has two parts. The **functional** part checks that the PR does what the spec says. The **technical** part checks the code against the engineering rules (`docs/adr/0011`). One fresh reviewer writes both parts, so it reads the files once.
 
 Each finding of the build review keeps one of the two severities, blocking or non-blocking, and also gets one label:

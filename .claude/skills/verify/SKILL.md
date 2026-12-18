@@ -16,7 +16,7 @@ env -u CRAFT_GCS_BUCKET \
   claude plugin eval plugins/craft --trust-plugin --no-publish --ablation none --runs 1
 ```
 
-- Add `--case <glob>` to run only the cases that a change touches, such as `--case spec-loads-rules-first`.
+- Add `--case <glob>` to run only the cases that a change touches, such as `--case setup-asks-for-the-repo`.
 - `env -u` turns off the transcript upload hook, which reads `CRAFT_GCS_BUCKET`.
 - Locally the suite runs on the session's own login and needs no API key. The `evals` CI job used the secret `ANTHROPIC_API_KEY`, and is off now (`docs/adr/0014`).
 - While it was on, the `evals` CI job pinned Claude Code `2.1.322`. If your `claude --version` differs and a case fails, check the version first.
@@ -40,17 +40,14 @@ python3 .github/scripts/eval_scores.py plugins/craft/evals/results/<timestamp>/a
 | Smoke case | Covers |
 |---|---|
 | `setup-asks-for-the-repo` | `craft:setup dev` in a repo without `.claude/craft.md`: it asks the owner for the GitHub repo first, and writes no brief. |
-| `spec-loads-rules-first` | `craft:spec` on a ticket key: it loads `craft:rules` before any other skill, and reads the shared rules `engineering.md` with the Read tool. This is the start of every craft step. |
-| `one-shot-grills-one-ticket` | `craft:spec` on a one-shot plan that an earlier session left with three tickets in **Specifying**: the first chat round asks the first ticket's questions only. The state is in the prompt, because the suite cannot reach Linear. |
 | `review-flags-metric-over-threshold` | `craft:review` on a PR whose **Metrics** section shows one function crossing the `complexity` threshold, from 9 to 13, and one file that was already over the `file length` threshold at the base and grows: the Technical part has a `rule` finding against **Keep a function to one read** for that function, and none against **Keep a file to one read**. The state is in the prompt, because the suite cannot reach Linear or GitHub. |
 | `codebase-review-flags-excess` | `craft:review scope=codebase` on one module whose codebase form of the metric report shows one function over the `complexity` and `crap` thresholds, that no PR touched: the module review has a `rule` finding against **Keep a function to one read** for that function, no verdict line, and no `lesson`. The state is in the prompt, because the suite cannot reach Linear, GitHub, or Bash. |
 
 Not covered by a smoke case:
 
 - `require_bstack.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_require_bstack.py`.
-- `one_step_per_session.py` (hook `PreToolUse` on `Skill`): pytest covers it in `tests/test_one_step_per_session.py`.
 - `upload_transcripts.py` (hooks `Stop`, `SubagentStop`, `SessionEnd`): pytest covers it in `tests/test_upload_transcripts.py`, `tests/test_transcript_steps.py`, and `tests/test_segment_fields.py`. The suite runs with it off.
-- `transcript_lines.py` and `transcript_segments.py` (modules that the hooks import, with no hook entry of their own): pytest covers them through the hooks, in `tests/test_require_bstack.py`, `tests/test_one_step_per_session.py`, `tests/test_upload_transcripts.py`, `tests/test_transcript_steps.py`, `tests/test_segment_fields.py`, and `tests/test_reprocess_transcripts.py`.
+- `transcript_lines.py` and `transcript_segments.py` (modules that the hooks import, with no hook entry of their own): pytest covers them through the hooks, in `tests/test_require_bstack.py`, `tests/test_upload_transcripts.py`, `tests/test_transcript_steps.py`, `tests/test_segment_fields.py`, and `tests/test_reprocess_transcripts.py`.
 - `reprocess_transcripts.py` (the re-process command, run by hand): pytest covers it in `tests/test_reprocess_transcripts.py`, with a fake `gcloud` and a local bucket.
 - `craft:audit` and its scripts `rubric.py`, `digest.py`, `rounds.py`, `scores.py`, and `patterns.py`: the audit needs Linear and the bucket. pytest covers the skill text, the rubric files, and the scripts in `tests/test_audit*.py`, and a real audit run proves a change to it.
 - `plugins/craft/skills/review/scripts/base_rules.py` (run by **Copy the base rules** in `craft:review`): a case cannot run Bash. pytest covers it in `tests/test_base_rules.py`, with a bare `origin` in a temporary folder. Run it by hand from the repo root with `python3 plugins/craft/skills/review/scripts/base_rules.py dev "$(mktemp -d)/base"`.
@@ -87,13 +84,13 @@ A reviewer case is a folder in `plugins/craft/reviewer-evals/` with `prompt.md` 
 
 - The front matter of `prompt.md` has `runs: 1`, `allowed_tools: [Read, Glob, Grep, Skill]`, a `max_turns`, and a `timeout_seconds`.
 - The prompt asks for `craft:review` on a synthetic ticket and PR. It holds the spec, the diff, the PR body, the app evidence, and the **Metrics** section, because a case cannot reach Linear or GitHub. It states the rule files, with `docs/engineering.md` and the test seam rule as the base branch holds them, because a case cannot run the `base_rules.py` script.
-- The session writes the fresh reviewer's review itself, and checks each finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
+- The session writes the fresh reviewer's review itself, and checks each blocking finding itself, as **Check the findings** in `craft:review` says. Its last message is the posted review: the review after the finding check. A finding that the check drops wrongly is a miss too.
 - The case loads `craft:review` and runs on the `model:` in its header, the **Review** step model. The job passes no `--model`.
 - The graders are free graders only: one `tool_used` grader for `craft:review`, and `regex` graders.
   - An escape case passes when the posted verdict line starts with `FAIL`, and a numbered finding line that does not contain `— dropped:` names the case's place and label.
   - A clean case passes when the posted verdict line is `PASS — 0 blocking, <m> non-blocking`.
 - The case holds only synthetic code or craft's own text (`docs/adr/0009`).
-- A reviewer case files no ticket, because a case cannot reach Linear. Its posted review ends each `pre-existing` line with ` — not filed: reviewer case`. The graders do not change: an escape case still needs a `FAIL` verdict, so a planted bug that the review calls `pre-existing` is a miss.
+- A reviewer case runs no `craft` command, because a case cannot reach Linear. Its posted review has the line `**Non-blocking:** none`, and below it the heading line `**Not logged**`, with each non-blocking finding and each `rule candidate` as its numbered line with ` — not logged: reviewer case` at the end. The graders do not change: an escape case still needs a `FAIL` verdict, so a planted bug that the review calls non-blocking is a miss.
 
 A cloud session cannot run `claude plugin eval`. The app evidence of a reviewer case PR is the `reviewer-cases` job summary on that PR.
 

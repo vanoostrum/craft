@@ -9,10 +9,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tests.skill_text import (
-    AUDIT_SCRIPTS,
-    run_python,
-)
+from tests.helpers import AUDIT_SCRIPTS, run_python
 
 SCRIPT = AUDIT_SCRIPTS / "digest.py"
 

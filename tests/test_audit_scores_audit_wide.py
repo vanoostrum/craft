@@ -22,7 +22,7 @@ from tests.audit_fixtures import (
     searched,
     trace,
 )
-from tests.skill_text import table
+from tests.helpers import table
 
 
 def test_audit_wide_rows_follow_the_rows_per_craft_version(tmp_path: Path) -> None:

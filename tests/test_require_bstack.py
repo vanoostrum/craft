@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import run_python
+from tests.helpers import run_python
 from tests.transcripts import (
     BSTACK_HOOK,
     HOOKS,
@@ -86,9 +86,7 @@ def test_failed_bstack_call_still_counts(tmp_path: Path) -> None:
     assert run_hook(tmp_path, "pstack:how", [call, failed]) == ""
 
 
-@pytest.mark.parametrize(
-    "hook", ["require_bstack.py", "one_step_per_session.py", "upload_transcripts.py"]
-)
+@pytest.mark.parametrize("hook", ["require_bstack.py", "upload_transcripts.py"])
 def test_hook_runs_from_a_copied_plugin(tmp_path: Path, hook: str) -> None:
     """A hook run as a file from a copied plugin folder finds its helper modules.
 

@@ -1,6 +1,6 @@
 ---
 name: design
-description: Craft design step. Settle how screens look with the owner in Claude Design, then freeze the result into the gallery in design/. Project mode runs from craft:plan; ticket mode runs from craft:spec for tickets with the ui label.
+description: Craft design step. Settle how screens look with the owner in Claude Design, then freeze the result into the gallery in design/. craft:plan runs project mode for the main flows, then ticket mode for each planned ticket with the ui label.
 model: opus
 ---
 
@@ -15,24 +15,24 @@ The goal is to settle the look once, before the build. The owner changes their m
 One of:
 
 - **Project mode:** called by `craft:plan`, with the plan's flows, the plan ticket key, and the brief's **Look** section, if the plan came from a brief.
-- **Ticket mode:** called by `craft:spec`, with a ticket that has the `ui` label, after the grill.
+- **Ticket mode:** called by `craft:plan`, after project mode, for each planned ticket with the `ui` label, with the ticket's row and text from the plan document and the plan ticket key. The **Ad hoc route** of `craft:plan` calls it with the ticket's text and the ticket's own key. That key then stands for the plan ticket key in this skill: for `## Steering`, the branch, and the screenshots. For the **Ad hoc route**, `design-variants` comes from the `craft:plan` argument, else from `## Steering` on the ticket, such as on a craft 2 ticket, else it is `1`.
 
 ## Steps
 
-1. **Settle the platforms.** If the project has no `design/README.md`, create it as `gallery.md` describes. Read `Platforms` in `design/README.md`. If `platforms` under `## Steering` differs from it, use the steering value. If it is `not set`, derive it from the project information, as the Platforms section of `gallery.md` describes. Write the result to `design/README.md`. In the first prototype round, name the platforms and why, in one line, so the owner can correct them.
+1. **Settle the platforms.** If the project has no `design/README.md`, create it as `gallery.md` describes. Read `Platforms` in `design/README.md`. If it is `not set`, derive it from the project information, as the Platforms section of `gallery.md` describes. Write the result to `design/README.md`. In the first prototype round, name the platforms and why, in one line, so the owner can correct them.
 2. **Check the rollout stage.** Read `Current stage` in `design/README.md`. If a trigger for the next stage is met, follow **Rollout** below before you go on.
 3. **Read the gallery.** Read `design/gallery.css` and the pages in `design/pages/`. If there is no `design/gallery.css` yet, this run also sets the visual identity: colours, fonts, spacing, and the primary action. Do that in ticket mode too.
 4. **Prototype with the owner.** Iterate in Claude Design: the Artifact tool's Design type, started with `quickstart` and intent `design`. If this session has no Artifact tool, ask the owner to prototype in Claude Design and share the link. Show screens, not descriptions. Ask in chat; this is an exception to the Chat rule in `craft:rules`, like the grill.
    - **Project mode with a Look:** the brainstorm settled the look with the owner. Do not prototype again what the Look covers, and do not reopen its identity or its screens. Take the identity from its **Identity**, and freeze each screen in its **Screens** as it is on the canvas. Draw only the screens that the Look does not cover: one page per main flow of the plan that has no screen yet, in the chosen style. Show only those new screens to the owner, in one round. If the Look covers every main flow, skip the round.
    - **Project mode without a Look:** set the identity if needed, and draw one rough page per main flow of the plan.
    - **Project mode, both cases:** use realistic data. Leave states and edge cases out. Put all flows side by side and look for missing screens. Report each gap to `craft:plan` as a new ticket.
-   - **Ticket mode:** start from the existing page for this ticket, if there is one. Redraw each page that a `🤖 replan: stale` comment on the ticket names, with the decision from that comment. Settle only what the ticket needs: each state the app can reach, empty and error cases, and the real copy.
-   - **Variants.** Read `design-variants` from `## Steering` on the ticket, or on the plan ticket in project mode. If it is more than 1, draw that many prototypes of each new screen, and of the identity if this run sets it. In project mode with a Look, a new screen is one that is not in the Look, and the identity is set already. Make them differ in layout or flow, not only in colour. Show them side by side and ask the owner to pick one, or to combine parts of them. Then iterate on that one only. A page that already exists in the gallery is changed in place, without variants.
+   - **Ticket mode:** start from the existing page for this ticket, if there is one. Settle only what the ticket needs: each state the app can reach, empty and error cases, and the real copy.
+   - **Variants.** Read `design-variants` from `## Steering` on the plan ticket. For the **Ad hoc route**, read it as **Ticket mode** says. If it is more than 1, draw that many prototypes of each new screen, and of the identity if this run sets it. In project mode with a Look, a new screen is one that is not in the Look, and the identity is set already. Make them differ in layout or flow, not only in colour. Show them side by side and ask the owner to pick one, or to combine parts of them. Then iterate on that one only. A page that already exists in the gallery is changed in place, without variants.
    - **Platforms.** Draw the variants on the primary platform only, the first in `Platforms`. Once the owner has picked one, draw it on each other platform, and iterate on all of them together. Keep the structure, the flow, and the copy of the chosen variant; change only what the platform needs, such as navigation, layout, and controls. For a native platform, follow its conventions. When the owner asks for a change, make it on every platform.
    - Stop when the owner says the screens are right. Do not reopen identity decisions in ticket mode unless the owner asks.
 5. **Freeze into the gallery.** Write the result as static HTML in `design/pages/`, as `gallery.md` describes. One file per screen state, covering every platform. Use only `design/gallery.css` for styles. A page that the ticket changes must show the change; a page that it does not touch stays as it is.
 6. **Take screenshots.** Run `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>` for each new or changed page, on each platform, with an evidence folder outside the repo, such as a temporary folder. Open each image and compare it with the prototype. Fix the HTML until they match.
-7. **Commit** to the ticket branch from the naming rule (in project mode, the plan ticket's branch) with the `Craft-Issue` trailer. Push. Attach the screenshots to the Linear ticket.
+7. **Commit** to the plan ticket's branch with the `Craft-Issue` trailer. Push. Attach the screenshots to the plan ticket. For the **Ad hoc route**, the branch is the ticket's own, named as **Git** in `craft:rules` says, so `craft start` checks it out later.
 8. **Return** to the calling step: the platforms, the list of gallery pages with one line each, and any gaps found in project mode.
 
 ## Rollout

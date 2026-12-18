@@ -16,7 +16,7 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 
 ## Platforms
 
-`Platforms` lists the screens that the project targets, primary platform first. `craft:design` sets it on its first run, and changes it only when the owner asks or the steering argument `platforms` says so.
+`Platforms` lists the screens that the project targets, primary platform first. `craft:design` sets it on its first run, and changes it only when the owner asks.
 
 | Platform | What | Window |
 |---|---|---|
@@ -25,7 +25,7 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 | `ios` | Native iOS app. Follows Apple's Human Interface Guidelines. | 393×852 |
 | `android` | Native Android app. Follows Material Design. | 412×915 |
 
-`craft:design` derives the platforms from the project information: the plan or ticket, the notes under `## Steering`, `CLAUDE.md`, and the code. A web app gets `desktop, mobile`, unless the project says it is desktop-only or mobile-first. A native app gets `ios`, `android`, or both, and no web platform unless the project also has a web app. The owner confirms the platforms in the first prototype round.
+`craft:design` derives the platforms from the project information: the plan or ticket, the standing notes, `CLAUDE.md`, and the code. A web app gets `desktop, mobile`, unless the project says it is desktop-only or mobile-first. A native app gets `ios`, `android`, or both, and no web platform unless the project also has a web app. The owner confirms the platforms in the first prototype round.
 
 ## Layout
 
@@ -48,10 +48,9 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 
 ## Who changes the gallery
 
-- `craft:design` adds and changes pages, with the owner, before the spec gate.
-- `craft:build` does not change the gallery, except for polish fixes asked at the merge gate. A polish fix changes the code and the gallery in the same PR.
+- `craft:design` adds and changes pages, with the owner, before the plan gate, or before the question message of the **Ad hoc route**.
+- `craft:build` does not change the gallery.
 - Feedback that changes the design, not only polishes it, goes back to `craft:design`.
-- The replan check in `craft:next` marks the pages of later tickets stale when a decision changes their screen. `craft:design` redraws a stale page when its ticket is grilled.
 
 ## Rollout stages
 

@@ -2,6 +2,8 @@
 
 Narrowed by `docs/adr/0016`: for a PR that changes the project rules, the review reads the base branch copy of `docs/engineering.md`.
 
+Changed by CRAFT-343: a project rule from a rule candidate links its Findings log entry, as `Source: Findings log #<n>, <source>`. A rule from a craft 2 lesson keeps the PR it came from.
+
 The engineering rules are the written rules that the code of a project must follow. They come in three layers:
 
 - the **shared rules**, in the craft plugin at `plugins/craft/skills/rules/engineering.md`, for every project;
@@ -10,7 +12,7 @@ The engineering rules are the written rules that the code of a project must foll
 
 The project rules win over the profile, and the profile wins over the shared rules. The `Stacks` key in `.claude/craft.md` names the profile of each path of the repo, so a repo with two stacks works now, and a project with more than one repo fits later.
 
-`craft:spec`, `craft:build`, and `craft:review` each read all three layers explicitly, before they write or judge anything. Spec raises a conflict between a ticket and a rule in the grill, build follows the rules before it writes code, and review checks the code against the same text. No rule is hidden until the review.
+`craft:plan`, `craft:build`, and `craft:review` each read all three layers explicitly, before they write or judge anything. The plan raises a conflict between a ticket and a rule as a question in its one question message, build follows the rules before it writes code, and review checks the code against the same text. No rule is hidden until the review.
 
 A rule earns its place only when it is a choice between valid options that the model cannot guess, or something that agents get wrong although they know better. Well-known practice is named in one line, not restated. The main reader of the code is the next agent.
 

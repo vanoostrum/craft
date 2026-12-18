@@ -12,12 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.skill_text import (
-    AUDIT_SCRIPTS,
-    CRAFT_CONFIG,
-    run_python,
-    table,
-)
+from tests.helpers import AUDIT_SCRIPTS, CRAFT_CONFIG, run_python, table
 
 SCRIPT = AUDIT_SCRIPTS / "stacks.py"
 CONFIG = """# Craft config

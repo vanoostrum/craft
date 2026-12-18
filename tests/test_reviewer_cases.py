@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import REVIEWER_CASES as SCRIPT
-from tests.skill_text import REVIEWER_EVALS as CASES
-from tests.skill_text import VERIFY_SKILL as VERIFY
-from tests.skill_text import (
+from tests.helpers import REVIEWER_CASES as SCRIPT
+from tests.helpers import REVIEWER_EVALS as CASES
+from tests.helpers import VERIFY_SKILL as VERIFY
+from tests.helpers import (
     commit_all,
     git,
     origin_clone,

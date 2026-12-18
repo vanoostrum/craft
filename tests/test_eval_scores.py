@@ -4,10 +4,7 @@
 import json
 from pathlib import Path
 
-from tests.skill_text import (
-    ROOT,
-    run_python,
-)
+from tests.helpers import ROOT, run_python
 
 SCRIPT = ROOT / ".github" / "scripts" / "eval_scores.py"
 

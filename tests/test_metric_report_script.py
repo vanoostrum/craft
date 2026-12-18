@@ -15,13 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
-    ROOT,
-    commit_files,
-    git,
-    run_python,
-    write_files,
-)
+from tests.helpers import ROOT, commit_files, git, run_python, write_files
 
 SCRIPT = ROOT / ".claude" / "skills" / "project-verify" / "scripts" / "metric_report.py"
 PYTEST_SETTINGS = """\

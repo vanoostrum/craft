@@ -2,7 +2,7 @@
 
 A software factory for AI-assisted software engineering.
 
-Craft is a Claude Code plugin that runs software work for the owner. It takes a Linear ticket through **spec → build → test → review → merge**, and stops at a gate for the owner's approval: after the spec, and before the merge.
+Craft is a Claude Code plugin that runs software work for the owner. `craft:plan` turns the work into Linear tickets, and the owner approves the plan once, at the plan gate. Then a ticket run builds, tests, reviews, and merges each ticket on its own.
 
 Before the tickets, craft can brainstorm an idea with the owner into a brief (`craft:brainstorm`), describe the project's environments into a brief (`craft:setup`), and plan a brief into tickets (`craft:plan`).
 
@@ -10,11 +10,17 @@ Before the tickets, craft can brainstorm an idea with the owner into a brief (`c
 
 The terms that craft uses, such as the project, the owner, and gate, are in **Terms** in `plugins/craft/skills/rules/SKILL.md`.
 
-The steps keep plain names: `craft:brainstorm`, `craft:setup`, `craft:plan`, `craft:spec`, `craft:design`, `craft:build`, `craft:review`, `craft:merge`, and `craft:next`. `craft:rules` holds the rules that every step loads first.
+The steps keep plain names: `craft:brainstorm`, `craft:setup`, `craft:plan`, `craft:design`, `craft:build`, and `craft:review`. `craft:sweep`, `craft:audit`, and `craft:review scope=codebase` run outside the ticket flow. `craft:rules` holds the rules that every step loads first.
 
-## One-shot mode
+## How craft 3 runs
 
-Run `craft:plan <brief> mode=one-shot` to take a whole plan to merged code with one approval: the plan gate. The plan lists up front every action only you can take and every paid service, with its price. After the plan gate, craft grills every ticket with you in one session, one after another, without spec gates: your answers are the approval. A fresh agent reviews each spec, and craft builds, reviews, and merges each ticket as soon as its blockers are merged, while you answer the later grills. When every ticket has a spec, a fresh agent reviews all specs together. The plan gate asks you to reply with a merge approval: one sentence, ready to copy, that lets the build threads merge the plan's PRs. If a ticket needs you, craft tells you at once, and a "fixed" reply puts it back in the run. A merge that needs your go-ahead goes on only when you reply "merge" in its build thread, or, in a terminal, start `claude "Run craft:merge on <key>"`; not with "fixed" or a change in Linear. Craft tells you when it is done. Tickets that set up or change staging or production keep the spec gate and the merge gate, and run after the rest.
+Run `craft:plan` on a brief, a project spec, a sentence, or a ticket. The plan writes tickets with an intent and acceptance criteria. It asks every question that it cannot answer well on its own in one question message. When the project has no standing merge approval yet, that message also holds the standing merge approval sentence, filled in and ready to copy. Your reply with that sentence lets ticket runs merge into the base branch of that repo. Work of one or two tickets takes the ad hoc route: the plan at the size of one or two tickets, with no plan gate, and a question message only when it needs you.
+
+`craft next` prints every ticket in **Todo** whose blockers are **Done**, and a ticket run starts for each one at once, in parallel (`docs/adr/0021`). A ticket run writes tests first, builds, opens the PR, has a fresh agent review it, fixes, and merges when CI is green and the review passes. After each merge, `craft shipped` posts the what shipped report: what changed, screenshots, each decision that the agent took on its own, and each acceptance criterion that it adjusted. Reply to what shipped with feedback: it takes the ad hoc route and becomes a new ticket.
+
+A ticket with the `hard-gate` label waits at its merge until you name its PR in your own words. Craft sets the label on a ticket that sets up or changes staging, production, or the release path, starts a release, adds a paid service, or removes, renames, or retypes stored data. When a ticket needs you, craft moves it to **Needs human** and tells you at once.
+
+Each project has two Linear documents. The `Decision log` holds your answers, each decision that the agent took on its own, and each merge approval. The `Findings log` holds the non-blocking findings and the rule candidates of each review (`docs/adr/0020`). `craft:sweep` runs nightly from a scheduled task: it weighs the open findings and fixes up to 8 of them through the ad hoc route.
 
 ## Install
 
@@ -26,7 +32,7 @@ To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GC
 
 ## Set up a project
 
-Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md` with the `Stacks` row, `docs/engineering.md`, and the test seam line in `CLAUDE.md`, and its first ticket is a walking skeleton that adds the verify skill with the metric report, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. At v1, the milestone checkpoint offers `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
+Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md` with the `Stacks` row, `docs/engineering.md`, and the test seam line in `CLAUDE.md`, and its first ticket is a walking skeleton that adds the verify skill with the metric report, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. Once v1 works, run `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
 
 When it is done, a project gives craft these things:
 
@@ -59,21 +65,20 @@ When it is done, a project gives craft these things:
 
    And this craft-only rule, so that an agent does not change code outside craft. Paste it into the claude.ai project instructions too:
 
-   > Every code change goes through craft. Start with `craft:spec` for a single ticket, or `craft:plan` for bigger work. Never edit code outside a craft step.
+   > Every code change goes through craft. Start with `craft:plan`, for one ticket or a bigger piece of work. Never edit code outside a craft step.
 
 5. **Fixed paths:** `GLOSSARY.md`, `docs/adr/`, and the design gallery in `design/`. `craft:design` creates the gallery on its first run.
 6. **A Linear team and a Linear project.** One team holds all of the owner's projects; each project is a Linear project in it, with the briefs and plans as documents and the tickets as its backlog. The team has the states that `STATES` in `plugins/craft/skills/setup/scripts/linear_team.py` lists, and the label `ui`. `craft:setup` creates the team, or completes an existing team, and creates the project, with `plugins/craft/skills/setup/scripts/linear_team.py`. The script needs a Linear personal API key that can create teams. In the cloud environment, allow the host `api.linear.app` and add a network secret for it: header `Authorization`, the key as the value, without `Bearer`. In a terminal, set `LINEAR_API_KEY`. Linear's Free plan allows two teams.
 7. **A GitHub repository** with the required checks on the base branch and "Automatically delete head branches" on.
 
-## Upgrade to 2.3
+## Upgrade to 3.0
 
-Craft 2.3 keeps all projects in one Linear team, with one Linear project per project. Its briefs and plans are documents in that project, and its tickets are the backlog. A plan's tickets are sub-issues of its plan ticket. To upgrade a project:
+Craft 3.0 replaces the spec step, the spec and merge gates, and one-shot mode with ticket runs (`docs/adr/0019`). The release waits until no craft 2 ticket is in **Specifying**, **Ready to build**, **Building**, or **In Review**. After the release, do this for each project:
 
-1. Pick the shared team, and run `linear_team.py <TEAM KEY> <team name> <project name>` from `plugins/craft/skills/setup/scripts/` to complete it and create the project.
-2. Move the project's open tickets and briefs into that Linear project.
-3. Add `| Linear project | <name> |` to `.claude/craft.md`, and set `Linear team` to the shared team.
-
-A step that finds no `Linear project` key asks the owner for it and adds it.
+1. In the project's `CLAUDE.md` and in its claude.ai project instructions, replace the craft-only line with the one in **Set up a project**, which says to start with `craft:plan`.
+2. Give the standing merge approval for the project: send the filled sentence from **Merge approval** in `plugins/craft/skills/plan/SKILL.md`, in reply to the plan's question message, or in the thread of a ticket run that stops for it.
+3. Add a nightly scheduled task with the prompt "Run craft:sweep" in the project.
+4. In `.claude/craft.md`, replace the sentence under `## Standing notes` that compares a standing note with a `note=` on one ticket with "A note here applies to every ticket." Craft 3 has no `note=` argument.
 
 ## Development
 

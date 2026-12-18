@@ -24,7 +24,7 @@ from tests.audit_fixtures import (
     searched,
     trace,
 )
-from tests.skill_text import table
+from tests.helpers import table
 
 
 def escape_rows(out: str) -> list[tuple[str, str, str, str, str, str, str]]:
@@ -53,7 +53,7 @@ def test_an_escape_row_is_a_rate_per_searched_ticket(tmp_path: Path) -> None:
     )
     blind = score_row(out, "2.9.2", BLIND_SPOTS)
     assert (blind["Rubric version"], blind["Judged"], blind["Value"]) == (
-        "5",
+        "6",
         "4",
         "0.25",
     )
@@ -63,17 +63,15 @@ def test_an_escape_row_is_a_rate_per_searched_ticket(tmp_path: Path) -> None:
 def test_each_phase_with_no_escape_item_gets_a_no_rubric_row(
     tmp_path: Path,
 ) -> None:
-    """Q3: plan, spec, and build; the review phase has Blind spots."""
+    """Q3: plan and build, and no spec row; the review phase has Blind spots."""
     out = scores_output(
         tmp_path, [], escapes=escapes_key([searched(1), searched(2)], [])
     )
     assert escape_rows(out) == [
-        ("Review", "5", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
-        ("Review", "5", "all", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "6", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "6", "all", BLIND_SPOTS, "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "all", "Escapes: plan", "2", "0.00", "—"),
-        (NO_RUBRIC, "—", "2.9.2", "Escapes: spec", "2", "0.00", "—"),
-        (NO_RUBRIC, "—", "all", "Escapes: spec", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: build", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "all", "Escapes: build", "2", "0.00", "—"),
     ]
@@ -196,14 +194,13 @@ def test_a_rubric_argument_prints_only_its_escape_row(tmp_path: Path) -> None:
     )
     assert [r[3] for r in escape_rows(out) if r[2] != "all"] == [
         "Escapes: plan",
-        "Escapes: spec",
         "Escapes: build",
     ]
 
 
 def test_an_escape_row_has_its_trend(tmp_path: Path) -> None:
     """At last audit from the previous report's same row."""
-    audit = escapes_key([searched(1), searched(2)], [trace(1, "spec")])
+    audit = escapes_key([searched(1), searched(2)], [trace(1, "plan")])
     first = scores_output(tmp_path, [], escapes=audit)
     second = scores_output(
         tmp_path,
@@ -211,8 +208,8 @@ def test_an_escape_row_has_its_trend(tmp_path: Path) -> None:
         escapes=escapes_key([searched(3)], []),
         previous=first.replace("0.50", "0\\.50"),
     )
-    spec = score_row(second, "2.9.2", "Escapes: spec", NO_RUBRIC)
-    assert (spec["Value"], spec["At last audit"]) == ("0.00", "0.50")
+    plan = score_row(second, "2.9.2", "Escapes: plan", NO_RUBRIC)
+    assert (plan["Value"], plan["At last audit"]) == ("0.00", "0.50")
     assert score_row(second, "2.9.2", BLIND_SPOTS)["At last audit"] == "0.00"
 
 
@@ -220,6 +217,7 @@ def test_an_escape_row_has_its_trend(tmp_path: Path) -> None:
     ("bad", "error"),
     [
         (escapes_key([searched(1)], [trace(1, "deploy")]), "phase"),
+        (escapes_key([searched(1)], [trace(1, "spec")]), "phase"),
         (escapes_key([searched(1)], [trace(2)]), "not a searched ticket"),
         (escapes_key([searched(1)], [trace(1, answer="maybe")]), "answer"),
         (

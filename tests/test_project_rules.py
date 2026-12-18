@@ -8,15 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import (
+from tests.helpers import (
     CLAUDE_MD,
     CRAFT_CONFIG,
     PROJECT_RULES,
     ROOT,
     RULE_NAME,
-    adr,
     after,
-    bullet,
     section,
     table_row,
 )
@@ -42,13 +40,12 @@ RULE_SECTIONS = {
         "Share test helpers in the helper modules.",
     ],
 }
-# A rule from an approved lesson, as `craft:merge` writes it (CRAFT-109).
+# The source of a rule from a craft 2 lesson or from a rule candidate, as the
+# `docs/engineering.md` format in `craft:rules` says.
+PULL = r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+"
 LESSON_SOURCE = re.compile(
-    r"Source: lesson, https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$"
-)
-LESSON_RULE = (
-    "- **Name the owner of each check.** Each check says which step runs it. "
-    "Source: lesson, https://github.com/vanoostrum/craft/pull/70"
+    rf"Source: (?:lesson, {PULL}"
+    rf"|Findings log #\d+, (?:{PULL}|Codebase review: \d{{4}}-\d{{2}}-\d{{2}}))$"
 )
 # Each `## In CLAUDE.md` bullet, with a phrase that its `CLAUDE.md` line holds.
 CLAUDE_RULES = {
@@ -75,26 +72,8 @@ def project_rules() -> str:
     return PROJECT_RULES.read_text(encoding="utf-8")
 
 
-def with_lessons() -> str:
-    """Return craft's rules after `craft:merge` wrote two approved lessons.
-
-    One lesson goes into a topic section, and one into a new `## Lessons`
-    section before `## In CLAUDE.md`, as the `docs/engineering.md` format in
-    `craft:rules` says.
-    """
-    text = project_rules().replace(
-        "\n\n## Public repo\n", f"\n{LESSON_RULE}\n\n## Public repo\n", 1
-    )
-    lessons = LESSON_RULE.replace("Name the owner", "Name the reader")
-    return text.replace(
-        "\n## In CLAUDE.md\n", f"\n## Lessons\n\n{lessons}\n\n## In CLAUDE.md\n", 1
-    )
-
-
-# Each check below runs on craft's rules as they are, and with approved lessons.
-TEXTS = pytest.mark.parametrize(
-    "rules", [project_rules, with_lessons], ids=["as-is", "with-lessons"]
-)
+# Each check below runs on craft's rules as they are.
+TEXTS = pytest.mark.parametrize("rules", [project_rules], ids=["as-is"])
 
 
 def headings(text: str) -> list[str]:
@@ -145,17 +124,13 @@ def test_project_rules_start_with_the_title_and_the_layer_order() -> None:
 
 @TEXTS
 def test_project_rules_have_the_sections_in_order(rules: Callable[[], str]) -> None:
-    """The rule sections come in order, then `## Lessons` if any, then CLAUDE.md."""
-    found = headings(rules())
-    assert found in (
-        [*RULE_SECTIONS, "In CLAUDE.md"],
-        [*RULE_SECTIONS, "Lessons", "In CLAUDE.md"],
-    )
+    """The rule sections come in order, then `## In CLAUDE.md`."""
+    assert headings(rules()) == [*RULE_SECTIONS, "In CLAUDE.md"]
 
 
 @TEXTS
 def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
-    """Each section holds its rules in order; an approved lesson may join them."""
+    """Each section holds its rules in order; a rule from a candidate may join."""
     text = rules()
     for heading, names in RULE_SECTIONS.items():
         found = [
@@ -166,7 +141,7 @@ def test_project_rules_hold_their_rules(rules: Callable[[], str]) -> None:
 
 @TEXTS
 def test_each_rule_ends_with_its_source(rules: Callable[[], str]) -> None:
-    """Each rule bullet ends with a `Source:` part: a sentence, or a lesson's PR."""
+    """Each rule bullet ends with a `Source:` part: a sentence, or a log source."""
     for rule_text in all_rule_bullets(rules()):
         assert "Source: " in rule_text, rule_text
         assert rule_text.endswith(".") or LESSON_SOURCE.search(rule_text), rule_text
@@ -187,7 +162,7 @@ def test_project_rules_replace_no_rule_and_set_no_threshold(
 
 @TEXTS
 def test_each_source_path_exists(rules: Callable[[], str]) -> None:
-    """Each path in a `Source:` part is a file of the repo; a lesson cites its PR."""
+    """Each path in a `Source:` part is a file of the repo, or a log source."""
     for rule_text in all_rule_bullets(rules()):
         if LESSON_SOURCE.search(rule_text):
             continue
@@ -196,13 +171,6 @@ def test_each_source_path_exists(rules: Callable[[], str]) -> None:
         assert paths, rule_text
         for path in paths:
             assert (ROOT / path).is_file(), path
-
-
-def test_with_lessons_adds_a_rule_and_a_lessons_section() -> None:
-    """The second text really holds a lesson rule in a topic and in `## Lessons`."""
-    text = with_lessons()
-    assert LESSON_RULE in section(text, "Skill text")
-    assert "Name the reader" in section(text, "Lessons")
 
 
 # Criterion 4: `## In CLAUDE.md` links the lines and copies none of them.
@@ -227,53 +195,6 @@ def test_project_rules_copy_no_sentence_of_claude_md() -> None:
         for sentence in SENTENCE_END.split(BOLD.sub("", line).strip(" -")):
             if len(sentence.split()) >= MIN_COPY_WORDS:
                 assert sentence not in rules, sentence
-
-
-@pytest.mark.parametrize(
-    ("name", "title", "pointer"),
-    [
-        (
-            "0001",
-            "# The eval smoke suite is the app driver, and `evals` is a required check",
-            (
-                "Changed by `docs/adr/0014`: the `evals` job is off, and the `verify` "
-                "skill runs the smoke suite locally. The suite stays the app driver."
-            ),
-        ),
-        (
-            "0011",
-            "# Engineering rules in three layers, loaded by each step",
-            (
-                "Narrowed by `docs/adr/0016`: for a PR that changes the project "
-                "rules, the review reads the base branch copy of `docs/engineering.md`."
-            ),
-        ),
-    ],
-)
-def test_a_changed_adr_points_to_the_adr_that_changed_it(
-    name: str, title: str, pointer: str
-) -> None:
-    """The line after the unchanged title names the ADR that changed the decision."""
-    lines = adr(name).splitlines()
-    assert lines[0] == title
-    assert lines[2] == pointer
-
-
-def test_smoke_case_rule_states_the_budget() -> None:
-    """The smoke-case rule states the limits of a case, and no cap on local runs."""
-    rule = bullet(project_rules(), "Keep smoke cases in the repo and in budget.")
-    for sentence in (
-        "A smoke case does not reach Linear or GitHub.",
-        "Each smoke case sets `runs: 1`, a low `max_turns`, and a `timeout_seconds`.",
-        "Local runs have no cost cap.",
-        "The `evals` job ran the suite within `--max-cost-usd 1`.",
-        "The cap comes back with the job.",
-    ):
-        assert sentence in rule
-    assert rule.endswith(
-        "Source: `docs/adr/0001-eval-smoke-suite-is-the-app-driver.md`, "
-        "`docs/adr/0014-evals-job-is-off.md`."
-    )
 
 
 def imported_test_modules(path: Path) -> list[str]:

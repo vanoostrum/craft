@@ -5,18 +5,8 @@ These tests check the text of the audit step, and the proposal terms of
 `GLOSSARY.md`. The scripts have their own tests.
 """
 
-from tests.skill_text import (
-    AUDIT,
-    GLOSSARY,
-    REVIEWER_CASE_NOTE,
-    after,
-    audit_step,
-    frontmatter,
-    in_order,
-    section,
-    skill,
-    unjudged,
-)
+from tests.helpers import AUDIT, GLOSSARY, after, frontmatter, section
+from tests.skill_text import audit_step, in_order, skill, unjudged
 
 # **Patterns** and **Proposals**.
 
@@ -131,16 +121,10 @@ def test_the_proposal_ticket() -> None:
         "`## Goal`",
         "`## Measure`",
         "`## Evidence`",
-        "`## Steering`",
     ]
     assert in_order(text, parts)
     assert "`Measure: <rubric> | <rubric version> | <item>`" in text
     assert "`Value at proposal: <value> (<Judged> judged)`" in text
-    assert (
-        "`## Steering`: the same lines as the `## Steering` of a **Reviewer case "
-        "ticket** in **Escapes**, with the same note from `docs/adr/0009`."
-    ) in text
-    assert REVIEWER_CASE_NOTE not in text
 
 
 def test_proposals_stay_in_linear_and_change_only_craft() -> None:
@@ -231,16 +215,6 @@ PROPOSAL_GLOSSARY_ROWS = (
         "proposal. |"
     ),
     (
-        "| Proposal | A change to a craft skill or step that an audit proposes from a "
-        "pattern, with the measure it should move and that measure's value at the "
-        "proposal. It is a ticket in **Backlog** with the label `audit`. It links the "
-        "audit report, and its ticket and spec may describe the evidence behind it, "
-        "with short examples. Its title names only the craft change. Its PR, branch, "
-        "and repo files quote only craft's own skill text and summary numbers, and a "
-        "`note=` on the ticket tells every step so (`docs/adr/0009`). Later audits "
-        "report how its measure moved after its release. |"
-    ),
-    (
         "| Audit-wide row | A row of `## Scores` with the craft version `all`: the "
         "Phase score, a per-ticket check, a measure value, or an escape row, over all "
         "tickets of one audit that its rows per craft version count. The Pattern rule "
@@ -250,11 +224,11 @@ PROPOSAL_GLOSSARY_ROWS = (
 
 
 def test_the_glossary_has_the_proposal_terms() -> None:
-    """Criterion 10: Pattern, Proposal, and Audit-wide row after Phase score."""
+    """Criterion 10: Pattern, and Audit-wide row after Phase score."""
     lines = GLOSSARY.read_text(encoding="utf-8").splitlines()
     for line in PROPOSAL_GLOSSARY_ROWS:
         assert line in lines, line
     phase = next(
         i for i, line in enumerate(lines) if line.startswith("| Phase score |")
     )
-    assert lines[phase + 1] == PROPOSAL_GLOSSARY_ROWS[2]
+    assert lines[phase + 1] == PROPOSAL_GLOSSARY_ROWS[1]

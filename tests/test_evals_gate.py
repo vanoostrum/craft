@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.skill_text import ROOT, commit_files, git, run_python
+from tests.helpers import ROOT, commit_files, git, run_python
 
 GATE = ROOT / ".github" / "scripts" / "evals_gate.py"
 KEY = "ANTHROPIC_API_KEY"
