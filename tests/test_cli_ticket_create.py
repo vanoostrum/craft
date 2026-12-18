@@ -16,7 +16,7 @@ from tests.cli_fakes import (
     FakeLinear,
     run_craft,
 )
-from tests.linear_complexity import COMPLEXITY_LIMIT
+from tests.helpers import COMPLEXITY_LIMIT
 
 type Board = tuple[FakeLinear, str]
 

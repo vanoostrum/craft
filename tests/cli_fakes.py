@@ -25,8 +25,7 @@ from typing import Any, override
 
 import pytest
 
-from tests.helpers import ROOT, git, run_python
-from tests.linear_complexity import COMPLEXITY_LIMIT, complexity
+from tests.helpers import COMPLEXITY_LIMIT, ROOT, Json, complexity, git, run_python
 from tests.transcripts import git_repo
 
 CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
@@ -67,7 +66,6 @@ CLI_CONFIG = f"""# Craft config
 - The cloud agents run on Linux.
 """
 
-type Json = dict[str, Any]
 type Reply = dict[str, Any]
 
 LINEAR_DEFAULT_STATES = [
