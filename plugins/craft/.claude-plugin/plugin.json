@@ -1,6 +1,6 @@
 {
   "name": "craft",
-  "version": "2.12.1",
+  "version": "3.0.0",
   "description": "Craft plans Linear tickets with Claude Code, then builds, reviews, and merges each ticket in its own ticket run, and stops for the owner at the plan gate, at hard gates, and when a ticket needs them.",
   "author": {
     "name": "Theo van Oostrum",
