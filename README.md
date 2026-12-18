@@ -30,7 +30,15 @@ Install craft as an account plugin: in claude.ai, add the plugins to your accoun
 
 To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `storage.googleapis.com`. See `plugins/craft/hooks/upload_transcripts.py`.
 
-In a cloud project thread, Claude Code writes no transcript file. There the upload hook keeps its own record of the session's prompts and Skill calls, and uploads that. Its segments have the step, the ticket, and the times, but no tokens.
+In a cloud project thread, Claude Code writes no transcript file. There the upload hook keeps its own record of the session's prompts and Skill calls, and uploads that. Its segments have the step, the ticket, and the times. For their tokens and model, turn on Claude Code's OpenTelemetry export to a receiver that the hook starts in the container. Add these variables to the cloud environment:
+
+```
+CLAUDE_CODE_ENABLE_TELEMETRY=1
+OTEL_LOGS_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4318/v1/logs
+OTEL_LOG_TOOL_DETAILS=1
+```
 
 To learn of a missing upload within a day, add a nightly scheduled task in the claude.ai project, with a checkout of a craft project, such as this repo, and this prompt:
 

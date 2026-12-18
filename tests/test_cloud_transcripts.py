@@ -6,9 +6,18 @@ session's prompts and Skill calls itself, and uploads that record as the
 session's transcript.
 """
 
+import contextlib
 import gzip
 import json
+import os
+import signal
+import socket
+import time
+import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
 
 from tests.transcripts import (
     HOOK,
@@ -130,3 +139,104 @@ def test_plugin_records_skill_calls_and_prompts() -> None:
     hook = '"${CLAUDE_PLUGIN_ROOT}/hooks/upload_transcripts.py"'
     assert hook in " ".join(hook_commands("PostToolUse", "Skill"))
     assert hook in " ".join(hook_commands("UserPromptSubmit"))
+
+
+OTEL_MODEL = "claude-opus-5-5"
+
+
+def free_port() -> int:
+    """Return a local port that nothing listens on now."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def api_request(session: str, **values: object) -> dict[str, object]:
+    """Return an OTLP JSON log body with one Claude Code API request event."""
+    attributes = [
+        {"key": key, "value": {"stringValue": str(value)}}
+        for key, value in {"session.id": session, **values}.items()
+    ]
+    record = {
+        "timeUnixNano": str(time.time_ns()),
+        "body": {"stringValue": "claude_code.api_request"},
+        "attributes": attributes,
+    }
+    other = {"body": {"stringValue": "claude_code.user_prompt"}, "attributes": []}
+    scope = {"scope": {"name": "com.anthropic.claude_code.events"}}
+    return {"resourceLogs": [{"scopeLogs": [{**scope, "logRecords": [other, record]}]}]}
+
+
+def post_logs(port: int, body: dict[str, object]) -> None:
+    """Send an OTLP JSON logs body to the receiver, waiting until it listens."""
+    deadline = time.monotonic() + 10
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/logs",
+        json.dumps(body).encode(),
+        {"Content-Type": "application/json"},
+    )
+    while True:
+        try:
+            with urllib.request.urlopen(request, timeout=2):  # noqa: S310 - local.
+                return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
+
+
+@pytest.fixture
+def telemetry_env(tmp_path: Path) -> Iterator[tuple[dict[str, str], int]]:
+    """Return a configured environment whose OTLP logs go to a local port.
+
+    The receiver that the hook starts is stopped after the test.
+    """
+    port = free_port()
+    env = {
+        **configured_env(tmp_path),
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
+        "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": f"http://127.0.0.1:{port}/v1/logs",
+    }
+    yield env, port
+    pid_file = tmp_path / "tmp" / "craft-transcripts" / "usage-receiver.pid"
+    if pid_file.exists():
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(int(pid_file.read_text("utf-8")), signal.SIGTERM)
+
+
+def test_api_request_events_add_tokens(
+    tmp_path: Path, project: Path, telemetry_env: tuple[dict[str, str], int]
+) -> None:
+    """Each API request event of the session counts toward the running segment."""
+    env, port = telemetry_env
+    run_hook_call(HOOK, cloud_event("UserPromptSubmit", project, prompt="Go."), env)
+    run_hook_call(HOOK, cloud_skill_call(project, "craft:build", BUILD_TICKET), env)
+    usage = {"input_tokens": 120, "output_tokens": 7, "cache_read_tokens": 50}
+    post_logs(port, api_request(SESSION, model=OTEL_MODEL, request_id="r1", **usage))
+    post_logs(port, api_request("another-session", model=OTEL_MODEL, input_tokens=9))
+    run_hook_call(HOOK, cloud_event("Stop", project), env)
+    wait_for_log(tmp_path, lambda text: " uploaded " in text, "no upload")
+
+    segment = metadata(tmp_path)["segments"][0]
+    assert segment["model"] == OTEL_MODEL
+    assert segment["tokens"] == {
+        OTEL_MODEL: {
+            "input_tokens": 120,
+            "output_tokens": 7,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 50,
+        }
+    }
+
+
+def test_no_receiver_for_a_remote_endpoint(
+    project: Path, telemetry_env: tuple[dict[str, str], int]
+) -> None:
+    """An endpoint off this machine gets no receiver: the export goes there."""
+    env, port = telemetry_env
+    env["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"] = f"http://collector.example:{port}/v1/logs"
+    run_hook_call(HOOK, cloud_event("UserPromptSubmit", project, prompt="Go."), env)
+    time.sleep(1)
+
+    with socket.socket() as probe:
+        assert probe.connect_ex(("127.0.0.1", port)) != 0
