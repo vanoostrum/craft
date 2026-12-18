@@ -38,11 +38,12 @@ from command import (
     out,
     post_comment,
     read_body,
+    read_pages,
     show,
     update_issue,
     where,
 )
-from linear import LinearError, gql
+from linear import LinearError
 from repo import GitError, git, has_ref
 
 TODO = "Todo"
@@ -50,12 +51,16 @@ BUILDING = "Building"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
 READY = (
-    "query Ready($team: String!, $project: String!, $state: String!) { "
-    "issues(first: 100, filter: { team: { key: { eq: $team } }, "
+    "query Ready($team: String!, $project: String!, $state: String!, "
+    "$first: Int!, $after: String) { issues(first: $first, after: $after, "
+    "filter: { team: { key: { eq: $team } }, "
     "project: { name: { eq: $project } }, state: { name: { eq: $state } } }) "
     "{ nodes { identifier title description url priority priorityLabel "
-    f"{RELATIONS} }} }} }}"
+    f"{RELATIONS} }} pageInfo {{ hasNextPage endCursor }} }} }}"
 )
+# Tickets per page of `Ready`: one page of 50 costs 8582 of Linear's complexity limit
+# of 10,000.
+READY_PAGE = 50
 
 RETRY = re.compile(r"^🤖 build: retry (\d+) of 4\b")
 # A comment after which the failed attempts count from 0 again.
@@ -126,7 +131,7 @@ def cmd_next(_: argparse.Namespace) -> None:
     """Print the Todo tickets of the project whose blockers are all Done."""
     team, project = where(config.read())
     variables = {"team": team, "project": project, "state": TODO}
-    todo = gql(READY, variables)["issues"]["nodes"]
+    todo = read_pages(READY, variables, READY_PAGE, ("issues",))
     ready = sorted((t for t in todo if not open_blockers(t)), key=priority_order)
     show(
         [

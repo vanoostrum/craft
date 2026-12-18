@@ -9,7 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import CLI_PROJECT, CLI_TEAM, TICKET_BODY, FakeLinear, run_craft
+from tests.cli_fakes import (
+    CLI_PROJECT,
+    CLI_TEAM,
+    COMPLEXITY_LIMIT,
+    TICKET_BODY,
+    FakeLinear,
+    run_craft,
+)
 
 type Board = tuple[FakeLinear, str]
 
@@ -134,6 +141,20 @@ def test_create_again_with_the_parent_makes_no_duplicate(
     assert fake.issue_state(NEW) == "Todo"
 
 
+def test_create_with_a_parent_of_other_sub_issues_makes_a_new_ticket(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A parent whose sub-issues have other titles gets one more sub-issue."""
+    fake, url = board
+    plan_board(fake)
+    fake.add_issue("ABC-4", "Other work", project=CLI_PROJECT, parent=PLAN)
+    code, stdout, stderr = create(craft_checkout, url, *full_args())
+    assert code == 0, stderr
+    assert stdout.startswith("ABC-5 ")
+    assert fake.issues["ABC-5"]["parent"] == PLAN
+    assert fake.issues["ABC-4"]["title"] == "Other work"
+
+
 def test_create_twice_adds_nothing_the_second_time(
     craft_checkout: Path, board: Board
 ) -> None:
@@ -237,4 +258,32 @@ def test_create_without_title_or_body_file_is_a_usage_error(
     usage_error = 2
     result = run_craft(url, "ticket", "create", *args, cwd=craft_checkout, input=BODY)
     assert result.returncode == usage_error
+    assert fake.mutations == []
+
+
+def test_every_request_of_a_full_create_is_within_linear_s_limit(
+    craft_checkout: Path, board: Board
+) -> None:
+    """With parent, blockers, labels, and milestone, no request is over 10,000."""
+    fake, url = board
+    plan_board(fake)
+    code, _, stderr = create(craft_checkout, url, *full_args("ui", "cli"))
+    assert code == 0, stderr
+    assert max(fake.complexities) <= COMPLEXITY_LIMIT
+
+
+def test_create_shows_linear_s_refusal_of_a_too_complex_query(
+    craft_checkout: Path, board: Board
+) -> None:
+    """Over the limit, the CLI prints Linear's message and writes nothing."""
+    fake, url = board
+    plan_board(fake)
+    fake.complexity_limit = 600  # Under the 663 that `TicketSetup` costs.
+    code, stdout, stderr = create(craft_checkout, url, "--title", "Show the version")
+    assert code == 1
+    assert stdout == ""
+    assert stderr == (
+        "craft: Linear refused: The query is too complex. Complexity: 663. "
+        "Maximum allowed complexity: 600.\n"
+    )
     assert fake.mutations == []

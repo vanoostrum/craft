@@ -69,17 +69,29 @@ def issue(key: str) -> Issue:
     return gql(ISSUE, {"id": key})["issue"]
 
 
-def comments(key: str) -> list[Issue]:
-    """Return every comment of a ticket, oldest first, read 100 at a time."""
+def read_pages(
+    query: str, variables: dict[str, Any], first: int, path: tuple[str, ...]
+) -> list[Issue]:
+    """Return the nodes of every page of the connection at `path` of the data.
+
+    The query takes `$first` and `$after`, and the connection has `pageInfo`.
+    """
     held: list[Issue] = []
     after = None
     while True:
-        variables = {"id": key, "first": COMMENT_PAGE, "after": after}
-        page = gql(COMMENTS, variables)["issue"]["comments"]
+        page = gql(query, {**variables, "first": first, "after": after})
+        for key in path:
+            page = page[key]
         held += page["nodes"]
         if not page["pageInfo"]["hasNextPage"]:
-            return sorted(held, key=lambda c: c["createdAt"])
+            return held
         after = page["pageInfo"]["endCursor"]
+
+
+def comments(key: str) -> list[Issue]:
+    """Return every comment of a ticket, oldest first, read 100 at a time."""
+    held = read_pages(COMMENTS, {"id": key}, COMMENT_PAGE, ("issue", "comments"))
+    return sorted(held, key=lambda c: c["createdAt"])
 
 
 def post_comment(ticket: Issue, body: str) -> str:
