@@ -97,19 +97,25 @@ def metadata_files(gcloud: Any, bucket: str) -> list[dict[str, Any]]:  # noqa: A
     return found
 
 
+def build_span(segment: object) -> tuple[str, Span] | None:
+    """Return the ticket and time span of a build segment, or None for another."""
+    if not isinstance(segment, dict) or segment.get("step") != BUILD_STEP:
+        return None
+    started = moment(segment.get("started_at"))
+    ended = moment(segment.get("ended_at")) or started
+    if started is None or ended is None:
+        return None
+    return str(segment.get("ticket")), (started, ended)
+
+
 def built(files: list[dict[str, Any]], span: Span) -> set[str]:
     """Return the tickets with a build segment whose time span touches the span."""
     tickets = set()
     for data in files:
         for segment in data.get("segments") or []:
-            if not isinstance(segment, dict) or segment.get("step") != BUILD_STEP:
-                continue
-            started = moment(segment.get("started_at"))
-            ended = moment(segment.get("ended_at")) or started
-            if started is None or ended is None:
-                continue
-            if started < span[1] and ended >= span[0]:
-                tickets.add(str(segment.get("ticket")))
+            found = build_span(segment)
+            if found is not None and found[1][0] < span[1] and found[1][1] >= span[0]:
+                tickets.add(found[0])
     return tickets
 
 
