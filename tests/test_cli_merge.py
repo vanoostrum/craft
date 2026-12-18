@@ -74,6 +74,11 @@ def run_record(name: str, conclusion: str | None, status: str = "completed") -> 
     return {"name": name, "status": status, "conclusion": conclusion}
 
 
+def activity(after: str, timestamp: str, kind: str = "push") -> Json:
+    """Return a branch activity record as GitHub lists it."""
+    return {"after": after, "timestamp": timestamp, "activity_type": kind}
+
+
 def comment(body: str, created: str, association: str = "OWNER") -> Json:
     """Return a PR issue comment as GitHub lists it."""
     return {"body": body, "created_at": created, "author_association": association}
@@ -98,8 +103,8 @@ def ready(setup: Merge) -> Merge:
         run_record("metrics", "failure"),
     ]
     gh.pushes[BRANCH] = [
-        {"after": "old999", "timestamp": "2026-12-17T06:00:00Z"},
-        {"after": HEAD, "timestamp": PUSHED},
+        activity("old999", "2026-12-17T06:00:00Z"),
+        activity(HEAD, PUSHED),
     ]
     gh.comments[1] = [comment(PASS_VERDICT, AFTER_PUSH)]
     return setup
@@ -118,6 +123,15 @@ def test_merge_squashes_the_pr_when_every_check_holds(ready: Merge) -> None:
         "commit_message": "Craft-Issue: ABC-7",
     }
     assert (ready.linear.mutations, ready.linear.comments) == ([], [])
+
+
+@pytest.mark.parametrize("kind", ["branch_creation", "force_push"])
+def test_a_head_that_came_with_the_branch_merges(ready: Merge, kind: str) -> None:
+    """A head dated by its branch creation or force push record merges."""
+    ready.gh.pushes[BRANCH] = [activity(HEAD, PUSHED, kind)]
+    code, out, _ = ready.run()
+    assert (code, out) == (0, MERGED)
+    assert len(ready.merges()) == 1
 
 
 def test_merge_lists_every_unmet_check(ready: Merge) -> None:
@@ -241,8 +255,26 @@ def test_none_yet_reads_the_checks_at_the_pr_head(
         ),
         (
             [comment(PASS_VERDICT, AFTER_PUSH)],
-            [{"after": HEAD, "timestamp": "2026-12-17T10:00:00Z"}],
+            [activity(HEAD, "2026-12-17T10:00:00Z")],
             f"the latest verdict ({AFTER_PUSH}) is older than the head",
+        ),
+        (
+            [comment(PASS_VERDICT, BEFORE_PUSH)],
+            [activity(HEAD, PUSHED, "branch_creation")],
+            f"the latest verdict ({BEFORE_PUSH}) is older than the head",
+        ),
+        (
+            [comment(PASS_VERDICT, AFTER_PUSH)],
+            [
+                activity(HEAD, PUSHED),
+                activity(HEAD, "2026-12-17T10:00:00Z", "force_push"),
+            ],
+            f"the latest verdict ({AFTER_PUSH}) is older than the head",
+        ),
+        (
+            [comment(PASS_VERDICT, AFTER_PUSH)],
+            [activity(HEAD, PUSHED, "pr_merge")],
+            f"no push record for the head {HEAD}",
         ),
         (
             [comment(FAIL_VERDICT + FOOTER, AFTER_PUSH)],
@@ -286,6 +318,9 @@ def test_none_yet_reads_the_checks_at_the_pr_head(
         "no push record",
         "verdict line above the last line",
         "pushed again after the PASS",
+        "verdict older than the branch creation",
+        "force pushed after the PASS",
+        "only another activity type",
         "FAIL above the session footer",
         "text between the verdict line and the footer",
         "footer line without the rule above it",

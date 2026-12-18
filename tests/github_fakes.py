@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The fake GitHub and its server, for the `craft` CLI tests.
 
-The fake GitHub keeps PRs, check runs, comments, push records, and compares in
+The fake GitHub keeps PRs, check runs, comments, activity records, and compares in
 memory. Its `gh` shim is a script on `PATH` that sends each `gh api` call to the
 fake GitHub's server. Its `github` fixture returns the fake and the environment
 that points `gh` at it.
@@ -65,7 +65,7 @@ class FakeGitHub:
     """GitHub's data for one repo, read and changed by REST calls."""
 
     pulls: list[Json] = field(default_factory=list)
-    # Check runs, comments, and push records, by head sha, PR number, and branch.
+    # Check runs, comments, and activity records, by head sha, PR number, and branch.
     check_runs: dict[str, list[Json]] = field(default_factory=dict)
     comments: dict[int, list[Json]] = field(default_factory=dict)
     pushes: dict[str, list[Json]] = field(default_factory=dict)
@@ -199,10 +199,14 @@ class FakeGitHub:
         return HTTPStatus.OK, self.page(self.comments.get(int(match[1]), []), query)
 
     def activity(self, _: re.Match[str], query: Query, __: object) -> Answer:
-        """List the push records of a branch, newest first."""
+        """List the activity records of a branch, newest first, of one type if asked."""
         branch = query["ref"].removeprefix("refs/heads/")
+        kind = query.get("activity_type")
+        records = self.pushes.get(branch, [])
         held = sorted(
-            self.pushes.get(branch, []), key=lambda p: p["timestamp"], reverse=True
+            (r for r in records if kind in (None, r["activity_type"])),
+            key=lambda r: r["timestamp"],
+            reverse=True,
         )
         return HTTPStatus.OK, self.page(held, query)
 
