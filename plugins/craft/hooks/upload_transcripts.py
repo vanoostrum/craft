@@ -75,13 +75,12 @@ there, the log says `skipped <id>: no transcript at <path>`.
 The record has no replies. Claude Code's OpenTelemetry export brings them back:
 when `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is an `http://` URL on `127.0.0.1` or
 `localhost` with the path `/v1/logs`, and its protocol is `http/json`, the
-hook starts a receiver on that port, once per container. The receiver turns
-each `claude_code.api_request` event into a reply line, with its model, its
-tokens, and its time, in `<session>.usage.jsonl` in the temp folder, keyed by
-the event's `session.id`. The upload adds these lines to the record, so the
-segments get their tokens and model. A subagent's requests count toward the
-segment that runs at their time, because the event does not name the
-subagent.
+hook starts the receiver of `usage_receiver.py` on that port, once per
+container. It keeps each API request event as a reply line in
+`<session>.usage.jsonl` in the temp folder. The upload adds these lines to the
+record, so the segments get their tokens and model. A subagent's requests
+count toward the segment that runs at their time, because the event does not
+name the subagent.
 
 The re-process command, `reprocess_transcripts.py` next to this hook, rebuilds
 `metadata.json` of stored sessions with the same segment code
@@ -97,20 +96,20 @@ import gzip
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import Any, override
+from typing import Any
 from urllib.parse import urlsplit
 
+import usage_receiver
 from transcript_lines import entries
 from transcript_segments import Segment, craft_segments, metadata_json
+from usage_receiver import transcript_time
 
 BUCKET_ENV = "CRAFT_GCS_BUCKET"
 KEY_ENV = "CRAFT_GCS_KEY"
@@ -119,18 +118,6 @@ PROXY_TOKEN = "proxy-injected"  # noqa: S105 - a marker, not a secret.
 INTERVAL_ENV = "CRAFT_GCS_STOP_INTERVAL"
 DEFAULT_STOP_INTERVAL = 300.0
 UPLOAD_FLAG = "--upload"
-RECEIVE_FLAG = "--receive"
-ENDPOINT_ENV = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"
-LOCAL_HOSTS = ("127.0.0.1", "localhost")
-LOGS_PATH = "/v1/logs"
-API_REQUEST = "claude_code.api_request"
-# The `api_request` attributes, by the usage field of a transcript reply.
-USAGE_ATTRIBUTES = {
-    "input_tokens": "input_tokens",
-    "output_tokens": "output_tokens",
-    "cache_creation_input_tokens": "cache_creation_tokens",
-    "cache_read_input_tokens": "cache_read_tokens",
-}
 PLUGIN_JSON = Path(__file__).resolve().parents[1] / ".claude-plugin" / "plugin.json"
 NO_REPO = "no-repo"
 SCP_URL = re.compile(r"^[^/:]+:")
@@ -292,11 +279,6 @@ class NoStepError(Exception):
     """The session ran no craft step."""
 
 
-def transcript_time(moment: datetime) -> str:
-    """Return a UTC time as Claude Code writes it in a transcript, to the ms."""
-    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
 def recorded_line(event: dict[str, Any]) -> dict[str, Any] | None:
     """Return the record line of a cloud session's event, or None for no line."""
     name = event.get("hook_event_name")
@@ -335,132 +317,9 @@ def record(event: dict[str, Any]) -> None:
         file.write(json.dumps(line) + "\n")
 
 
-def attribute_values(attributes: object) -> dict[str, object]:
-    """Return OTLP JSON attributes as a dict of their plain values."""
-    values: dict[str, object] = {}
-    for attribute in attributes if isinstance(attributes, list) else []:
-        if not isinstance(attribute, dict) or not isinstance(
-            attribute.get("value"), dict
-        ):
-            continue
-        held = attribute["value"]
-        for kind in ("stringValue", "intValue", "doubleValue", "boolValue"):
-            if kind in held:
-                values[str(attribute.get("key"))] = held[kind]
-    return values
-
-
-def whole(value: object) -> int:
-    """Return a token count from an attribute value, or 0."""
-    try:
-        return int(float(str(value)))
-    except ValueError:
-        return 0
-
-
-def request_time(values: dict[str, object], record: dict[str, Any]) -> str:
-    """Return the time of an API request event, as a transcript writes it."""
-    try:
-        moment = datetime.fromisoformat(str(values.get("event.timestamp")))
-    except ValueError:
-        nanos = whole(record.get("timeUnixNano"))
-        moment = datetime.fromtimestamp(nanos / 1e9, UTC)
-    return transcript_time(moment.astimezone(UTC))
-
-
-def usage_lines(body: object) -> list[tuple[str, dict[str, Any]]]:
-    """Return the session and reply line of each API request event in an OTLP body."""
-    found = []
-    resources = body.get("resourceLogs") if isinstance(body, dict) else None
-    for resource in resources if isinstance(resources, list) else []:
-        for scope in resource.get("scopeLogs") or []:
-            for record in scope.get("logRecords") or []:
-                if (record.get("body") or {}).get("stringValue") != API_REQUEST:
-                    continue
-                values = attribute_values(record.get("attributes"))
-                usage = {
-                    name: whole(values.get(attribute))
-                    for name, attribute in USAGE_ATTRIBUTES.items()
-                }
-                message = {
-                    "id": values.get("request_id") or f"otel-{len(found)}",
-                    "model": values.get("model"),
-                    "usage": usage,
-                }
-                line = {
-                    "type": "assistant",
-                    "timestamp": request_time(values, record),
-                    "message": message,
-                }
-                found.append((str(values.get("session.id") or "unknown-session"), line))
-    return found
-
-
-class UsageHandler(BaseHTTPRequestHandler):
-    """Take OTLP JSON logs, and keep the API request events per session."""
-
-    def do_POST(self) -> None:
-        """Store the API request events of the body, and answer 200."""
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        try:
-            lines = usage_lines(json.loads(body))
-        except ValueError:
-            lines = []
-        for session, line in lines:
-            with session_file(session, "usage.jsonl").open("a", encoding="utf-8") as f:
-                f.write(json.dumps(line) + "\n")
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(b"{}")
-
-    @override
-    def log_message(self, format: str, *args: object) -> None:
-        """Log nothing: the receiver runs in the background."""
-
-
-def local_port() -> int | None:
-    """Return the port of a local OTLP JSON logs endpoint, or None for another."""
-    if os.environ.get("OTEL_EXPORTER_OTLP_PROTOCOL") != "http/json":
-        return None
-    parts = urlsplit(os.environ.get(ENDPOINT_ENV, ""))
-    if parts.scheme != "http" or parts.hostname not in LOCAL_HOSTS:
-        return None
-    if parts.path != LOGS_PATH or parts.port is None:
-        return None
-    return parts.port
-
-
-def start_receiver() -> None:
-    """Start the usage receiver on the local endpoint's port, unless it runs."""
-    port = local_port()
-    if port is None:
-        return
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", port)) == 0:
-            return
-    subprocess.Popen(  # noqa: S603 - starts this hook again as the receiver.
-        [sys.executable, __file__, RECEIVE_FLAG, str(port)],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
-
-
-def receive(port: int) -> None:
-    """Run the usage receiver; a second one exits when the port is taken."""
-    try:
-        server = HTTPServer(("127.0.0.1", port), UsageHandler)
-    except OSError:
-        return
-    (state_dir() / "usage-receiver.pid").write_text(str(os.getpid()), "utf-8")
-    server.serve_forever()
-
-
 def with_usage(record_path: Path, session: str, work: Path) -> Path:
     """Return the record with the session's received replies added, in `work`."""
-    usage = session_file(session, "usage.jsonl")
+    usage = session_file(session, usage_receiver.USAGE_SUFFIX)
     if not usage.is_file():
         return record_path
     joined = work / "session.jsonl"
@@ -602,8 +461,7 @@ def log(message: str) -> None:
 
 def session_file(session: str, suffix: str) -> Path:
     """Return a state file of one session."""
-    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-    return state_dir() / f"{safe}.{suffix}"
+    return state_dir() / f"{usage_receiver.safe_name(session)}.{suffix}"
 
 
 def recently_uploaded(session: str) -> bool:
@@ -643,15 +501,12 @@ def main() -> None:
         return
     if not (setting(KEY_ENV) or proxy_auth()):
         return
-    if sys.argv[1:2] == [RECEIVE_FLAG]:
-        receive(int(sys.argv[2]))
-        return
     if sys.argv[1:2] == [UPLOAD_FLAG]:
         upload_locked(json.loads(sys.argv[2]))
         return
     event = json.load(sys.stdin)
     record(event)
-    start_receiver()
+    usage_receiver.start(state_dir())
     if event.get("hook_event_name") not in UPLOAD_EVENTS:
         return
     session = str(event.get("session_id") or "unknown-session")
