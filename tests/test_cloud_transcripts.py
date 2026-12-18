@@ -104,9 +104,7 @@ def test_subagent_skill_call_starts_no_segment(tmp_path: Path, project: Path) ->
     assert f"skipped {SESSION}: no craft step" in log
 
 
-def test_missing_transcript_is_named_in_the_log(
-    tmp_path: Path, project: Path
-) -> None:
+def test_missing_transcript_is_named_in_the_log(tmp_path: Path, project: Path) -> None:
     """Without a transcript file or a record, the log names the missing transcript."""
     missing = tmp_path / "nowhere" / "session.jsonl"
     event = {**cloud_event("Stop", project), "transcript_path": str(missing)}

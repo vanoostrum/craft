@@ -571,6 +571,24 @@ class FakeLinear:
         ]
         return {"data": {"issues": self.page(nodes, variables)}}
 
+    def op_BuildRuns(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return a page of a team's issues with a matching comment in a time span."""
+
+        def matches(comment: Json) -> bool:
+            return bool(
+                comment["body"].startswith(variables["prefix"])
+                and variables["from"] <= comment["createdAt"] < variables["to"]
+            )
+
+        held = {c["issue"] for c in self.comments if matches(c)}
+        nodes = [
+            {"identifier": issue["identifier"], "title": issue["title"]}
+            for issue in self.issues.values()
+            if self.teams[issue["team"]]["key"] == variables["team"]
+            and issue["id"] in held
+        ]
+        return {"data": {"issues": self.page(nodes, variables)}}
+
     @staticmethod
     def page(nodes: list[Json], variables: Json) -> Json:
         """Return the page of nodes after the cursor `after`, `first` long.
