@@ -99,6 +99,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -302,6 +303,16 @@ def recorded_line(event: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def session_id(event: dict[str, Any]) -> str:
+    """Return the event's session id, or a fixed name when it has none."""
+    return str(event.get("session_id") or "unknown-session")
+
+
+def record_path(event: dict[str, Any]) -> Path:
+    """Return the path of the session's record of hook events."""
+    return session_file(session_id(event), "jsonl")
+
+
 def record(event: dict[str, Any]) -> None:
     """Add the event to the session's record, when the session has no transcript."""
     if Path(event.get("transcript_path") or "").is_file():
@@ -309,21 +320,21 @@ def record(event: dict[str, Any]) -> None:
     line = recorded_line(event)
     if line is None:
         return
-    path = session_file(str(event.get("session_id") or "unknown-session"), "jsonl")
+    path = record_path(event)
     if line["type"] == "system" and not path.is_file():
         return
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(line) + "\n")
 
 
-def with_usage(record_path: Path, session: str, work: Path) -> Path:
+def with_usage(recorded: Path, session: str, work: Path) -> Path:
     """Return the record with the session's received replies added, in `work`."""
     usage = session_file(session, usage_receiver.USAGE_SUFFIX)
     if not usage.is_file():
-        return record_path
+        return recorded
     joined = work / "session.jsonl"
     joined.write_text(
-        record_path.read_text(encoding="utf-8") + usage.read_text(encoding="utf-8"),
+        recorded.read_text(encoding="utf-8") + usage.read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     return joined
@@ -337,7 +348,7 @@ def session_transcript(event: dict[str, Any]) -> Path:
     given = event.get("transcript_path") or ""
     if Path(given).is_file():
         return Path(given)
-    recorded = session_file(str(event.get("session_id") or "unknown-session"), "jsonl")
+    recorded = record_path(event)
     if recorded.is_file():
         return recorded
     raise NoTranscriptError(given or "(none)")
@@ -349,10 +360,10 @@ def stage(event: dict[str, Any], out: Path) -> str:
     Raise `NoTranscriptError` or `NoStepError`, and write nothing, when the
     session has no transcript or ran no craft step.
     """
-    session = event.get("session_id") or "unknown-session"
+    session = session_id(event)
     transcript = session_transcript(event)
-    if transcript == session_file(str(session), "jsonl"):
-        transcript = with_usage(transcript, str(session), out.parent)
+    if transcript == record_path(event):
+        transcript = with_usage(transcript, session, out.parent)
     repo = session_repo(transcript)
     branch = (
         "" if repo.toplevel is None else git(repo.toplevel, "branch", "--show-current")
@@ -360,7 +371,7 @@ def stage(event: dict[str, Any], out: Path) -> str:
     segments = craft_segments(transcript, branch)
     if segments is None:
         raise NoStepError
-    add_versions(segments, str(session))
+    add_versions(segments, session)
     values = secrets()
     for name, path in transcripts(transcript).items():
         target = out / f"{name}.gz"
@@ -429,23 +440,51 @@ def sign_in(work: Path) -> tuple[Path, bool]:
     return config, not raw_key
 
 
+def gcloud_runner(work: Path) -> Callable[..., bytes]:
+    """Sign gcloud in under `work`, and return a function that runs it."""
+    config, keep_token = sign_in(work)
+
+    def run(*args: str) -> bytes:
+        return gcloud(config, *args, keep_token=keep_token)
+
+    return run
+
+
+class BucketAccessError(Exception):
+    """The bucket, or the way to sign in to it, is not set."""
+
+    def __init__(self, name: str, message: str) -> None:
+        """Keep the name of the setting that is missing."""
+        super().__init__(message)
+        self.name = name
+
+
+def bucket_access() -> str:
+    """Return the transcript bucket.
+
+    Raise `BucketAccessError` when the bucket is not set, or when there is no
+    key and no cloud proxy to sign in with.
+    """
+    bucket = setting(BUCKET_ENV)
+    if not bucket:
+        message = f"set {BUCKET_ENV} to the transcript bucket"
+        raise BucketAccessError(BUCKET_ENV, message)
+    if not (setting(KEY_ENV) or proxy_auth()):
+        message = f"set {KEY_ENV}, or run where the cloud proxy adds the token"
+        raise BucketAccessError(KEY_ENV, message)
+    return bucket
+
+
 def upload(event: dict[str, Any]) -> None:
     """Stage the session and copy it to the bucket."""
-    bucket = setting(BUCKET_ENV)
+    bucket = bucket_access()
     with tempfile.TemporaryDirectory(prefix="craft-transcripts-") as tmp:
         work = Path(tmp)
         out = work / "out"
         out.mkdir()
         prefix = stage(event, out)
-        config, keep_token = sign_in(work)
-        gcloud(
-            config,
-            "storage",
-            "rsync",
-            str(out),
-            f"gs://{bucket}/{prefix}",
-            "--recursive",
-            keep_token=keep_token,
+        gcloud_runner(work)(
+            "storage", "rsync", str(out), f"gs://{bucket}/{prefix}", "--recursive"
         )
 
 
@@ -475,7 +514,7 @@ def recently_uploaded(session: str) -> bool:
 
 def upload_locked(event: dict[str, Any]) -> None:
     """Upload under the session's lock, and log the result."""
-    session = str(event.get("session_id") or "unknown-session")
+    session = session_id(event)
     with session_file(session, "lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
@@ -496,9 +535,9 @@ def upload_locked(event: dict[str, Any]) -> None:
 
 def main() -> None:
     """Start a background upload, or run it when called with the upload flag."""
-    if not setting(BUCKET_ENV):
-        return
-    if not (setting(KEY_ENV) or proxy_auth()):
+    try:
+        bucket_access()
+    except BucketAccessError:
         return
     if sys.argv[1:2] == [UPLOAD_FLAG]:
         upload_locked(json.loads(sys.argv[2]))
@@ -508,7 +547,7 @@ def main() -> None:
     usage_receiver.start(state_dir())
     if event.get("hook_event_name") not in UPLOAD_EVENTS:
         return
-    session = str(event.get("session_id") or "unknown-session")
+    session = session_id(event)
     if event.get("hook_event_name") == "Stop" and recently_uploaded(session):
         return
     subprocess.Popen(  # noqa: S603 - starts this hook again in the background.

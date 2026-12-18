@@ -20,6 +20,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -74,7 +75,7 @@ def ticket_runs(team: str, span: Span) -> list[dict[str, Any]]:
     return read_pages(BUILD_RUNS, variables, RUNS_PAGE, ("issues",))
 
 
-def metadata_files(gcloud: Any, bucket: str) -> list[dict[str, Any]]:  # noqa: ANN401 - the gcloud runner.
+def metadata_files(gcloud: Callable[..., bytes], bucket: str) -> list[dict[str, Any]]:
     """Return every `metadata.json` of the bucket, read in batches."""
     listing = gcloud("storage", "ls", f"gs://{bucket}/**").decode()
     urls = [
@@ -121,23 +122,14 @@ def built(files: list[dict[str, Any]], span: Span) -> set[str]:
 
 def read_bucket(span: Span) -> set[str]:
     """Return the tickets with an uploaded build segment in the span."""
-    bucket = hook.setting(hook.BUCKET_ENV)
-    if not bucket:
-        message = f"bucket: set {hook.BUCKET_ENV} to the transcript bucket"
-        raise CliError(message)
-    if not (hook.setting(hook.KEY_ENV) or hook.proxy_auth()):
-        message = (
-            f"bucket: set {hook.KEY_ENV}, or run where the cloud proxy adds the token"
-        )
-        raise CliError(message)
+    try:
+        bucket = hook.bucket_access()
+    except hook.BucketAccessError as error:
+        message = f"bucket: {error}"
+        raise CliError(message) from error
     with tempfile.TemporaryDirectory(prefix="craft-uploads-") as tmp:
         try:
-            gcloud_config, keep_token = hook.sign_in(Path(tmp))
-
-            def gcloud(*args: str) -> bytes:
-                return hook.gcloud(gcloud_config, *args, keep_token=keep_token)
-
-            files = metadata_files(gcloud, bucket)
+            files = metadata_files(hook.gcloud_runner(Path(tmp)), bucket)
         except subprocess.CalledProcessError as error:
             detail = (error.stderr or b"").decode().strip()[-500:]
             message = f"bucket: cannot read gs://{bucket}: {detail}"

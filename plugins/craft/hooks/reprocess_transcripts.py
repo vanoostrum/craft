@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -138,14 +139,9 @@ class Run:
     """One run of the command: where it reads, how it signs in, what it knows."""
 
     bucket: str
-    config: Path
-    keep_token: bool
+    gcloud: Callable[..., bytes]
     known: list[Release]
     dry_run: bool
-
-    def gcloud(self, *args: str) -> bytes:
-        """Run gcloud as the hook does, and return its output."""
-        return hook.gcloud(self.config, *args, keep_token=self.keep_token)
 
     def old_metadata(self, session: str) -> dict[str, Any]:
         """Return the session's `metadata.json` from the bucket."""
@@ -245,19 +241,17 @@ def fail(message: str) -> int:
 
 def main(args: list[str]) -> int:
     """Re-process the bucket's sessions. Return the exit status."""
-    bucket = hook.setting(hook.BUCKET_ENV)
-    if not bucket:
-        return fail(f"set {hook.BUCKET_ENV} to the transcript bucket")
-    if not (hook.setting(hook.KEY_ENV) or hook.proxy_auth()):
-        return fail(f"set {hook.KEY_ENV}, or run where the cloud proxy adds the token")
+    try:
+        bucket = hook.bucket_access()
+    except hook.BucketAccessError as error:
+        return fail(str(error))
     known = releases(str(Path.cwd()))
     if not known:
         return fail("no release tag v<x>.<y>.<z> here; run `git fetch --tags` first")
     counts = {"rebuilt": 0, "up to date": 0, "failed": 0}
     with tempfile.TemporaryDirectory(prefix="craft-reprocess-") as tmp:
         work = Path(tmp)
-        config, keep_token = hook.sign_in(work)
-        run = Run(bucket, config, keep_token, known, dry_run=DRY_RUN in args)
+        run = Run(bucket, hook.gcloud_runner(work), known, dry_run=DRY_RUN in args)
         try:
             listing = run.gcloud("storage", "ls", f"gs://{bucket}/**")
         except subprocess.CalledProcessError as error:
