@@ -15,6 +15,9 @@ from typing import Any
 from urllib.parse import quote
 
 PAGE_SIZE = 100
+# The activity types that put a commit at a branch head: GitHub records the
+# first push of a new branch as `branch_creation`.
+PUSH_TYPES = frozenset({"push", "branch_creation", "force_push"})
 # `gh` adds these around GitHub's message.
 GH_PREFIX = "gh: "
 HTTP_SUFFIX = re.compile(r" \(HTTP \d+\)$")
@@ -142,11 +145,12 @@ def when(stamp: str) -> datetime:
 def pushed(repo: str, branch: str, sha: str) -> datetime | None:
     """Return when the commit was pushed to the branch, from the first page only."""
     ref = quote(f"refs/heads/{branch}", safe="")
-    records = api(
-        "GET",
-        f"repos/{repo}/activity?ref={ref}&activity_type=push&per_page={PAGE_SIZE}",
-    )
-    times = [when(r["timestamp"]) for r in records if r["after"] == sha]
+    records = api("GET", f"repos/{repo}/activity?ref={ref}&per_page={PAGE_SIZE}")
+    times = [
+        when(r["timestamp"])
+        for r in records
+        if r["after"] == sha and r["activity_type"] in PUSH_TYPES
+    ]
     return max(times, default=None)
 
 
