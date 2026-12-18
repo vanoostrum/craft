@@ -55,6 +55,32 @@ temp folder.
 
 The service account needs only the Storage Object User role on the bucket.
 
+In a cloud thread session, Claude Code runs the model outside the container and
+writes no transcript file: the event's `transcript_path` is empty. There the
+hook keeps its own record of the session's main thread, in the transcript
+format, as `<session>.jsonl` in its temp folder:
+
+- `UserPromptSubmit`: a `user` line with the prompt, so typed step commands
+  and waiting time count.
+- `PostToolUse` of a `Skill` call: an `assistant` line with the call, so the
+  call starts its segment. A subagent's call, an event with `agent_id`, is
+  left out, as it is in a main transcript.
+- `Stop` and `SessionEnd`: a `system` line, so the last segment ends there.
+  It starts no record: a record starts with a prompt or a Skill call.
+
+Each line has the time and the event's `cwd`. The upload uses the record as the
+session transcript when the event's transcript is not a file. When neither is
+there, the log says `skipped <id>: no transcript at <path>`.
+
+The record has no replies. Claude Code's OpenTelemetry export brings them back:
+with telemetry on and the OTLP logs endpoint on `127.0.0.1`, the hook starts
+the receiver of `usage_receiver.py` on that port, once per container, from
+`SessionStart` on. It keeps each API request event as a reply line in
+`<session>.usage.jsonl` in the temp folder. The upload adds these lines to the
+record, so the segments get their tokens and model. A subagent's requests
+count toward the segment that runs at their time, because the event does not
+name the subagent.
+
 The re-process command, `reprocess_transcripts.py` next to this hook, rebuilds
 `metadata.json` of stored sessions with the same segment code
 (`craft_segments` and `metadata_json` in `transcript_segments.py`), for
@@ -73,14 +99,17 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import usage_receiver
 from transcript_lines import entries
 from transcript_segments import Segment, craft_segments, metadata_json
+from usage_receiver import transcript_time
 
 BUCKET_ENV = "CRAFT_GCS_BUCKET"
 KEY_ENV = "CRAFT_GCS_KEY"
@@ -94,6 +123,10 @@ NO_REPO = "no-repo"
 SCP_URL = re.compile(r"^[^/:]+:")
 SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
 MIN_SECRET_LENGTH = 8
+# The events that start an upload; the other events only add to the record.
+UPLOAD_EVENTS = ("Stop", "SubagentStop", "SessionEnd")
+# The events whose record line ends the last segment.
+RECORD_END_EVENTS = ("Stop", "SessionEnd")
 
 
 def state_dir() -> Path:
@@ -238,23 +271,107 @@ def add_versions(segments: list[Segment], session: str) -> None:
     store.write_text(json.dumps(stored), encoding="utf-8")
 
 
-def stage(event: dict[str, Any], out: Path) -> str | None:
+class NoTranscriptError(Exception):
+    """The session has no transcript file and no record; the message is its path."""
+
+
+class NoStepError(Exception):
+    """The session ran no craft step."""
+
+
+def recorded_line(event: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the record line of a cloud session's event, or None for no line."""
+    name = event.get("hook_event_name")
+    line: dict[str, Any] = {
+        "timestamp": transcript_time(datetime.now(UTC)),
+        "cwd": event.get("cwd"),
+    }
+    if event.get("agent_id"):
+        return None
+    if name == "UserPromptSubmit":
+        return {**line, "type": "user", "message": {"content": event.get("prompt")}}
+    if name == "PostToolUse" and event.get("tool_name") == "Skill":
+        call = {
+            "type": "tool_use",
+            "id": event.get("tool_use_id"),
+            "name": "Skill",
+            "input": event.get("tool_input") or {},
+        }
+        return {**line, "type": "assistant", "message": {"content": [call]}}
+    if name in RECORD_END_EVENTS:
+        return {**line, "type": "system", "subtype": str(name)}
+    return None
+
+
+def session_id(event: dict[str, Any]) -> str:
+    """Return the event's session id, or a fixed name when it has none."""
+    return str(event.get("session_id") or "unknown-session")
+
+
+def record_path(event: dict[str, Any]) -> Path:
+    """Return the path of the session's record of hook events."""
+    return session_file(session_id(event), "jsonl")
+
+
+def record(event: dict[str, Any]) -> None:
+    """Add the event to the session's record, when the session has no transcript."""
+    if Path(event.get("transcript_path") or "").is_file():
+        return
+    line = recorded_line(event)
+    if line is None:
+        return
+    path = record_path(event)
+    if line["type"] == "system" and not path.is_file():
+        return
+    with path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(line) + "\n")
+
+
+def with_usage(recorded: Path, session: str, work: Path) -> Path:
+    """Return the record with the session's received replies added, in `work`."""
+    usage = session_file(session, usage_receiver.USAGE_SUFFIX)
+    if not usage.is_file():
+        return recorded
+    joined = work / "session.jsonl"
+    joined.write_text(
+        recorded.read_text(encoding="utf-8") + usage.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    return joined
+
+
+def session_transcript(event: dict[str, Any]) -> Path:
+    """Return the event's transcript file, else the session's record.
+
+    Raise `NoTranscriptError` with the event's path when neither is a file.
+    """
+    given = event.get("transcript_path") or ""
+    if Path(given).is_file():
+        return Path(given)
+    recorded = record_path(event)
+    if recorded.is_file():
+        return recorded
+    raise NoTranscriptError(given or "(none)")
+
+
+def stage(event: dict[str, Any], out: Path) -> str:
     """Write the gzipped transcripts and metadata to `out`. Return the prefix.
 
-    Return None, and write nothing, when the session ran no craft step.
+    Raise `NoTranscriptError` or `NoStepError`, and write nothing, when the
+    session has no transcript or ran no craft step.
     """
-    session = event.get("session_id") or "unknown-session"
-    transcript = Path(event.get("transcript_path") or "")
-    if not transcript.is_file():
-        return None
+    session = session_id(event)
+    transcript = session_transcript(event)
+    if transcript == record_path(event):
+        transcript = with_usage(transcript, session, out.parent)
     repo = session_repo(transcript)
     branch = (
         "" if repo.toplevel is None else git(repo.toplevel, "branch", "--show-current")
     )
     segments = craft_segments(transcript, branch)
     if segments is None:
-        return None
-    add_versions(segments, str(session))
+        raise NoStepError
+    add_versions(segments, session)
     values = secrets()
     for name, path in transcripts(transcript).items():
         target = out / f"{name}.gz"
@@ -323,27 +440,52 @@ def sign_in(work: Path) -> tuple[Path, bool]:
     return config, not raw_key
 
 
-def upload(event: dict[str, Any]) -> bool:
-    """Stage the session and copy it to the bucket. Return whether it uploaded."""
+def gcloud_runner(work: Path) -> Callable[..., bytes]:
+    """Sign gcloud in under `work`, and return a function that runs it."""
+    config, keep_token = sign_in(work)
+
+    def run(*args: str) -> bytes:
+        return gcloud(config, *args, keep_token=keep_token)
+
+    return run
+
+
+class BucketAccessError(Exception):
+    """The bucket, or the way to sign in to it, is not set."""
+
+    def __init__(self, name: str, message: str) -> None:
+        """Keep the name of the setting that is missing."""
+        super().__init__(message)
+        self.name = name
+
+
+def bucket_access() -> str:
+    """Return the transcript bucket.
+
+    Raise `BucketAccessError` when the bucket is not set, or when there is no
+    key and no cloud proxy to sign in with.
+    """
     bucket = setting(BUCKET_ENV)
+    if not bucket:
+        message = f"set {BUCKET_ENV} to the transcript bucket"
+        raise BucketAccessError(BUCKET_ENV, message)
+    if not (setting(KEY_ENV) or proxy_auth()):
+        message = f"set {KEY_ENV}, or run where the cloud proxy adds the token"
+        raise BucketAccessError(KEY_ENV, message)
+    return bucket
+
+
+def upload(event: dict[str, Any]) -> None:
+    """Stage the session and copy it to the bucket."""
+    bucket = bucket_access()
     with tempfile.TemporaryDirectory(prefix="craft-transcripts-") as tmp:
         work = Path(tmp)
         out = work / "out"
         out.mkdir()
         prefix = stage(event, out)
-        if prefix is None:
-            return False
-        config, keep_token = sign_in(work)
-        gcloud(
-            config,
-            "storage",
-            "rsync",
-            str(out),
-            f"gs://{bucket}/{prefix}",
-            "--recursive",
-            keep_token=keep_token,
+        gcloud_runner(work)(
+            "storage", "rsync", str(out), f"gs://{bucket}/{prefix}", "--recursive"
         )
-    return True
 
 
 def log(message: str) -> None:
@@ -357,8 +499,7 @@ def log(message: str) -> None:
 
 def session_file(session: str, suffix: str) -> Path:
     """Return a state file of one session."""
-    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-    return state_dir() / f"{safe}.{suffix}"
+    return state_dir() / f"{usage_receiver.safe_name(session)}.{suffix}"
 
 
 def recently_uploaded(session: str) -> bool:
@@ -373,17 +514,20 @@ def recently_uploaded(session: str) -> bool:
 
 def upload_locked(event: dict[str, Any]) -> None:
     """Upload under the session's lock, and log the result."""
-    session = str(event.get("session_id") or "unknown-session")
+    session = session_id(event)
     with session_file(session, "lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            uploaded = upload(event)
+            upload(event)
+        except NoTranscriptError as error:
+            log(f"skipped {session}: no transcript at {error}")
+            return
+        except NoStepError:
+            log(f"skipped {session}: no craft step")
+            return
         except (OSError, subprocess.CalledProcessError) as error:
             detail = getattr(error, "stderr", b"") or b""
             log(f"failed {session}: {error} {detail.decode()[-500:]}")
-            return
-        if not uploaded:
-            log(f"skipped {session}: no craft step")
             return
         session_file(session, "last").write_text(str(time.time()), encoding="utf-8")
         log(f"uploaded {session} ({event.get('hook_event_name')})")
@@ -391,15 +535,19 @@ def upload_locked(event: dict[str, Any]) -> None:
 
 def main() -> None:
     """Start a background upload, or run it when called with the upload flag."""
-    if not setting(BUCKET_ENV):
-        return
-    if not (setting(KEY_ENV) or proxy_auth()):
+    try:
+        bucket_access()
+    except BucketAccessError:
         return
     if sys.argv[1:2] == [UPLOAD_FLAG]:
         upload_locked(json.loads(sys.argv[2]))
         return
     event = json.load(sys.stdin)
-    session = str(event.get("session_id") or "unknown-session")
+    record(event)
+    usage_receiver.start(state_dir())
+    if event.get("hook_event_name") not in UPLOAD_EVENTS:
+        return
+    session = session_id(event)
     if event.get("hook_event_name") == "Stop" and recently_uploaded(session):
         return
     subprocess.Popen(  # noqa: S603 - starts this hook again in the background.

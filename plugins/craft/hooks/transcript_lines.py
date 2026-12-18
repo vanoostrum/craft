@@ -30,6 +30,8 @@ STEPS = (
     "craft:review",
     "craft:merge",
     "craft:next",
+    "craft:sweep",
+    "craft:audit",
 )
 SLASH_COMMAND = re.compile(
     r"<command-name>/?(?P<name>[^<]*)</command-name>"

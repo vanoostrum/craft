@@ -7,7 +7,7 @@ estimator directly. The real API charged each value on 2026-12-17.
 
 import pytest
 
-from tests.cli_fakes import complexity
+from tests.helpers import complexity
 
 # `TicketSetup` before CRAFT-346: `teams` had no `first`, so Linear counted 50.
 OLD_TICKET_SETUP = (

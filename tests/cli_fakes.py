@@ -25,7 +25,7 @@ from typing import Any, override
 
 import pytest
 
-from tests.helpers import ROOT, git, run_python
+from tests.helpers import COMPLEXITY_LIMIT, ROOT, Json, complexity, git, run_python
 from tests.transcripts import git_repo
 
 CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
@@ -66,7 +66,6 @@ CLI_CONFIG = f"""# Craft config
 - The cloud agents run on Linux.
 """
 
-type Json = dict[str, Any]
 type Reply = dict[str, Any]
 
 LINEAR_DEFAULT_STATES = [
@@ -99,79 +98,6 @@ EMPHASIS = re.compile(r"(?<!\w)_([^_\s][^_]*?)_(?!\w)")
 UNESCAPED_TICK = re.compile(r"(?<!\\)`")
 # Linear's names of the priority numbers.
 PRIORITY_LABELS = {0: "No priority", 1: "Urgent", 2: "High", 3: "Medium", 4: "Low"}
-# Linear's complexity rule, in tenths: an object costs 1, a scalar field 0.1, and
-# a connection counts its `nodes` `first` times, 50 times when `first` is missing.
-OBJECT, SCALAR, DEFAULT_FIRST = 10, 1, 50
-# The most complexity that Linear allows in one request.
-COMPLEXITY_LIMIT = 10_000
-GRAPHQL_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\$?\w+|[{}():]')
-
-type Field = tuple[str, int | None, list[Any] | None]
-
-
-def first_argument(parts: Iterator[str], variables: Json) -> int | None:
-    """Read an argument list up to its `)`, and return its `first`, if any."""
-    level, before, first = 0, ["", ""], None
-    for part in parts:
-        if part in {"(", "{"}:
-            level += 1
-        elif part in {")", "}"}:
-            if level == 0:
-                return first
-            level -= 1
-        elif level == 0 and before[-2:] == ["first", ":"]:
-            value = variables[part[1:]] if part.startswith("$") else part
-            first = int(value)
-        before.append(part)
-    return first
-
-
-def selection(parts: Iterator[str], variables: Json) -> list[Field]:
-    """Read a selection set up to its `}`: each field, its `first`, and its fields."""
-    fields: list[Field] = []
-    for part in parts:
-        if part == "}":
-            break
-        if part == "(":
-            name, _, sub = fields[-1]
-            fields[-1] = (name, first_argument(parts, variables), sub)
-        elif part == "{":
-            name, first, _ = fields[-1]
-            fields[-1] = (name, first, selection(parts, variables))
-        else:
-            fields.append((part, None, None))
-    return fields
-
-
-def cost(fields: list[Field]) -> int:
-    """Return the complexity of fields in tenths, by Linear's rule."""
-    total = 0
-    for _, first, sub in fields:
-        if sub is None:
-            total += SCALAR
-        elif any(name == "nodes" for name, _, _ in sub):
-            total += connection_cost(first, sub)
-        else:
-            total += OBJECT + cost(sub)
-    return total
-
-
-def connection_cost(first: int | None, fields: list[Field]) -> int:
-    """Return the complexity of a connection in tenths: its nodes `first` times."""
-    nodes = sum(OBJECT + cost(sub or []) for name, _, sub in fields if name == "nodes")
-    rest = [field for field in fields if field[0] != "nodes"]
-    return (DEFAULT_FIRST if first is None else first) * nodes + cost(rest)
-
-
-def complexity(query: str, variables: Json) -> int:
-    """Return the complexity that Linear's documented rule gives a request."""
-    parts = iter(GRAPHQL_TOKEN.findall(query))
-    for part in parts:
-        if part == "(":
-            first_argument(parts, variables)
-        elif part == "{":
-            return -(-cost(selection(parts, variables)) // 10)
-    return 0
 
 
 class FakeLinear:
@@ -568,6 +494,24 @@ class FakeLinear:
             if self.teams[issue["team"]]["key"] == variables["team"]
             and issue["project"] == variables["project"]
             and self.state(issue["state"])["name"] == variables["state"]
+        ]
+        return {"data": {"issues": self.page(nodes, variables)}}
+
+    def op_BuildRuns(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return a page of a team's issues with a matching comment in a time span."""
+
+        def matches(comment: Json) -> bool:
+            return bool(
+                comment["body"].startswith(variables["prefix"])
+                and variables["from"] <= comment["createdAt"] < variables["to"]
+            )
+
+        held = {c["issue"] for c in self.comments if matches(c)}
+        nodes = [
+            {"identifier": issue["identifier"], "title": issue["title"]}
+            for issue in self.issues.values()
+            if self.teams[issue["team"]]["key"] == variables["team"]
+            and issue["id"] in held
         ]
         return {"data": {"issues": self.page(nodes, variables)}}
 
