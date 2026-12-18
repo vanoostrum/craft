@@ -430,3 +430,27 @@ def one_shot_spec_lines(*, scout: bool = False) -> list[dict[str, Any]]:
         *move(10, B, "Specifying"),
         reply(12, "m12", OPUS, 7, {"type": "text", "text": "Grill B."}),
     ]
+
+
+def cloud_event(event: str, cwd: Path, **fields: Any) -> dict[str, Any]:  # noqa: ANN401 - any event field.
+    """Return a hook event of a cloud thread session, which has no transcript file."""
+    return {
+        "session_id": SESSION,
+        "transcript_path": "",
+        "cwd": str(cwd),
+        "hook_event_name": event,
+        **fields,
+    }
+
+
+def cloud_skill_call(cwd: Path, skill: str, args: str = "", **fields: Any) -> dict[str, Any]:  # noqa: ANN401 - any event field.
+    """Return the PostToolUse event of a Skill call in a cloud thread session."""
+    return cloud_event(
+        "PostToolUse",
+        cwd,
+        tool_name="Skill",
+        tool_use_id=f"call-{skill}",
+        tool_input={"skill": skill, "args": args},
+        tool_response={"success": True},
+        **fields,
+    )
