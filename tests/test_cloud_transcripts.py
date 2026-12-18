@@ -135,8 +135,9 @@ def test_records_nothing_without_a_bucket(tmp_path: Path, project: Path) -> None
 
 
 def test_plugin_records_skill_calls_and_prompts() -> None:
-    """Claude Code runs the hook after each Skill call and on each prompt."""
+    """Claude Code runs the hook at the start, on each prompt, and after Skill calls."""
     hook = '"${CLAUDE_PLUGIN_ROOT}/hooks/upload_transcripts.py"'
+    assert hook in " ".join(hook_commands("SessionStart"))
     assert hook in " ".join(hook_commands("PostToolUse", "Skill"))
     assert hook in " ".join(hook_commands("UserPromptSubmit"))
 
@@ -194,6 +195,7 @@ def telemetry_env(tmp_path: Path) -> Iterator[tuple[dict[str, str], int]]:
     port = free_port()
     env = {
         **configured_env(tmp_path),
+        "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
         "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
         "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": f"http://127.0.0.1:{port}/v1/logs",
     }
@@ -240,3 +242,57 @@ def test_no_receiver_for_a_remote_endpoint(
 
     with socket.socket() as probe:
         assert probe.connect_ex(("127.0.0.1", port)) != 0
+
+
+def listens(port: int) -> bool:
+    """Return whether something listens on a local port, waiting up to 5 seconds."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        time.sleep(0.1)
+    return False
+
+
+def test_session_start_starts_the_receiver(
+    project: Path, telemetry_env: tuple[dict[str, str], int]
+) -> None:
+    """The receiver runs from the session's start, before its first API request."""
+    env, port = telemetry_env
+    run_hook_call(HOOK, cloud_event("SessionStart", project), env)
+
+    assert listens(port)
+
+
+def test_no_receiver_without_telemetry(
+    project: Path, telemetry_env: tuple[dict[str, str], int]
+) -> None:
+    """Without `CLAUDE_CODE_ENABLE_TELEMETRY=1`, the hook starts no receiver."""
+    env, port = telemetry_env
+    del env["CLAUDE_CODE_ENABLE_TELEMETRY"]
+    run_hook_call(HOOK, cloud_event("SessionStart", project), env)
+    time.sleep(1)
+
+    assert not listens(port)
+
+
+def test_telemetry_without_a_visible_endpoint_uses_port_4318(
+    project: Path, telemetry_env: tuple[dict[str, str], int]
+) -> None:
+    """A cloud session hides the OTEL variables from hooks: the default port serves."""
+    env, _ = telemetry_env
+    del env["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"]
+    del env["OTEL_EXPORTER_OTLP_PROTOCOL"]
+    default_port = 4318
+    if listens_now(default_port):
+        pytest.skip("port 4318 is taken on this machine")
+    run_hook_call(HOOK, cloud_event("SessionStart", project), env)
+
+    assert listens(default_port)
+
+
+def listens_now(port: int) -> bool:
+    """Return whether something listens on a local port right now."""
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", port)) == 0

@@ -4,10 +4,10 @@
 In a cloud thread session, Claude Code writes no transcript, so the upload hook
 has no token counts. Claude Code's OpenTelemetry export has them: each
 `claude_code.api_request` event names its model, its tokens, its time, and its
-`session.id`. When `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is an `http://` URL on
-`127.0.0.1` or `localhost` with the path `/v1/logs`, and
-`OTEL_EXPORTER_OTLP_PROTOCOL` is `http/json`, the upload hook calls `start`,
-which runs this module as a receiver on that port, once per machine.
+`session.id`, which is the hook event's `session_id`. With telemetry on, and
+the logs endpoint on this machine, as `local_port` reads it, the upload hook
+calls `start` on each event, from `SessionStart` on. `start` runs this module
+as a receiver on that port, once per machine, before the first API request.
 
 The receiver turns each API request event into a reply line in the transcript
 format, with the message id `request_id`, and adds it to
@@ -32,7 +32,9 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import urlsplit
 
+TELEMETRY_ENV = "CLAUDE_CODE_ENABLE_TELEMETRY"
 ENDPOINT_ENV = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"
+DEFAULT_PORT = 4318
 PROTOCOL_ENV = "OTEL_EXPORTER_OTLP_PROTOCOL"
 JSON_PROTOCOL = "http/json"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -146,10 +148,20 @@ def handler(folder: Path) -> type[BaseHTTPRequestHandler]:
 
 
 def local_port() -> int | None:
-    """Return the port of a local OTLP JSON logs endpoint, or None for another."""
-    if os.environ.get(PROTOCOL_ENV) != JSON_PROTOCOL:
+    """Return the port of the local OTLP JSON logs endpoint, or None for none.
+
+    A cloud session shows the hooks `CLAUDE_CODE_ENABLE_TELEMETRY`, but not the
+    `OTEL_*` variables. So with telemetry on and no endpoint in sight, the port
+    is the default, 4318. A visible endpoint or protocol must fit the receiver.
+    """
+    if os.environ.get(TELEMETRY_ENV) != "1":
         return None
-    parts = urlsplit(os.environ.get(ENDPOINT_ENV, ""))
+    if os.environ.get(PROTOCOL_ENV, JSON_PROTOCOL) != JSON_PROTOCOL:
+        return None
+    endpoint = os.environ.get(ENDPOINT_ENV, "")
+    if not endpoint:
+        return DEFAULT_PORT
+    parts = urlsplit(endpoint)
     if parts.scheme != "http" or parts.hostname not in LOCAL_HOSTS:
         return None
     if parts.path != LOGS_PATH or parts.port is None:

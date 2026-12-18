@@ -73,10 +73,9 @@ session transcript when the event's transcript is not a file. When neither is
 there, the log says `skipped <id>: no transcript at <path>`.
 
 The record has no replies. Claude Code's OpenTelemetry export brings them back:
-when `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` is an `http://` URL on `127.0.0.1` or
-`localhost` with the path `/v1/logs`, and its protocol is `http/json`, the
-hook starts the receiver of `usage_receiver.py` on that port, once per
-container. It keeps each API request event as a reply line in
+with telemetry on and the OTLP logs endpoint on `127.0.0.1`, the hook starts
+the receiver of `usage_receiver.py` on that port, once per container, from
+`SessionStart` on. It keeps each API request event as a reply line in
 `<session>.usage.jsonl` in the temp folder. The upload adds these lines to the
 record, so the segments get their tokens and model. A subagent's requests
 count toward the segment that runs at their time, because the event does not
