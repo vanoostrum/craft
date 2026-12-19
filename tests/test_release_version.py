@@ -9,19 +9,19 @@ tracked script, so a name in a comment or a docstring does not count.
 import ast
 from pathlib import Path
 
-from tests.helpers import ROOT, git
+from tests.helpers import AUDIT, ROOT, tracked
 
 HOME = "plugins/craft/hooks/versions.py"
-# The audit counts releases its own way (Decision log #21 of CRAFT-313).
-AUDIT = "plugins/craft/skills/audit/"
 # The digits of a release version in a regex, as a tag pattern spells them.
 VERSION_DIGITS = r"\d+\.\d+\.\d+"
 
 
 def scripts() -> list[str]:
     """Return the tracked Python files of the plugin and the repo scripts."""
-    found = git(ROOT, "ls-files", "--", "plugins/*.py", ".github/*.py", ".claude/*.py")
-    return [path for path in found.splitlines() if not path.startswith(AUDIT)]
+    # The audit counts releases its own way (Decision log #21 of CRAFT-313).
+    audit = AUDIT.relative_to(ROOT).as_posix() + "/"
+    found = tracked("plugins/*.py", ".github/*.py", ".claude/*.py")
+    return [path for path in found if not path.startswith(audit)]
 
 
 def tree(path: str) -> ast.Module:

@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from tests.helpers import PYPROJECT, ROOT, git
+from tests.helpers import PYPROJECT, ROOT, tracked
 
 SCRIPTS = [
     ".claude/skills/project-verify/scripts/metric_report.py",
@@ -28,11 +28,6 @@ SCRIPTS = [
     ".github/scripts/reviewer_cases.py",
     ".github/scripts/reviewer_section.py",
 ]
-
-
-def tracked(*patterns: str) -> list[str]:
-    """Return the tracked files that match the git pathspecs."""
-    return git(ROOT, "ls-files", "--", *patterns).splitlines()
 
 
 # The plugin's Python files and the tests follow the same rule. `tests/*.py`,
