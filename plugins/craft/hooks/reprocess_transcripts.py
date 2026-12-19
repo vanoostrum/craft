@@ -47,10 +47,10 @@ from typing import Any
 
 import upload_transcripts as hook
 from transcript_segments import craft_segments, metadata_json, moment, timed_lines
+from versions import Version
 
 DRY_RUN = "--dry-run"
 NEW_FIELDS = ("craft_version", "model", "work_seconds", "wait_seconds", "brief")
-RELEASE_TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 SESSION_OBJECT = re.compile(r"^gs://[^/]+/(?P<session>.+/sessions/[^/]+)/(?P<name>.+)$")
 METADATA = "metadata.json"
 MAIN = "session.jsonl.gz"
@@ -60,7 +60,7 @@ MAIN = "session.jsonl.gz"
 class Release:
     """A craft release: its version and its release time."""
 
-    version: str
+    version: Version
     time: datetime
 
 
@@ -72,14 +72,12 @@ def releases(cwd: str) -> list[Release]:
     """Return the release tags of the git repo at `cwd`, with their times."""
     found = []
     for tag in hook.git(cwd, "tag", "--list", "v*").splitlines():
-        match = RELEASE_TAG.match(tag)
-        if match is None:
+        version = Version.from_tag(tag)
+        if version is None:
             continue
         seconds = hook.git(cwd, "log", "-1", "--format=%ct", f"{tag}^{{commit}}")
         if seconds.isdigit():
-            found.append(
-                Release(match.group(1), datetime.fromtimestamp(int(seconds), UTC))
-            )
+            found.append(Release(version, datetime.fromtimestamp(int(seconds), UTC)))
     return found
 
 
@@ -97,7 +95,7 @@ def release_version(
     before = [release for release in known if release.time <= start]
     if not before or any(start < release.time <= end for release in known):
         return None
-    return max(before, key=lambda release: release.time).version
+    return str(max(before, key=lambda release: release.time).version)
 
 
 def up_to_date(old: dict[str, Any]) -> bool:

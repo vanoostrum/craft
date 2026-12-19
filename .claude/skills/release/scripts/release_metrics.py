@@ -36,7 +36,6 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import release_prep
-from release_prep import Version
 
 # The upload hook owns the bucket sign-in, the re-process the release tags, and
 # the metric report the worktree of a commit.
@@ -45,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-verify/scr
 import upload_transcripts as hook
 from metric_report import env_without_coverage, git, worktree
 from reprocess_transcripts import Release, releases
+from versions import Version
 
 FORMAT = 1
 DEFAULT_TIMEOUT = 300
@@ -223,7 +223,7 @@ def find_release(tag: str) -> Release:
     if version is None:
         message = f"{tag} is not a release tag v<x>.<y>.<z>"
         raise MetricsError(message)
-    found = [r for r in releases(str(Path.cwd())) if r.version == str(version)]
+    found = [r for r in releases(str(Path.cwd())) if r.version == version]
     if not found:
         message = f"no tag {tag} here"
         raise MetricsError(message)
@@ -239,7 +239,7 @@ def measure(tag: str, timeout: float) -> dict[str, object]:
         count = count_tests(tree, timeout)
     return {
         "format": FORMAT,
-        "version": release.version,
+        "version": str(release.version),
         "commit": commit,
         "released_at": release.time.strftime("%Y-%m-%dT%H:%M:%SZ"),
         **sizes,
@@ -297,9 +297,7 @@ def publish_to(bucket: str, timeout: float) -> str:
     """Write the metrics of each tag that has none, and return the result line."""
     release_prep.fetch()
     # Version order, so that 2.9.2 comes before 2.11.0.
-    known = sorted(
-        {v for r in releases(str(Path.cwd())) if (v := Version.parse(r.version))}
-    )
+    known = sorted({release.version for release in releases(str(Path.cwd()))})
     written: list[Version] = []
     with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
         work = Path(tmp)
