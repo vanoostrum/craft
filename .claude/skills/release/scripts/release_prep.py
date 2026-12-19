@@ -27,14 +27,16 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, NamedTuple, Self, override
+from typing import Any
 
-# The metric report owns the git runner, and `reviewer_section.py` the format of
-# the section that `reviewer-cases` prints.
+# The metric report owns the git runner, `reviewer_section.py` the format of the
+# section that `reviewer-cases` prints, and the plugin's hooks the release version.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-verify/scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".github/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "plugins/craft/hooks"))
 from metric_report import git
 from reviewer_section import CLEAN_COUNT, HEADING
+from versions import Version
 
 PLUGIN_JSON = Path("plugins/craft/.claude-plugin/plugin.json")
 TAG_REFS = "refs/tags/"
@@ -47,39 +49,6 @@ REVIEWER_INTERVAL = 30
 # The gate line of the job (`docs/adr/0015`), and the time stamp of a log line.
 GATE_LINE = re.compile(r"run=(true|false) — (.+)")
 STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\S+Z ")
-
-
-class Version(NamedTuple):
-    """A release version `X.Y.Z`. Versions order as their numbers do."""
-
-    major: int
-    minor: int
-    patch: int
-
-    @classmethod
-    def parse(cls, text: str) -> Self | None:
-        """Return `text` as a version, or None when it is not `X.Y.Z`."""
-        parts = text.split(".")
-        if len(parts) != len(cls._fields) or not all(
-            part.isascii() and part.isdigit() for part in parts
-        ):
-            return None
-        return cls(*(int(part) for part in parts))
-
-    @classmethod
-    def from_tag(cls, text: str) -> Self | None:
-        """Return the version of the tag `vX.Y.Z`, or None for any other text."""
-        return cls.parse(text[1:]) if text.startswith("v") else None
-
-    @override
-    def __str__(self) -> str:
-        """Return the version as `X.Y.Z`."""
-        return f"{self.major}.{self.minor}.{self.patch}"
-
-    @property
-    def tag(self) -> str:
-        """Return the release tag `vX.Y.Z`."""
-        return f"v{self}"
 
 
 class ReleaseStopError(Exception):
