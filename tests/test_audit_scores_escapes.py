@@ -53,7 +53,7 @@ def test_an_escape_row_is_a_rate_per_searched_ticket(tmp_path: Path) -> None:
     )
     blind = score_row(out, "2.9.2", BLIND_SPOTS)
     assert (blind["Rubric version"], blind["Judged"], blind["Value"]) == (
-        "6",
+        "7",
         "4",
         "0.25",
     )
@@ -68,8 +68,8 @@ def test_each_phase_with_no_escape_item_gets_a_no_rubric_row(
         tmp_path, [], escapes=escapes_key([searched(1), searched(2)], [])
     )
     assert escape_rows(out) == [
-        ("Review", "6", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
-        ("Review", "6", "all", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "7", "2.9.2", BLIND_SPOTS, "2", "0.00", "—"),
+        ("Review", "7", "all", BLIND_SPOTS, "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "all", "Escapes: plan", "2", "0.00", "—"),
         (NO_RUBRIC, "—", "2.9.2", "Escapes: build", "2", "0.00", "—"),

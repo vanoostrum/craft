@@ -2,7 +2,8 @@
 """`labels.py` scores the Finding labels and Blocking outcomes measures.
 
 The script runs as a command, as the audit runs it. The reviews are made up,
-in the layout of `## Build review` in `findings.md`.
+in the layout of `## Build review` in `findings.md`, and so is the Findings
+log, in the entry format of `docs/adr/0020`.
 """
 
 import json
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.audit_fixtures import comments_file
+from tests.audit_fixtures import comments_file, findings_log_file
 from tests.helpers import AUDIT_SCRIPTS, FOOTER, load_script, run_python
 from tests.skill_text import audit_step, review_rubric, subsection, unjudged
 
@@ -20,9 +21,9 @@ LABELS = (
     "spec",
     "rule",
     "lens",
-    "lesson (project)",
-    "lesson (stack)",
-    "lesson (shared)",
+    "rule candidate (project)",
+    "rule candidate (stack)",
+    "rule candidate (shared)",
     "pre-existing",
 )
 OUTCOMES = ("Fixed", "Dropped", "Kept", "Still open")
@@ -31,6 +32,20 @@ SPEC = "`spec` — the usage text names no example — why"
 LESSON = "`lesson` (stack) — **One router per file**: one sentence — from 1"
 PRE_EXISTING = "`pre-existing` — `old.py:9` crashes on an empty list — why — CRAFT-1"
 RULE = "`rule` — `engineering.md` **Reuse before you write**: `a.py:3` — why"
+CANDIDATE = (
+    "`rule candidate` (stack python-fastapi) — **One router per file**: "
+    "one sentence — from 1"
+)
+PR = "https://github.com/vanoostrum/craft/pull/7"
+OTHER_PR = "https://github.com/vanoostrum/craft/pull/8"
+# The one-line **Non-blocking** of a posted review since CRAFT-323.
+LOGGED = "**Non-blocking:** Findings log #1, #2"
+NONE_LOGGED = "**Non-blocking:** none"
+
+
+def entry(n: int, label: str, what: str, source: str = PR) -> str:
+    """Return a Findings log entry line, in the format of `docs/adr/0020`."""
+    return f"- #{n} · 2026-12-18 · {source} · open · {label} · {what} — why · fix none"
 
 
 def review(  # noqa: PLR0913 - each list is one part of the review layout.
@@ -41,8 +56,15 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
     non_blocking: list[str] | None = None,
     gone: list[str] | None = None,
     heading: str = "**X**",
+    logged: str | None = None,
+    not_logged: list[str] | None = None,
 ) -> str:
-    """Return a build review comment in the layout of `findings.md`."""
+    """Return a build review comment in the layout of `findings.md`.
+
+    With `logged`, the review is posted as since CRAFT-323: that one line
+    replaces the **Non-blocking** list, and a **Not logged** list follows it
+    when `not_logged` is given.
+    """
 
     def head(name: str) -> str:
         return f"### {name}" if heading == "#" else heading.replace("X", name)
@@ -57,7 +79,12 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
         parts.append(f"{head('Earlier blocking findings')}\n\n{numbered(earlier)}")
     parts.append(f"{head('Blocking')}\n\n{numbered(blocking)}")
     start = len(blocking or []) + 1
-    parts.append(f"{head('Non-blocking')}\n\n{numbered(non_blocking, start)}")
+    if logged is None:
+        parts.append(f"{head('Non-blocking')}\n\n{numbered(non_blocking, start)}")
+    else:
+        parts.append(logged)
+    if not_logged is not None:
+        parts.append(f"**Not logged**\n\n{numbered(not_logged, start)}")
     if gone is not None:
         lines = "\n".join(f"- {line}" for line in gone)
         parts.append(f"{head('Gone')}\n\n{lines}")
@@ -65,16 +92,23 @@ def review(  # noqa: PLR0913 - each list is one part of the review layout.
     return "\n\n".join(parts) + FOOTER
 
 
-def run(tmp_path: Path, command: str, *bodies: str) -> dict[str, Any]:
-    """Run `labels.py <command>` on comments with these bodies; return its JSON."""
-    path = comments_file(tmp_path, *bodies)
-    done = run_python(SCRIPT, command, str(path), check=True)
+def run(
+    tmp_path: Path, command: str, *bodies: str, log: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """Run `labels.py <command>` on comments with these bodies; return its JSON.
+
+    `labels` also gets a Findings log with the lines `log`, and the PR's URL.
+    """
+    args = [command, str(comments_file(tmp_path, *bodies))]
+    if command == "labels":
+        args += [str(findings_log_file(tmp_path, *log)), PR]
+    done = run_python(SCRIPT, *args, check=True)
     return json.loads(done.stdout)
 
 
-def labels(tmp_path: Path, *bodies: str) -> dict[str, Any]:
+def labels(tmp_path: Path, *bodies: str, log: tuple[str, ...] = ()) -> dict[str, Any]:
     """Return the Finding labels values of a PR."""
-    return run(tmp_path, "labels", *bodies)["values"]
+    return run(tmp_path, "labels", *bodies, log=log)["values"]
 
 
 def outcomes(tmp_path: Path, *bodies: str) -> dict[str, Any]:
@@ -136,11 +170,12 @@ def test_a_finding_copied_over_three_reviews_counts_once(tmp_path: Path) -> None
 def test_a_full_review_pass_counts_its_non_blocking_findings(tmp_path: Path) -> None:
     """A PR that passed at once: each label of the latest review, once."""
     body = review(PASSED.format(3), non_blocking=[LENS, SPEC, LESSON])
-    assert labels(tmp_path, body) == label_counts(spec=1, lens=1, lesson_stack=1)
+    out = labels(tmp_path, body)
+    assert out == label_counts(spec=1, lens=1, rule_candidate_stack=1)
 
 
-def test_each_lesson_kind_has_its_own_value(tmp_path: Path) -> None:
-    """Decision 7: lesson (project), lesson (stack), and lesson (shared)."""
+def test_each_lesson_kind_counts_as_its_rule_candidate_kind(tmp_path: Path) -> None:
+    """CRAFT-345 criterion 2: a craft 2 `lesson` is a `rule candidate`."""
     lessons = [
         LESSON.replace("(stack)", "(project)"),
         LESSON,
@@ -148,7 +183,9 @@ def test_each_lesson_kind_has_its_own_value(tmp_path: Path) -> None:
         LESSON.replace("(stack)", "(shared)"),
     ]
     out = labels(tmp_path, review(PASSED.format(4), non_blocking=lessons))
-    assert out == label_counts(lesson_project=1, lesson_stack=1, lesson_shared=2)
+    assert out == label_counts(
+        rule_candidate_project=1, rule_candidate_stack=1, rule_candidate_shared=2
+    )
 
 
 # CRAFT-127: the label `pre-existing`.
@@ -171,6 +208,118 @@ def test_a_copied_pre_existing_finding_counts_once(tmp_path: Path) -> None:
         ),
     )
     assert labels(tmp_path, *bodies) == label_counts(rule=1, pre_existing=1)
+
+
+# CRAFT-345: the non-blocking findings and rule candidates in the Findings log.
+
+
+def test_the_findings_log_entries_of_the_pr_count(tmp_path: Path) -> None:
+    """Criterion 1: each entry whose source is the PR, by its label and kind."""
+    log = (
+        entry(1, "lens", "**Duplicated Code**: `a.py` copies `b.py`"),
+        entry(2, "spec", "the usage text names no example"),
+        entry(3, "pre-existing", "`old.py:9` crashes on an empty list"),
+        entry(4, "rule candidate", "(stack python-fastapi) **One router**: a sentence"),
+        entry(5, "rule candidate", "(project) **One home**: a sentence — from 2"),
+        entry(6, "rule candidate", "(shared) **Name the reason**: a sentence"),
+    )
+    body = review(PASSED.format(6), logged=LOGGED)
+    assert labels(tmp_path, body, log=log) == label_counts(
+        spec=1,
+        lens=1,
+        pre_existing=1,
+        rule_candidate_project=1,
+        rule_candidate_stack=1,
+        rule_candidate_shared=1,
+    )
+
+
+def test_entries_of_another_source_do_not_count(tmp_path: Path) -> None:
+    """Criterion 1: an entry of another PR, or of a codebase review."""
+    log = (
+        entry(1, "lens", "**Long Method**: `a.py`", source=OTHER_PR),
+        entry(
+            2, "lens", "**Long Method**: `b.py`", source="Codebase review: 2026-12-08"
+        ),
+        "Not an entry line.",
+        entry(3, "lens", "**Long Method**: `c.py`"),
+    )
+    body = review(PASSED.format(1), logged=LOGGED)
+    assert labels(tmp_path, body, log=log) == label_counts(lens=1)
+
+
+def test_an_entry_with_the_link_that_linear_adds_counts(tmp_path: Path) -> None:
+    """Linear stores a URL as a link to itself, and `* ` bullets."""
+    linked = entry(1, "lens", "**Long Method**: `a.py`").replace(
+        f"· {PR} ·", f"· [{PR}]({PR}) ·"
+    )
+    body = review(PASSED.format(1), logged=LOGGED)
+    out = labels(tmp_path, body, log=("* " + linked.removeprefix("- "),))
+    assert out == label_counts(lens=1)
+
+
+def test_an_entry_of_any_status_counts(tmp_path: Path) -> None:
+    """A later sweep marks an entry fixed or dropped: the build still let it through."""
+    log = (
+        entry(1, "lens", "**Long Method**: `a.py`").replace("· open ·", "· fixed ·"),
+        entry(2, "spec", "no example").replace("· open ·", "· dropped ·"),
+    )
+    body = review(PASSED.format(0), logged=NONE_LOGGED)
+    assert labels(tmp_path, body, log=log) == label_counts(spec=1, lens=1)
+
+
+def test_the_not_logged_list_of_the_latest_review_counts(tmp_path: Path) -> None:
+    """Criterion 1: findings that the review could not log, with their kind."""
+    not_logged = [
+        f"{LENS} — not logged: Linear refused",
+        f"{CANDIDATE} — not logged: Linear refused",
+    ]
+    body = review(PASSED.format(3), logged=LOGGED, not_logged=not_logged)
+    log = (entry(1, "spec", "no example"),)
+    out = labels(tmp_path, body, log=log)
+    assert out == label_counts(spec=1, lens=1, rule_candidate_stack=1)
+
+
+def test_a_not_logged_list_of_an_earlier_review_does_not_count(tmp_path: Path) -> None:
+    """The next review logs it first, so it is in the log by then."""
+    bodies = (
+        review(
+            FAIL.format(1, 1), blocking=[RULE], logged=NONE_LOGGED, not_logged=[LENS]
+        ),
+        review(
+            FOLLOW_UP_PASSED.format(1),
+            earlier=[RULE.replace("`rule`", "`rule` `fixed`")],
+            logged=LOGGED,
+        ),
+    )
+    log = (entry(1, "lens", "**Shotgun Surgery**: `a.py` and `b.py`"),)
+    assert labels(tmp_path, *bodies, log=log) == label_counts(rule=1, lens=1)
+
+
+def test_blocking_findings_still_count_from_the_posted_review(tmp_path: Path) -> None:
+    """Criterion 1: a review since CRAFT-323 still lists its blocking findings."""
+    bodies = (
+        review(FAIL.format(1, 1), blocking=[RULE], logged=LOGGED),
+        review(
+            FOLLOW_UP_FAIL.format(1, 1),
+            earlier=[RULE.replace("`rule`", "`rule` `still open`")],
+            blocking=[RULE],
+            logged=LOGGED,
+        ),
+    )
+    log = (entry(1, "lens", "**Long Method**: `a.py`"),)
+    assert labels(tmp_path, *bodies, log=log) == label_counts(rule=1, lens=1)
+
+
+def test_a_review_before_craft_323_ignores_the_log(tmp_path: Path) -> None:
+    """Criterion 4: its own **Non-blocking** list counts, not a backfilled entry."""
+    body = review(PASSED.format(2), non_blocking=[LENS, LESSON])
+    log = (
+        entry(1, "lens", "**Shotgun Surgery**: `a.py` and `b.py`"),
+        entry(2, "rule candidate", "(stack) **One router per file**: one sentence"),
+    )
+    out = labels(tmp_path, body, log=log)
+    assert out == label_counts(lens=1, rule_candidate_stack=1)
 
 
 # Criterion 7, Review focus 2: a `gone` finding counts nowhere.
@@ -351,9 +500,19 @@ def test_no_verdict_line_is_no_data(
     assert out == {"status": "no data", "values": dict.fromkeys(names)}
 
 
-def test_a_wrong_command_prints_the_usage(tmp_path: Path) -> None:
-    """Only `labels` and `outcomes`."""
-    done = run_python(SCRIPT, "counts", str(comments_file(tmp_path)))
+@pytest.mark.parametrize(
+    "args",
+    [("counts",), ("labels",), ("labels", "log.md"), ("outcomes", "log.md", PR)],
+)
+def test_a_wrong_command_prints_the_usage(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    """`labels` takes the comments, the Findings log, and the PR's URL.
+
+    `outcomes` takes only the comments.
+    """
+    comments = str(comments_file(tmp_path))
+    done = run_python(SCRIPT, args[0], comments, *args[1:])
     assert done.returncode == 2  # noqa: PLR2004 - the usage exit code.
     assert "Usage:" in done.stderr
 
@@ -369,9 +528,9 @@ def test_the_unjudged_value_does_not_read_higher_as_worse() -> None:
         value = name.removeprefix("Finding labels: ")
         assert (
             f"Each value but {value} reads higher as worse: every finding is a "
-            "problem that the build let through, and every lesson is a missing "
-            "rule. Pre-existing counts bugs that were in the code before the PR, "
-            "and does not judge the build."
+            "problem that the build let through, and every rule candidate is a "
+            "missing rule. Pre-existing counts bugs that were in the code before "
+            "the PR, and does not judge the build."
         ) in finding_labels_item()
 
 
