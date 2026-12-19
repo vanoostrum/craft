@@ -184,6 +184,20 @@ def holder(found: list[Span], ordered: list[Comment], index: int) -> Span | None
     return open_spans[-1] if open_spans else None
 
 
+def span_feedback(
+    found: list[Span], ordered: list[Comment], since: datetime | None
+) -> dict[int, list[Comment]]:
+    """Return the feedback of each span by its position, from after `since`."""
+    feedback: dict[int, list[Comment]] = {}
+    for index, comment in enumerate(ordered):
+        if not is_feedback(comment) or (since is not None and comment.at <= since):
+            continue
+        span = holder(found, ordered, index)
+        if span is not None:
+            feedback.setdefault(span.index, []).append(comment)
+    return feedback
+
+
 def gates(
     linear: list[Json], github: list[Json], merged_at: str, after: str | None = None
 ) -> str:
@@ -194,16 +208,9 @@ def gates(
     the rest.
     """
     merged = Comment(when(merged_at), merged_at, "merge", "")
-    since = None if after is None else when(after)
     ordered = comments(linear, github)
     found = spans(ordered, merged)
-    feedback: dict[int, list[Comment]] = {}
-    for index, comment in enumerate(ordered):
-        if not is_feedback(comment) or (since is not None and comment.at <= since):
-            continue
-        span = holder(found, ordered, index)
-        if span is not None:
-            feedback.setdefault(span.index, []).append(comment)
+    feedback = span_feedback(found, ordered, None if after is None else when(after))
     lines = []
     for span in found:
         items = feedback.get(span.index, [])
@@ -254,27 +261,48 @@ def read(path: str | Path) -> Any:  # noqa: ANN401 - any JSON value.
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def candidates_command(args: list[str]) -> int:
+    """Print the fix PR candidates: `<prs.json> <searched.txt> <start> <end>`."""
+    if len(args) != 4:  # noqa: PLR2004 - its inputs.
+        return usage(__doc__)
+    searched = [
+        int(line)
+        for line in Path(args[1]).read_text(encoding="utf-8").split()
+        if line.strip()
+    ]
+    sys.stdout.write(candidates(read(args[0]), searched, args[2], args[3]))
+    return 0
+
+
+def gates_command(args: list[str]) -> int:
+    """Print the gate spans: `<linear> <pr comments> <merged_at> [--after <time>]`."""
+    inputs, option = args[:3], args[3:]
+    if len(inputs) != 3 or (option and (len(option) != 2 or option[0] != "--after")):  # noqa: PLR2004 - its inputs, and `--after <time>`.
+        return usage(__doc__)
+    after = option[1] if option else None
+    sys.stdout.write(gates(read(inputs[0]), read(inputs[1]), inputs[2], after))
+    return 0
+
+
+def listed_command(args: list[str]) -> int:
+    """Print the PRs that earlier reports list: `<ticket> <report.md>...`."""
+    if len(args) < 2:  # noqa: PLR2004 - a ticket and a report.
+        return usage(__doc__)
+    texts = [Path(path).read_text(encoding="utf-8") for path in args[1:]]
+    sys.stdout.write(listed(args[0], texts))
+    return 0
+
+
+COMMANDS = {
+    "candidates": candidates_command,
+    "gates": gates_command,
+    "listed": listed_command,
+}
+
+
 def main(argv: list[str]) -> int:
     """Run one command, or print the usage and exit 2."""
-    command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
-    if command == "candidates" and len(args) == 4:  # noqa: PLR2004 - its inputs.
-        searched = [
-            int(line)
-            for line in Path(args[1]).read_text(encoding="utf-8").split()
-            if line.strip()
-        ]
-        sys.stdout.write(candidates(read(args[0]), searched, args[2], args[3]))
-        return 0
-    gates_args = len(args) in (3, 5) and args[3:4] in ([], ["--after"])
-    if command == "gates" and gates_args:
-        after = args[4] if args[3:] else None
-        sys.stdout.write(gates(read(args[0]), read(args[1]), args[2], after))
-        return 0
-    if command == "listed" and len(args) >= 2:  # noqa: PLR2004 - a ticket and a report.
-        texts = [Path(path).read_text(encoding="utf-8") for path in args[1:]]
-        sys.stdout.write(listed(args[0], texts))
-        return 0
-    return usage(__doc__)
+    return run_command(COMMANDS, argv, __doc__)
 
 
 if __name__ == "__main__":
