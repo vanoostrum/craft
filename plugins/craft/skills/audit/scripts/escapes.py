@@ -5,6 +5,8 @@
 Usage:
     escapes.py candidates <prs.json> <searched.txt> <window start> <window end>
     escapes.py gates <linear comments.json> <pr comments.json> <merged_at>
+        [--after <time>]
+    escapes.py listed <ticket> <report.md>...
 
 `candidates` reads the merged PRs of one project from `prs.json`, a list of
 `{"number", "title", "merged_at", "files"}` with `files` the changed paths, and
@@ -24,7 +26,16 @@ to the next `🤖 Approved: <gate>`, the next gate comment for the same gate, or
 `🤖`) that is not only "approve", each `🤖 fix:` comment, and each PR comment
 in the span. It prints each span with feedback, after a line
 `== <gate> gate: <start> to <end> ==`, with each comment after a line
-`-- <time> <source> --`. A span with no feedback is not printed.
+`-- <time> <source> --`. A span with no feedback is not printed. Each comment
+counts once: in the latest span that is open at its time. With `--after
+<time>`, the merge of the ticket's PR that an earlier audit report lists, only
+feedback from after that time counts, because the earlier audit counted the
+rest. The PR comments may come from every PR of the ticket.
+
+`listed` reads earlier audit reports, as Markdown, and prints
+`<repository> <PR>` for each row of a `## Tickets` table that lists the ticket
+as "audited" or "not in this phase", once each, in the order of the reports.
+It prints nothing for a ticket that no report lists that way.
 """
 
 import json
@@ -141,33 +152,101 @@ def span_end(rest: list[Comment], gate: str, merged: Comment) -> Comment:
     return merged
 
 
-def span_lines(ordered: list[Comment], index: int, merged: Comment) -> list[str]:
-    """Return the lines of the gate span that starts at `ordered[index]`.
+@dataclass(frozen=True)
+class Span:
+    """One gate span: its gate comment, its position, and the comment that ends it."""
 
-    Return none when the comment opens no span, or the span has no feedback.
-    """
+    gate: str
+    start: Comment
+    index: int
+    end: Comment
+
+
+def spans(ordered: list[Comment], merged: Comment) -> list[Span]:
+    """Return the gate spans that start before the merge, in time order."""
+    found = []
+    for index, comment in enumerate(ordered):
+        gate = GATE.match(comment.body) if comment.source == "Linear" else None
+        if gate is not None and comment.at < merged.at:
+            end = span_end(ordered[index + 1 :], gate.group(1), merged)
+            found.append(Span(gate.group(1), comment, index, end))
+    return found
+
+
+def holder(found: list[Span], ordered: list[Comment], index: int) -> Span | None:
+    """Return the latest span open at `ordered[index]`, so an item counts once."""
     comment = ordered[index]
-    gate = GATE.match(comment.body) if comment.source == "Linear" else None
-    if gate is None or comment.at >= merged.at:
-        return []
-    rest = ordered[index + 1 :]
-    end = span_end(rest, gate.group(1), merged)
-    feedback = [c for c in rest if c.at < end.at and c is not end and is_feedback(c)]
-    if not feedback:
-        return []
-    head = f"== {gate.group(1)} gate: {comment.time} to {end.time} ==\n"
-    return [head, *(f"-- {c.time} {c.source} --\n{c.body}\n" for c in feedback)]
+    open_spans = [
+        span
+        for span in found
+        if span.index < index and comment.at < span.end.at and comment is not span.end
+    ]
+    return open_spans[-1] if open_spans else None
 
 
-def gates(linear: list[Json], github: list[Json], merged_at: str) -> str:
-    """Return each gate span with feedback, and its comments."""
+def gates(
+    linear: list[Json], github: list[Json], merged_at: str, after: str | None = None
+) -> str:
+    """Return each gate span with feedback, and its comments.
+
+    With `after`, the merge of the ticket's PR that an earlier audit report
+    lists, only feedback from after that time counts: the earlier audit counted
+    the rest.
+    """
     merged = Comment(when(merged_at), merged_at, "merge", "")
+    since = None if after is None else when(after)
     ordered = comments(linear, github)
-    return "".join(
-        line
-        for index in range(len(ordered))
-        for line in span_lines(ordered, index, merged)
-    )
+    found = spans(ordered, merged)
+    feedback: dict[int, list[Comment]] = {}
+    for index, comment in enumerate(ordered):
+        if not is_feedback(comment) or (since is not None and comment.at <= since):
+            continue
+        span = holder(found, ordered, index)
+        if span is not None:
+            feedback.setdefault(span.index, []).append(comment)
+    lines = []
+    for span in found:
+        items = feedback.get(span.index, [])
+        if items:
+            lines.append(
+                f"== {span.gate} gate: {span.start.time} to {span.end.time} ==\n"
+            )
+            lines.extend(f"-- {c.time} {c.source} --\n{c.body}\n" for c in items)
+    return "".join(lines)
+
+
+TICKETS = "## Tickets"
+COUNTED = frozenset({"audited", "not in this phase"})
+NUMBER = re.compile(r"\d+")
+PR, TICKET, STATUS = 1, 2, 5  # The columns of `## Tickets` that `listed` reads.
+
+
+def ticket_rows(text: str) -> list[list[str]]:
+    """Return the cells of each row of the report's `## Tickets` table."""
+    rows = []
+    in_tickets = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_tickets = line.strip() == TICKETS
+        elif in_tickets and line.startswith("|"):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if len(cells) > STATUS:
+                rows.append(cells)
+    return rows
+
+
+def listed(ticket: str, reports: list[str]) -> str:
+    """Return `<repository> <PR>` for each `## Tickets` row that counted the ticket."""
+    key = re.compile(rf"(?<![\w-]){re.escape(ticket)}(?!\d)")
+    found: list[str] = []
+    for text in reports:
+        for cells in ticket_rows(text):
+            number = NUMBER.search(cells[PR])
+            if cells[STATUS] in COUNTED and key.search(cells[TICKET]) and number:
+                entry = f"{cells[0]} {number.group()}\n"
+                if entry not in found:
+                    found.append(entry)
+    return "".join(found)
 
 
 def read(path: str | Path) -> Any:  # noqa: ANN401 - any JSON value.
@@ -186,8 +265,14 @@ def main(argv: list[str]) -> int:
         ]
         sys.stdout.write(candidates(read(args[0]), searched, args[2], args[3]))
         return 0
-    if command == "gates" and len(args) == 3:  # noqa: PLR2004 - its inputs.
-        sys.stdout.write(gates(read(args[0]), read(args[1]), args[2]))
+    gates_args = len(args) in (3, 5) and args[3:4] in ([], ["--after"])
+    if command == "gates" and gates_args:
+        after = args[4] if args[3:] else None
+        sys.stdout.write(gates(read(args[0]), read(args[1]), args[2], after))
+        return 0
+    if command == "listed" and len(args) >= 2:  # noqa: PLR2004 - a ticket and a report.
+        texts = [Path(path).read_text(encoding="utf-8") for path in args[1:]]
+        sys.stdout.write(listed(args[0], texts))
         return 0
     return usage(__doc__)
 
