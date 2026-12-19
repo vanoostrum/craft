@@ -37,7 +37,7 @@ def show(sha: str, path: Path) -> str:
 
 
 def base_files(base: str) -> tuple[str, dict[Path, str | None], dict[Path, str]]:
-    """Fetch `base`, and return its commit, each rule file's text or None, and the ADRs."""
+    """Fetch `base`, and return its commit, its rule files or None, and its ADRs."""
     git("fetch", "--quiet", "origin", f"refs/heads/{base}")
     sha = git("rev-parse", "--verify", "FETCH_HEAD^{commit}")
     texts: dict[Path, str | None] = {}
