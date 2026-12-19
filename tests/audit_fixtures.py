@@ -169,3 +169,10 @@ def comments_file(tmp_path: Path, *bodies: str) -> Path:
     ]
     path.write_text(json.dumps(comments), encoding="utf-8")
     return path
+
+
+def findings_log_file(tmp_path: Path, *lines: str) -> Path:
+    """Write a Findings log document with these lines; return it."""
+    path = tmp_path / "findings.md"
+    path.write_text("\n".join(["# Findings log", "", *lines]) + "\n", encoding="utf-8")
+    return path

@@ -1,6 +1,6 @@
 # Review rubric
 
-Rubric version: 6
+Rubric version: 7
 Phase: review
 Applies to: tickets with a spec
 
@@ -45,9 +45,9 @@ Aggregate: Rounds until PASS mean, Failed round 1 mean, Five or more rounds mean
 ### Finding labels
 
 Kind: Measure
-Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`: the build reviews and their follow-up reviews.
-Score: `scripts/labels.py`, with the command `labels`, prints seven values, each the number of the PR's build review findings with that label: spec, rule, lens, lesson (project), lesson (stack), lesson (shared), and pre-existing. Each finding counts once: a blocking finding at its `fixed` or `dropped` line under **Earlier blocking findings**, or in **Blocking** of the latest review when that review is a FAIL; a non-blocking finding from **Non-blocking** of the latest review only, because a follow-up review copies it forward. A `gone` finding counts nowhere. Each value but pre-existing reads higher as worse: every finding is a problem that the build let through, and every lesson is a missing rule. Pre-existing counts bugs that were in the code before the PR, and does not judge the build. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line. A ticket whose earliest review ran before Review rubric version 4 has no data for pre-existing: its value is `null`.
-Aggregate: spec mean, rule mean, lens mean, lesson (project) mean, lesson (stack) mean, lesson (shared) mean, pre-existing mean
+Reads: The PR's issue comments, from `gh api repos/<repo>/issues/<n>/comments`: the build reviews and their follow-up reviews; and the project's Linear document `Findings log`.
+Score: `scripts/labels.py`, with the command `labels`, prints seven values, each the number of the PR's build review findings with that label: spec, rule, lens, rule candidate (project), rule candidate (stack), rule candidate (shared), and pre-existing. A craft 2 `lesson` counts as a rule candidate of its kind. Each finding counts once: a blocking finding at its `fixed` or `dropped` line under **Earlier blocking findings**, or in **Blocking** of the latest review when that review is a FAIL. A non-blocking finding or a rule candidate counts from the Findings log when the latest review names its non-blocking findings by log entry, as a posted review does since craft 3: each entry whose source is the PR's URL, whatever its status, and each finding of the **Not logged** list of the latest review. Otherwise it counts from **Non-blocking** of the latest review only, because a follow-up review copied it forward. A `gone` finding counts nowhere. Each value but pre-existing reads higher as worse: every finding is a problem that the build let through, and every rule candidate is a missing rule. Pre-existing counts bugs that were in the code before the PR, and does not judge the build. A ticket whose earliest review ran before Review rubric version 3 is "no data", and so is a PR with no verdict line. A ticket whose earliest review ran before Review rubric version 4 has no data for pre-existing: its value is `null`.
+Aggregate: spec mean, rule mean, lens mean, rule candidate (project) mean, rule candidate (stack) mean, rule candidate (shared) mean, pre-existing mean
 
 ### Blocking outcomes
 
