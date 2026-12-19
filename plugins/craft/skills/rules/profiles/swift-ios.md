@@ -45,8 +45,8 @@ The engineering rules for an iOS app in Swift 6 with SwiftUI, at the Swift and X
 
 | Metric | Tool | Command | Threshold |
 |---|---|---|---|
-| `complexity` | SwiftLint `cyclomatic_complexity` rule | `swiftlint lint --config <metric config> --reporter json <paths>`, with a metric config that holds only `only_rules: [cyclomatic_complexity]` and `cyclomatic_complexity: {warning: 1}`; each message gives one function's value, and a function with no message has complexity 1 | shared |
-| `crap` | llvm-cov or xccov, and SwiftLint | `swift test --enable-code-coverage` for a local package, with the llvm-cov JSON at the path that `swift test --show-codecov-path` prints; on macOS, `xcodebuild test -enableCodeCoverage YES -resultBundlePath <bundle>` and `xcrun xccov view --report --json <bundle>` for the targets that are not a local Swift package; with the SwiftLint complexity of each function; a file that no test runs counts as 0% covered | shared |
+| `complexity` | SwiftLint `cyclomatic_complexity` rule | `swiftlint lint --config <metric config> --reporter json <paths>`, with a metric config that holds only `only_rules: [cyclomatic_complexity]` and `cyclomatic_complexity: {warning: 0}`, which leaves `ignores_case_statements` at its default `false`. SwiftLint counts the branch points of each function and initializer body, and reports each count over 0. A function's complexity is the count in its message plus 1, which is its McCabe count. A function with no message has no branch point, so its complexity is 1. SwiftLint skips a nested function in the count of its outer function, and gives the nested function a message of its own, so no function is counted twice | shared |
+| `crap` | llvm-cov or xccov, and SwiftLint | `swift test --enable-code-coverage` for a local package, with the llvm-cov JSON at the path that `swift test --show-codecov-path` prints; on macOS, `xcodebuild test -enableCodeCoverage YES -resultBundlePath <bundle>` and `xcrun xccov view --report --json <bundle>` for the targets that are not a local Swift package; with the `complexity` value of each function, SwiftLint's count plus 1; a file that no test runs counts as 0% covered | shared |
 | `duplication` | jscpd | `npx --yes jscpd@<version> --min-tokens 50 --format swift --reporters json --absolute <paths>`, with an exact version that the project pins in its verify skill and CI | shared |
 | `file length` | line count | the line count of the file | shared |
 
@@ -90,6 +90,8 @@ SwiftLint is a release binary at an exact version, which the project installs in
 - swift-format: [swift-format](https://github.com/swiftlang/swift-format)
 - XcodeGen: [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 - SwiftLint cyclomatic_complexity: [Cyclomatic Complexity](https://realm.github.io/SwiftLint/cyclomatic_complexity.html)
+- SwiftLint cyclomatic_complexity source, 0.65.1: [CyclomaticComplexityRule.swift](https://github.com/realm/SwiftLint/blob/0.65.1/Source/SwiftLintBuiltInRules/Rules/Metrics/CyclomaticComplexityRule.swift)
+- SwiftLint configuration (`only_rules`): [SwiftLint](https://realm.github.io/SwiftLint/index.html)
 - llvm-cov: [llvm-cov - emit coverage information](https://llvm.org/docs/CommandGuide/llvm-cov.html)
 - jscpd: [jscpd](https://github.com/kucherenko/jscpd)
 - Ousterhout: [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php)
