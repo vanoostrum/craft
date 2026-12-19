@@ -27,6 +27,7 @@ The engineering rules for a Next.js web app with the App Router and TypeScript, 
 - **Strict TypeScript.** `tsconfig.json` has `strict` on. No `any`, no `@ts-ignore`, and no `as` cast of outside data. A `@ts-expect-error` has a comment with its reason. Source: TypeScript strict; typescript-eslint no-explicit-any.
 - **ESLint, Prettier, tsc, Vitest, and Playwright.** Lint with ESLint and `eslint-config-next` in a flat config, format with Prettier, type-check with `tsc --noEmit`, unit-test with Vitest and its V8 coverage, and test over HTTP with Playwright. Do not add Jest, a second formatter, or a second test runner. Source: Next.js ESLint; Next.js Vitest; Next.js Playwright.
 - **fetch, not an HTTP client package.** Server code calls other services with the built-in `fetch`. Do not add axios, got, or node-fetch. Source: Next.js Fetching Data.
+- **Group with Map.groupBy.** Group values by a key with the built-in `Map.groupBy` or `Object.groupBy`. Do not write a loop that builds the groups, such as `map.set(key, [...(map.get(key) ?? []), value])`, and do not write a local helper for it. The built-ins need Node 21 or later, and `ES2024` or later in the `lib` of `tsconfig.json`. A project below that floor does not follow this rule. Source: MDN Map.groupBy.
 
 ## Error handling
 
@@ -84,4 +85,5 @@ jscpd is a dev dependency at an exact version, added with `pnpm add --save-dev -
 - Vitest coverage: [Coverage](https://vitest.dev/guide/coverage)
 - Playwright docs: [Installation](https://playwright.dev/docs/intro)
 - jscpd: [jscpd](https://github.com/kucherenko/jscpd)
+- MDN Map.groupBy: [Map.groupBy()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/groupBy)
 - Ousterhout: [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php)
