@@ -511,6 +511,21 @@ def test_listed_reads_every_report(tmp_path: Path) -> None:
     ]
 
 
+def test_listed_undoes_linear_escapes(tmp_path: Path) -> None:
+    """Linear escapes punctuation in report tables, such as a dash."""
+    text = report("| owner/app | \\#7 | CRAFT\\-9 | A title | 3.0.0 | audited | |")
+    assert listed(tmp_path, "CRAFT-9", text) == ["owner/app 7"]
+
+
+def test_listed_reads_the_columns_by_name(tmp_path: Path) -> None:
+    """A table with its columns in another order still gives the PR."""
+    text = (
+        "## Tickets\n\n| Ticket | Status | Repository | PR |\n| -- | -- | -- | -- |\n"
+        "| CRAFT-9 | audited | owner/app | 7 |\n"
+    )
+    assert listed(tmp_path, "CRAFT-9", text) == ["owner/app 7"]
+
+
 def test_listed_ignores_rows_outside_the_tickets_table(tmp_path: Path) -> None:
     """A row in another section, such as `## Scores`, is no listing."""
     text = report() + "| owner/app | #7 | CRAFT-9 | A title | 3.0.0 | audited | |\n"

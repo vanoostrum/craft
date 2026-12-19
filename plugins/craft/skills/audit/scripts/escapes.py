@@ -222,24 +222,35 @@ def gates(
     return "".join(lines)
 
 
-TICKETS = "## Tickets"
-COUNTED = frozenset({"audited", "not in this phase"})
+NOT_IN_PHASE = "not in this phase"
+COUNTED = frozenset({"audited", NOT_IN_PHASE})
 NUMBER = re.compile(r"\d+")
-PR, TICKET, STATUS = 1, 2, 5  # The columns of `## Tickets` that `listed` reads.
+ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
+SEPARATOR = re.compile(r"^\|(\s*:?-+:?\s*\|)+$")
 
 
-def ticket_rows(text: str) -> list[list[str]]:
-    """Return the cells of each row of the report's `## Tickets` table."""
-    rows = []
-    in_tickets = False
-    for line in text.splitlines():
-        if line.startswith("## "):
-            in_tickets = line.strip() == TICKETS
-        elif in_tickets and line.startswith("|"):
-            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-            if len(cells) > STATUS:
-                rows.append(cells)
-    return rows
+def cells(line: str) -> list[str]:
+    """Return the cells of a table line, with Linear's escapes undone."""
+    return [ESCAPED.sub(r"\1", cell).strip() for cell in line.strip()[1:-1].split("|")]
+
+
+def section(text: str, heading: str) -> str | None:
+    """Return the body of the report's `## <heading>` section, or None without it."""
+    marker = f"\n## {heading}\n"
+    if marker not in f"\n{text}":
+        return None
+    return f"\n{text}".split(marker, 1)[1].split("\n## ", 1)[0]
+
+
+def table_rows(text: str) -> list[dict[str, str]]:
+    """Return the rows of the Markdown table in `text`, keyed by column."""
+    lines = [line.strip() for line in text.splitlines()]
+    table = [
+        cells(line)
+        for line in lines
+        if line.startswith("|") and not SEPARATOR.match(line)
+    ]
+    return [dict(zip(table[0], row, strict=False)) for row in table[1:]]
 
 
 def listed(ticket: str, reports: list[str]) -> str:
@@ -247,12 +258,13 @@ def listed(ticket: str, reports: list[str]) -> str:
     key = re.compile(rf"(?<![\w-]){re.escape(ticket)}(?!\d)")
     found: list[str] = []
     for text in reports:
-        for cells in ticket_rows(text):
-            number = NUMBER.search(cells[PR])
-            if cells[STATUS] in COUNTED and key.search(cells[TICKET]) and number:
-                entry = f"{cells[0]} {number.group()}\n"
-                if entry not in found:
-                    found.append(entry)
+        for row in table_rows(section(text, "Tickets") or ""):
+            number = NUMBER.search(row.get("PR", ""))
+            if row.get("Status") not in COUNTED or number is None:
+                continue
+            entry = f"{row.get('Repository')} {number.group()}\n"
+            if key.search(row.get("Ticket", "")) is not None and entry not in found:
+                found.append(entry)
     return "".join(found)
 
 
