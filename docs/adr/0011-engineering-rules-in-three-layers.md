@@ -2,6 +2,8 @@
 
 Narrowed by `docs/adr/0016`: for a PR that changes the project rules, the review reads the base branch copy of `docs/engineering.md`.
 
+Changed by CRAFT-134: a project rule never only restates an ADR, and its `Source:` names the code path, the `CLAUDE.md` line, the Findings log entry, or the lesson behind it. The build and codebase reviews check the code against the ADRs themselves, and name a broken ADR by its file path and title.
+
 Changed by CRAFT-343: a project rule from a rule candidate links its Findings log entry, as `Source: Findings log #<n>, <source>`. A rule from a craft 2 lesson keeps the PR it came from.
 
 The engineering rules are the written rules that the code of a project must follow. They come in three layers:
