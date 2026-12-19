@@ -38,9 +38,20 @@ def test_each_escape_counts_once() -> None:
     text = audit_step("Escapes")
     assert "the audit whose window holds the fix PR's `merged_at`" in text
     assert (
-        "A gate feedback escape counts in the audit whose `## Tickets` lists the "
-        'ticket as "audited" or "not in this phase"'
+        "A gate feedback escape counts in the first audit whose `## Tickets` lists "
+        'the ticket as "audited" or "not in this phase"'
     ) in text
+
+
+def test_a_later_audit_counts_only_later_gate_feedback() -> None:
+    """CRAFT-97: an earlier report's PR merge filters the gate feedback."""
+    text = audit_step("Escapes")
+    assert "scripts/escapes.py listed <ticket> reports/*.md" in text
+    assert "the Linear documents `Audit: <date>`" in text
+    assert "add `--after <time>` to the `gates` call" in text
+    assert "with the latest of these times" in text
+    assert "run `gates` without `--after`" in text
+    assert "Run it once per ticket" in text
 
 
 def test_the_skill_runs_the_escape_scripts() -> None:
