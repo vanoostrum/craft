@@ -226,11 +226,11 @@ def test_a_template_is_not_found_by_name(tmp_path: Path) -> None:
 
 
 def test_the_review_rubric_header() -> None:
-    """Version 6 since CRAFT-325, the review phase, tickets with a spec only."""
+    """Version 7 since CRAFT-345, the review phase, tickets with a spec only."""
     text = review()
     assert text.startswith("# Review rubric\n")
     for line in (
-        "Rubric version: 6",
+        "Rubric version: 7",
         "Phase: review",
         "Applies to: tickets with a spec",
     ):
