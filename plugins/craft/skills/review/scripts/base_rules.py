@@ -67,7 +67,8 @@ def write_copies(out: Path, texts: dict[Path, str | None]) -> list[str]:
 def write_adrs(out: Path, adrs: dict[Path, str]) -> str:
     """Replace the ADR copy under `out` with `adrs`, and return its line."""
     folder = (out / ADRS).resolve()
-    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        shutil.rmtree(folder)
     if not adrs:
         return f"Skip: no {ADRS.as_posix()}"
     for path, text in adrs.items():

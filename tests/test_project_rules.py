@@ -28,6 +28,7 @@ RULE_SECTIONS = {
         "Never route around a refusal.",
         "Script what needs no judgement.",
     ],
+    "Public repo": ["Only craft's own text in the repo."],
     "Hooks, scripts, and CI": [
         "Test a hook as Claude Code runs it.",
         "Fix the lint, do not ignore it.",

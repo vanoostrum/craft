@@ -11,6 +11,10 @@ Craft's project rules. The project rules win over the profile and the shared rul
 - **Never route around a refusal.** Skill text never tells an agent to retry or work around a refused merge, push, or permission. It stops and asks the owner. Source: `plugins/craft/skills/build/SKILL.md` (Merge), `.claude/skills/release/SKILL.md`.
 - **Script what needs no judgement.** A fixed list of commands, or a score that needs no AI judge, goes into a script next to its skill, with pytest tests. The skill text keeps the judgement. Source: `plugins/craft/cli/craft.py`, `plugins/craft/skills/review/scripts/base_rules.py`.
 
+## Public repo
+
+- **Only craft's own text in the repo.** Repo files, tests, fixtures, and PR text quote only craft's skill text and summary numbers. No code, findings, or transcripts from another project. Source: `tests/test_engineering_rules.py`, `plugins/craft/skills/rules/SKILL.md` (Audit data stays in Linear).
+
 ## Hooks, scripts, and CI
 
 - **Test a hook as Claude Code runs it.** A test runs a hook as a subprocess, with its JSON on stdin, as `hooks.json` starts it. Source: `tests/test_require_bstack.py`, `pyproject.toml`.
