@@ -184,11 +184,13 @@ def gates(
     comments: list[Json],
     pr_comments: list[Json] | None = None,
     merged_at: str = "2026-03-20T00:00:00Z",
+    after: str | None = None,
 ) -> str:
     """Write the inputs, run `escapes.py gates`, and return its output."""
     (tmp_path / "linear.json").write_text(json.dumps(comments), encoding="utf-8")
     (tmp_path / "pr.json").write_text(json.dumps(pr_comments or []), encoding="utf-8")
-    done = run(tmp_path, "gates", "linear.json", "pr.json", merged_at)
+    flags = [] if after is None else ["--after", after]
+    done = run(tmp_path, "gates", "linear.json", "pr.json", merged_at, *flags)
     assert done.returncode == 0, done.stderr
     return done.stdout
 
@@ -326,6 +328,215 @@ def test_each_gate_has_its_own_spans(tmp_path: Path) -> None:
     assert "Drop criterion 3." in spec
     assert "The button is too small." in merge
     assert "Start on this soon." not in out
+
+
+# CRAFT-97: each gate feedback item counts in one audit only.
+
+# The merge of the ticket's PR that an earlier audit report lists.
+EARLIER_MERGE = "2026-03-12T00:00:00Z"
+
+
+def test_feedback_before_the_earlier_merge_is_left_out(tmp_path: Path) -> None:
+    """Criterion 1: an earlier audit counted the feedback up to its PR's merge."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-11T11:00:00Z", "Use the other name."),
+            linear("2026-03-11T12:00:00Z", "🤖 Approved: merge"),
+            linear("2026-03-14T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-14T11:00:00Z", "The fix needs a test."),
+            linear("2026-03-14T12:00:00Z", "🤖 Approved: merge"),
+        ],
+        merged_at="2026-03-15T00:00:00Z",
+        after=EARLIER_MERGE,
+    )
+    assert out.count("== merge gate:") == 1
+    assert "== merge gate: 2026-03-14T10:00:00Z to 2026-03-14T12:00:00Z ==" in out
+    assert "The fix needs a test." in out
+    assert "Use the other name." not in out
+
+
+def test_the_feedback_time_counts_not_the_span_start(tmp_path: Path) -> None:
+    """Criterion 1: a span open across the earlier merge keeps its later items."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-11T11:00:00Z", "Use the other name."),
+            linear("2026-03-13T11:00:00Z", "Also check the edge."),
+        ],
+        [github(EARLIER_MERGE, "Fix summary at the earlier merge", "bot")],
+        merged_at="2026-03-15T00:00:00Z",
+        after=EARLIER_MERGE,
+    )
+    assert "== merge gate: 2026-03-11T10:00:00Z to 2026-03-15T00:00:00Z ==" in out
+    assert "Also check the edge." in out
+    assert "Use the other name." not in out
+    assert "Fix summary at the earlier merge" not in out
+
+
+def test_a_span_with_only_earlier_feedback_is_not_printed(tmp_path: Path) -> None:
+    """Criterion 1: no feedback after the earlier merge, no span."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: spec"),
+            linear("2026-03-11T11:00:00Z", "Drop criterion 3."),
+            linear("2026-03-11T12:00:00Z", "🤖 Approved: spec"),
+        ],
+        merged_at="2026-03-15T00:00:00Z",
+        after=EARLIER_MERGE,
+    )
+    assert out == ""
+
+
+def test_without_an_earlier_merge_all_feedback_counts(tmp_path: Path) -> None:
+    """Criterion 2: a ticket that no earlier report lists keeps every item."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-11T11:00:00Z", "Use the other name."),
+            linear("2026-03-11T12:00:00Z", "🤖 Approved: merge"),
+            linear("2026-03-14T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-14T11:00:00Z", "The fix needs a test."),
+            linear("2026-03-14T12:00:00Z", "🤖 Approved: merge"),
+        ],
+        merged_at="2026-03-15T00:00:00Z",
+    )
+    assert "Use the other name." in out
+    assert "The fix needs a test." in out
+
+
+def test_two_prs_in_one_window_print_each_item_once(tmp_path: Path) -> None:
+    """Criterion 3: one run over the comments of both PRs, at the latest merge."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-11T11:00:00Z", "Use the other name."),
+            linear("2026-03-11T12:00:00Z", "🤖 Approved: merge"),
+            linear("2026-03-13T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-13T11:00:00Z", "The fix needs a test."),
+            linear("2026-03-13T12:00:00Z", "🤖 Approved: merge"),
+        ],
+        [
+            github("2026-03-11T10:30:00Z", "Fix summary of the first PR", "bot"),
+            github("2026-03-13T10:30:00Z", "Fix summary of the second PR", "bot"),
+        ],
+        merged_at="2026-03-14T00:00:00Z",
+    )
+    for item in (
+        "Use the other name.",
+        "The fix needs a test.",
+        "Fix summary of the first PR",
+        "Fix summary of the second PR",
+    ):
+        assert out.count(item) == 1, item
+
+
+def test_an_item_in_two_open_spans_is_printed_once(tmp_path: Path) -> None:
+    """Criterion 3: an item counts in the latest span that is open at its time."""
+    out = gates(
+        tmp_path,
+        [
+            linear("2026-03-11T10:00:00Z", "🤖 Gate: spec"),
+            linear("2026-03-12T10:00:00Z", "🤖 Gate: merge"),
+            linear("2026-03-12T11:00:00Z", "The button is too small."),
+            linear("2026-03-12T12:00:00Z", "🤖 Approved: merge"),
+        ],
+        merged_at="2026-03-14T00:00:00Z",
+    )
+    assert out.count("The button is too small.") == 1
+    assert "== spec gate:" not in out
+    assert "== merge gate: 2026-03-12T10:00:00Z to 2026-03-12T12:00:00Z ==" in out
+
+
+def report(*rows: str) -> str:
+    """Return an earlier audit report with its `## Tickets` table."""
+    head = (
+        "# Audit: 2026-03-08\n\n## Tickets\n\nWindow: 2026-03-01 to 2026-03-08\n\n"
+        "| Repository | PR | Ticket | Title | Craft version | Status | Note |\n"
+        "|---|---|---|---|---|---|---|\n"
+    )
+    return head + "".join(f"{row}\n" for row in rows) + "\n## Scores\n\nNone.\n"
+
+
+def listed(tmp_path: Path, ticket: str, *reports: str) -> list[str]:
+    """Write the reports, run `escapes.py listed`, and return its lines."""
+    names = []
+    for index, text in enumerate(reports):
+        name = f"report-{index}.md"
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        names.append(name)
+    done = run(tmp_path, "listed", ticket, *names)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.splitlines()
+
+
+def test_listed_prints_the_pr_of_an_audited_row(tmp_path: Path) -> None:
+    """Criterion 1: the PR that the earlier report lists for the ticket."""
+    text = report(
+        "| owner/app | [#7](https://example.com/7) | [CRAFT-9](https://example.com/9) "
+        "| A title | 3.0.0 | audited | |",
+        "| owner/app | #8 | CRAFT-10 | Plan: x | 3.0.0 | not in this phase | |",
+    )
+    assert listed(tmp_path, "CRAFT-9", text) == ["owner/app 7"]
+    assert listed(tmp_path, "CRAFT-10", text) == ["owner/app 8"]
+
+
+def test_listed_skips_look_back_and_skipped_rows(tmp_path: Path) -> None:
+    """Decision: only "audited" and "not in this phase" count as counted."""
+    text = report(
+        "| owner/app | #7 | CRAFT-9 | A title | 3.0.0 | look-back | |",
+        "| owner/app | #8 | CRAFT-9 | A title | 3.0.0 | skipped | over the cap of 40 |",
+    )
+    assert listed(tmp_path, "CRAFT-9", text) == []
+
+
+def test_listed_matches_the_whole_ticket_key(tmp_path: Path) -> None:
+    """Criterion 2: CRAFT-9 is not CRAFT-90, and an unlisted ticket prints none."""
+    text = report("| owner/app | #7 | CRAFT-90 | A title | 3.0.0 | audited | |")
+    assert listed(tmp_path, "CRAFT-9", text) == []
+
+
+def test_listed_reads_every_report(tmp_path: Path) -> None:
+    """Each earlier report that lists the ticket gives its PR, once."""
+    first = report("| owner/app | #7 | CRAFT-9 | A title | 3.0.0 | audited | |")
+    second = report("| owner/app | #11 | CRAFT-9 | A title | 3.0.1 | audited | |")
+    assert listed(tmp_path, "CRAFT-9", first, second, first) == [
+        "owner/app 7",
+        "owner/app 11",
+    ]
+
+
+def test_listed_undoes_linear_escapes(tmp_path: Path) -> None:
+    """Linear escapes punctuation in report tables, such as a dash."""
+    text = report("| owner/app | \\#7 | CRAFT\\-9 | A title | 3.0.0 | audited | |")
+    assert listed(tmp_path, "CRAFT-9", text) == ["owner/app 7"]
+
+
+def test_listed_reads_the_columns_by_name(tmp_path: Path) -> None:
+    """A table with its columns in another order still gives the PR."""
+    text = (
+        "## Tickets\n\n| Ticket | Status | Repository | PR |\n| -- | -- | -- | -- |\n"
+        "| CRAFT-9 | audited | owner/app | 7 |\n"
+    )
+    assert listed(tmp_path, "CRAFT-9", text) == ["owner/app 7"]
+
+
+def test_listed_ignores_rows_outside_the_tickets_table(tmp_path: Path) -> None:
+    """A row in another section, such as `## Scores`, is no listing."""
+    text = report() + "| owner/app | #7 | CRAFT-9 | A title | 3.0.0 | audited | |\n"
+    assert listed(tmp_path, "CRAFT-9", text) == []
+
+
+def test_a_wrong_gates_option_prints_the_usage(tmp_path: Path) -> None:
+    """Only `--after <time>` may follow the merge time."""
+    done = run(tmp_path, "gates", "a.json", "b.json", START, "--before", END)
+    assert done.returncode == 2  # noqa: PLR2004 - the usage error code.
+    assert "Usage" in done.stderr
 
 
 def test_a_wrong_command_prints_the_usage(tmp_path: Path) -> None:

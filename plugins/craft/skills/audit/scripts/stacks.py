@@ -40,9 +40,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from escapes import read, run_command, usage, when
+from escapes import NOT_IN_PHASE, read, run_command, usage, when
 from rubric import RUBRICS, Rubric, RubricError, find, parse
-from scores import DASH, NOT_IN_PHASE, measure_cells, table_header, table_row
+from scores import DASH, measure_cells, table_header, table_row
 
 NONE = "none"
 REVIEW = "review"

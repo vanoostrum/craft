@@ -28,10 +28,7 @@ RULE_SECTIONS = {
         "Never route around a refusal.",
         "Script what needs no judgement.",
     ],
-    "Public repo": [
-        "Only craft's own text in the repo.",
-        "Version each rubric change.",
-    ],
+    "Public repo": ["Only craft's own text in the repo."],
     "Hooks, scripts, and CI": [
         "Test a hook as Claude Code runs it.",
         "Fix the lint, do not ignore it.",
@@ -120,6 +117,21 @@ def test_project_rules_start_with_the_title_and_the_layer_order() -> None:
     lines = [line for line in project_rules().splitlines() if line]
     assert lines[0] == "# Engineering rules"
     assert "project rules win over the profile and the shared rules" in lines[1]
+
+
+def test_project_rules_say_that_adr_decisions_are_not_repeated() -> None:
+    """CRAFT-134: the intro line says that `docs/adr/` decisions are not repeated."""
+    intro = [line for line in project_rules().splitlines() if line][1]
+    assert "A decision that an ADR in `docs/adr/` records is not repeated here." in (
+        intro
+    )
+
+
+@TEXTS
+def test_no_rule_has_an_adr_as_its_source(rules: Callable[[], str]) -> None:
+    """CRAFT-134: a `Source:` names the code, `CLAUDE.md`, or a log, never an ADR."""
+    for rule_text in all_rule_bullets(rules()):
+        assert "docs/adr/" not in after(rule_text, "Source: "), rule_text
 
 
 @TEXTS
