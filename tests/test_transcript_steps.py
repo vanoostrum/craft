@@ -161,7 +161,7 @@ def test_session_without_a_step_uploads_nothing(
 
 
 # The skill folders that are no step of the ticket flow.
-NO_STEP = ("audit", "bstack", "clear-technical-prose", "rules", "sweep")
+NO_STEP = ("bstack", "clear-technical-prose", "rules")
 
 
 def step_skills() -> list[str]:

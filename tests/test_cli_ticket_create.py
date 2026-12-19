@@ -12,11 +12,11 @@ import pytest
 from tests.cli_fakes import (
     CLI_PROJECT,
     CLI_TEAM,
-    COMPLEXITY_LIMIT,
     TICKET_BODY,
     FakeLinear,
     run_craft,
 )
+from tests.helpers import COMPLEXITY_LIMIT
 
 type Board = tuple[FakeLinear, str]
 

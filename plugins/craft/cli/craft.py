@@ -22,6 +22,7 @@ import logs
 import shipped
 import sweep
 import tickets
+import uploads
 from command import (
     DONE_TYPE,
     RELATIONS,
@@ -483,6 +484,11 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("config").set_defaults(run=cmd_config)
     commands.add_parser("next").set_defaults(run=cmd_next)
     commands.add_parser("sweep").set_defaults(run=sweep.cmd_sweep)
+    check = commands.add_parser("uploads").add_subparsers(
+        dest="uploads_command", required=True
+    )
+    check.add_parser("check").set_defaults(run=uploads.cmd_uploads_check)
+    check.choices["check"].add_argument("--day")
     start = commands.add_parser("start")
     start.add_argument("key")
     start.set_defaults(run=cmd_start)

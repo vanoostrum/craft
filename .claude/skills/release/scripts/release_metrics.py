@@ -303,11 +303,7 @@ def publish_to(bucket: str, timeout: float) -> str:
     written: list[Version] = []
     with tempfile.TemporaryDirectory(prefix="craft-release-metrics-") as tmp:
         work = Path(tmp)
-        config, keep_token = hook.sign_in(work)
-
-        def gcloud(*args: str) -> bytes:
-            return hook.gcloud(config, *args, keep_token=keep_token)
-
+        gcloud = hook.gcloud_runner(work)
         stored = stored_versions(gcloud, bucket)
         for version in (v for v in known if v not in stored):
             target = work / f"{version.tag}.json"
@@ -330,13 +326,13 @@ def publish_to(bucket: str, timeout: float) -> str:
 
 def publish(timeout: float) -> int:
     """Run `publish`, print its result line, and return the exit status."""
-    bucket = hook.setting(hook.BUCKET_ENV)
-    if not bucket:
-        print(f"{PREFIX_LINE} not run — {hook.BUCKET_ENV} is not set")  # noqa: T201 - the result line is the output.
-        return 0
-    if not (hook.setting(hook.KEY_ENV) or hook.proxy_auth()):
-        message = f"set {hook.KEY_ENV}, or run where the cloud proxy adds the token"
-        print(f"{PREFIX_LINE} failed — {message}")  # noqa: T201 - the result line is the output.
+    try:
+        bucket = hook.bucket_access()
+    except hook.BucketAccessError as error:
+        if error.name == hook.BUCKET_ENV:
+            print(f"{PREFIX_LINE} not run — {hook.BUCKET_ENV} is not set")  # noqa: T201 - the result line is the output.
+            return 0
+        print(f"{PREFIX_LINE} failed — {error}")  # noqa: T201 - the result line is the output.
         return 1
     try:
         line = publish_to(bucket, timeout)

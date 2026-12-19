@@ -30,6 +30,22 @@ Install craft as an account plugin: in claude.ai, add the plugins to your accoun
 
 To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `storage.googleapis.com`. See `plugins/craft/hooks/upload_transcripts.py`.
 
+In a cloud project thread, Claude Code writes no transcript file. There the upload hook keeps its own record of the session's prompts and Skill calls, and uploads that. Its segments have the step, the ticket, and the times. For their tokens and model, turn on Claude Code's OpenTelemetry export to a receiver that the hook starts in the container at the session's start. Add these variables in the cloud environment's settings, then start a new thread:
+
+```
+CLAUDE_CODE_ENABLE_TELEMETRY=1
+OTEL_LOGS_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4318/v1/logs
+OTEL_LOG_TOOL_DETAILS=1
+```
+
+To learn of a missing upload within a day, add a nightly scheduled task in the claude.ai project, with a checkout of a craft project, such as this repo, and this prompt:
+
+> Run `python3 <craft>/cli/craft.py uploads check`, where `<craft>` is the plugin root of the craft account plugin. Tell me only when it exits non-zero: give me its output. When it exits 0, say nothing.
+
+`craft uploads check` checks yesterday, in UTC; `--day YYYY-MM-DD` checks another day. It lists each ticket of the Linear team that got a `🤖 build:` comment that day and has no uploaded `build` segment, and exits 1. It also exits 1 when it cannot read the bucket or Linear, with a line that names which one and why. With none missing, it prints how many ticket runs it checked, and exits 0.
+
 ## Set up a project
 
 Run `craft:setup dev` in the project, after `craft:brainstorm` for a new idea. It works out with you how each part of the project runs locally, on cloud agents, and in CI, writes `Brief: Dev environment`, and starts `craft:plan` on the brief. The plan's PR writes `.claude/craft.md` with the `Stacks` row, `docs/engineering.md`, and the test seam line in `CLAUDE.md`, and its first ticket is a walking skeleton that adds the verify skill with the metric report, the app driver skill, and the required checks. When the skeleton is merged, craft plans the product brief. Once v1 works, run `craft:setup deploy` for staging and production. Your hosting preferences are in `plugins/craft/skills/setup/preferences.md`.
