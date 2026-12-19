@@ -149,6 +149,17 @@ def reviews(comments: list[dict[str, str]]) -> list[Review]:
     return [(verdict, lists(body)) for verdict, _, body in review_rounds(comments)]
 
 
+def non_blocking(latest: Lists, log: list[str]) -> list[str]:
+    """Return the non-blocking findings and rule candidates of the latest review.
+
+    A review since CRAFT-323 has them in the log and its **Not logged** list;
+    an older review lists them under **Non-blocking**.
+    """
+    if LOGGED_LIST in latest:
+        return log + [label for label, _ in latest.get(NOT_LOGGED, [])]
+    return [label for label, _ in latest.get(NON_BLOCKING, [])]
+
+
 def count_labels(found: list[Review], log: list[str]) -> dict[str, int]:
     """Return the Finding labels values: each finding counted once.
 
@@ -162,11 +173,7 @@ def count_labels(found: list[Review], log: list[str]) -> dict[str, int]:
         for label, outcome in review.get(EARLIER, [])
         if outcome in COUNTED
     ]
-    if LOGGED_LIST in latest:
-        counted += log
-        counted += [label for label, _ in latest.get(NOT_LOGGED, [])]
-    else:
-        counted += [label for label, _ in latest.get(NON_BLOCKING, [])]
+    counted += non_blocking(latest, log)
     if verdict == "FAIL":
         counted += [label for label, _ in latest.get(BLOCKING, [])]
     for label in counted:
