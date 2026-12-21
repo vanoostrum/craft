@@ -11,11 +11,15 @@ line. Other craft skills, such as `craft:rules`, are no step.
 of two ways, and does nothing when neither is there:
 
 - In a cloud session, a "GCP access token" network secret for
-  `storage.googleapis.com` lets the proxy add the access token. The sandbox
+  `www.googleapis.com` lets the proxy add the access token. The sandbox
   marks this with `CLOUDSDK_AUTH_ACCESS_TOKEN=proxy-injected`. The key never
   enters the container.
 - Elsewhere, `CRAFT_GCS_KEY` holds a service account key, as JSON or base64
   JSON.
+
+Every bucket call goes to `www.googleapis.com`, not to gcloud's default host
+`storage.googleapis.com`. Linear takes file uploads at signed URLs on that
+default host, and a token that the proxy adds there breaks the signature.
 
 The hook returns at once and uploads in a background process, so a turn does
 not wait for Google Cloud. Each upload writes the whole session to the same
@@ -115,6 +119,8 @@ BUCKET_ENV = "CRAFT_GCS_BUCKET"
 KEY_ENV = "CRAFT_GCS_KEY"
 TOKEN_ENV = "CLOUDSDK_AUTH_ACCESS_TOKEN"  # noqa: S105 - a variable name.
 PROXY_TOKEN = "proxy-injected"  # noqa: S105 - a marker, not a secret.
+ENDPOINT_ENV = "CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGE"
+BUCKET_ENDPOINT = "https://www.googleapis.com/storage/v1/"
 INTERVAL_ENV = "CRAFT_GCS_STOP_INTERVAL"
 DEFAULT_STOP_INTERVAL = 300.0
 UPLOAD_FLAG = "--upload"
@@ -399,7 +405,8 @@ def proxy_auth() -> bool:
 def gcloud(config: Path, *args: str, keep_token: bool) -> bytes:
     """Run gcloud with its own config folder, and return its output.
 
-    The own config folder keeps the user's login as it is.
+    The own config folder keeps the user's login as it is. Storage commands
+    call `BUCKET_ENDPOINT`.
 
     With a service account key, the sandbox's `CLOUDSDK_AUTH_ACCESS_TOKEN` is
     dropped, because it would override the key.
@@ -410,6 +417,7 @@ def gcloud(config: Path, *args: str, keep_token: bool) -> bytes:
         if keep_token or name != TOKEN_ENV
     }
     env["CLOUDSDK_CONFIG"] = str(config)
+    env[ENDPOINT_ENV] = BUCKET_ENDPOINT
     return subprocess.run(  # noqa: S603 - runs gcloud with fixed commands.
         ["gcloud", *args, "--quiet"],  # noqa: S607 - gcloud is found on PATH.
         env=env,

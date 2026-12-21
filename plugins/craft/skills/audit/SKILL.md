@@ -12,7 +12,7 @@ The audit judges the craft process (`docs/adr/0010`). Each rubric asks whether o
 
 ## Input
 
-No ticket. The owner, or the weekly scheduled task, says "Run craft:audit", optionally with `rubric=<name>`. The session holds the repositories of the projects, the Linear connector, and read access to the bucket `gs://craft-transcripts`.
+No ticket. The owner, or the weekly scheduled task, says "Run craft:audit", optionally with `rubric=<name>`. The session holds the repositories of the projects, the Linear connector, and read access to the bucket `gs://craft-transcripts`. Read the bucket only on the host `www.googleapis.com`, where the cloud proxy adds the access token: put `CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGE=https://www.googleapis.com/storage/v1/` before each `gcloud storage` command.
 
 ## Outside the ticket flow
 
