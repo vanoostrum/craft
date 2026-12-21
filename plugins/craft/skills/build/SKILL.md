@@ -72,12 +72,12 @@ The ticket is in **Building** while the run builds. `craft:review` moves it to *
    - For a `ui` ticket, take the app screenshot and the gallery screenshot of each screen state on each platform in `Platforms` in `design/README.md`. Take the gallery screenshot with `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>`, into the feature's evidence folder. The subagent compares each app screenshot with its gallery screenshot. A visible difference in layout, states, copy, or look is a fail.
    - The subagent returns pass or fail, the transcripts, and the paths of the screenshots.
    - A fail is a failed attempt, as **Retries** in `craft:rules` says. Fix the code and go back to item 8.
-   - Attach each screenshot to the Linear ticket. For a `ui` ticket, attach each app screenshot next to its gallery screenshot.
+   - Attach each screenshot to the Linear ticket. For a `ui` ticket, attach each app screenshot next to its gallery screenshot. When an upload fails, follow **Screenshots on a ticket** in `craft:rules`.
 11. **Open the PR.** Push the branch, and run `craft pr <key> --body-file -`, with the body on stdin. It opens the PR against the base branch, or updates the body of the open one, and prints its URL. Run it again after each change of the body. Write the body with the `craft:clear-technical-prose` skill. It has:
     - a one-line summary and the Linear ticket link;
     - `## Approach`, the ten lines from item 2;
     - a table of acceptance criteria → evidence (test name or file, and the app evidence);
-    - an **App evidence** section with the transcripts in fenced blocks, and links to the screenshots on the Linear ticket;
+    - an **App evidence** section with the transcripts in fenced blocks, and links to the screenshots on the Linear ticket, or the `Screenshots not attached:` line for those that did not upload;
     - for a `ui` ticket, a **Gallery** table: screen state and platform → gallery page → app screenshot and gallery screenshot;
     - the domain docs that the PR adds or changes, if any;
     - a `## Metrics` section with the metric report from the verify run on the PR head, as the verify subagent returned it. If the verify skill prints no report, the section says `None: the verify skill prints no metric report.`
@@ -86,7 +86,7 @@ The ticket is in **Building** while the run builds. `craft:review` moves it to *
 
     If the section would pass 50,000 characters, which leaves room in GitHub's limit of 65,536 for a PR body, keep the `Head:`, `Tools:`, and `Not measured:` lines and only the rows where the head value differs from the base, and say how many rows it left out. If it is still too long, attach the full report to the Linear ticket, and link it from the section.
 12. Run **Wait for CI**.
-13. Run `craft comment <key> build success "PR <url>"`. Load `craft:review` with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`. It runs the fresh reviewer and the finding checker as fresh agents, in this session: a subagent cannot start subagents.
+13. Run `craft comment <key> build success "PR <url>"`. When a screenshot did not upload, give it the body that **Screenshots on a ticket** in `craft:rules` names. Load `craft:review` with the Skill tool, with the ticket key in the arguments, such as `CRAFT-12`. It runs the fresh reviewer and the finding checker as fresh agents, in this session: a subagent cannot start subagents.
 
 ## Wait for CI
 

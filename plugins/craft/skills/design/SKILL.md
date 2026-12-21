@@ -32,8 +32,8 @@ One of:
    - Stop when the owner says the screens are right. Do not reopen identity decisions in ticket mode unless the owner asks.
 5. **Freeze into the gallery.** Write the result as static HTML in `design/pages/`, as `gallery.md` describes. One file per screen state, covering every platform. Use only `design/gallery.css` for styles. A page that the ticket changes must show the change; a page that it does not touch stays as it is.
 6. **Take screenshots.** Run `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>` for each new or changed page, on each platform, with an evidence folder outside the repo, such as a temporary folder. Open each image and compare it with the prototype. Fix the HTML until they match.
-7. **Commit** to the plan ticket's branch with the `Craft-Issue` trailer. Push. Attach the screenshots to the plan ticket. For the **Ad hoc route**, the branch is the ticket's own, named as **Git** in `craft:rules` says, so `craft start` checks it out later.
-8. **Return** to the calling step: the platforms, the list of gallery pages with one line each, and any gaps found in project mode.
+7. **Commit** to the plan ticket's branch with the `Craft-Issue` trailer. Push. Attach the screenshots to the plan ticket. When an upload fails, follow **Screenshots on a ticket** in `craft:rules`. For the **Ad hoc route**, the branch is the ticket's own, named as **Git** in `craft:rules` says, so `craft start` checks it out later.
+8. **Return** to the calling step: the platforms, the list of gallery pages with one line each, any gaps found in project mode, and the `Screenshots not attached:` line when an upload failed.
 
 ## Rollout
 
@@ -46,4 +46,4 @@ One of:
 
 ## Done when
 
-The gallery pages are committed and pushed, their screenshots are on the Linear ticket, and the calling step has the list of pages.
+The gallery pages are committed and pushed, their screenshots are on the Linear ticket or the `Screenshots not attached:` line is returned, and the calling step has the list of pages.
