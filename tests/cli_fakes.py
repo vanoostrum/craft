@@ -33,6 +33,10 @@ CRAFT_CLI = ROOT / "plugins" / "craft" / "cli" / "craft.py"
 CLI_TEAM = "ABC"
 CLI_PROJECT = "Abc app"
 CLI_BASE = "dev"
+# A `Parts` value with three parts, for `write_parts`.
+CLI_PARTS = (
+    "`ios/` → `ios` (ios), `web/` → `web` (desktop, mobile), `services/api/` → `api`"
+)
 # Linear comments per page that the CLI reads.
 COMMENT_PAGE = 100
 # A craft 2 ticket: its criteria sit one level down, under `## Spec`.
@@ -731,6 +735,14 @@ def linear_env(url: str, key: str | None = None) -> dict[str, str]:
     if key is not None:
         env["LINEAR_API_KEY"] = key
     return env
+
+
+def write_parts(checkout: Path, parts: str) -> None:
+    """Give the checkout's craft config a `Parts` row with this value."""
+    path = checkout / ".claude" / "craft.md"
+    head, notes = path.read_text(encoding="utf-8").split("\n\n## Standing notes")
+    row = f"\n| Parts | {parts} |\n\n## Standing notes"
+    path.write_text(head + row + notes, encoding="utf-8")
 
 
 def log_entry(n: int, ticket: str, kind: str, decision: str, levels: str = HIGH) -> str:

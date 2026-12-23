@@ -31,6 +31,7 @@ Read `.claude/craft.md` in the project first. It holds these keys:
 | Required CI checks | The checks that must be green before a merge. |
 | Verify skill | The project skill that installs, lints, type-checks, and tests, as the required checks do. |
 | App driver skill | The project skill that launches the app, drives each entry point, and saves evidence and screenshots. |
+| Parts | Optional: the parts of a project with several codebases in its repository, as **Parts** below says. |
 
 A project new to craft has no `.claude/craft.md` yet. `craft:setup` asks the owner for the Linear team, the Linear project, and the GitHub repo, and `craft:plan` takes all values from the **Craft wiring** of the `Brief: Dev environment`, and writes `.claude/craft.md` with its `Stacks` row, and `docs/engineering.md`, in its PR.
 
@@ -48,6 +49,7 @@ These paths and names are fixed in every project:
 | ADRs | `docs/adr/` |
 | Design gallery | `design/`: `design/README.md` holds `Current stage` and `Platforms`; `design/gallery.css` and `design/pages/` hold the pages. |
 | UI label | The Linear label `ui`, on tickets that add or change a screen. |
+| Part label | The Linear label `part:<name>`, on a ticket that changes one part, as **Parts** below says. |
 | Hard gate label | The Linear label `hard-gate`, on a ticket whose merge waits for the owner's own words that name its PR, as **Hard gate** in `craft:build` says. A ticket is a hard gate when it sets up or changes staging, production, or the release path, or starts a release itself, such as a release workflow or a store upload. It is also one when it adds an external service, or a plan of one, that costs money or can start to cost money, as **Paid services** in `craft:plan` says. It is also one when it removes, renames, or retypes stored data, or drops data. An ordinary feature merge that continuous deploy ships is not a hard gate, and neither is an additive schema change, such as a new table, column, entity, or optional attribute. |
 | Waiting label | The Linear label `waits-for-ok`, on a ticket that waits until the owner has tried other tickets and says OK, as `waiting.md` says. `craft:plan` sets it, and `craft unwait` removes it. No other step starts, moves, or changes such a ticket. |
 | Engineering rules | Three layers, as **Engineering rules** below says: `<rules>/engineering.md`, `<rules>/profiles/<stack>.md` for each profile that `Stacks` names, and `docs/engineering.md`. `CLAUDE.md` keeps the commands and the test seam rule: where tests connect to the code. |
@@ -106,6 +108,15 @@ The engineering rules are the written rules that a project's code must follow. T
 
   Crossing: the head value is over the threshold, and the base value is at or under it, or `—`. A value equal to the threshold is not over it. A function or file that is already over at the base gives no metric finding, also when the PR makes it worse: that excess is for the codebase review. A function that the diff shows moved from another file or name with its body unchanged is no crossing, also when the report shows it as new. The threshold of a file or function comes from the first layer that sets it: `docs/engineering.md`, then the profile of the file's longest `Stacks` path, then `engineering.md`. A profile's `shared` keeps the threshold of `engineering.md`.
 - **Rule exception.** The owner can let a ticket break one rule, by option 2 of **Rule conflicts** in `domain-docs.md`. It is an `answer` entry for that ticket in the Decision log, whose decision starts with `(exception: <rule name>)`. An exception entry on a plan ticket counts for each of its sub-issues. In a build review, a break of that rule is no finding. A codebase review applies no exception.
+
+## Parts
+
+A project can have several codebases in its one repository, such as an iOS app, an Android app, and a backend. Each one is a part (`docs/adr/0023`).
+
+- **The `Parts` row.** The optional key `Parts` in `.claude/craft.md` names the parts, as one table row `| Parts | <list> |`. `<list>` is `none`, or comma-separated pairs `` `<path>` → `<name>` ``, such as `` `ios/` → `ios` (ios), `web/` → `web` (desktop, mobile), `services/api/` → `api` ``. The words in brackets are the platforms of the part's app, by their names in `gallery.md`. A part with no screens has no brackets. A path is relative to the repo root, does not start with `/`, and ends with `/`. A name has only lowercase letters, digits, and `-`. Each path and each name comes once. A missing key reads as `none`. `craft config` prints the parts. A `craft` command that reads the config stops on a malformed row, and names the problem.
+- **Shared path.** A path that no part holds, such as an API definition or a CI workflow.
+- **Part label.** A ticket that changes one part has the label `part:<name>`, also when it changes a shared path with it. A ticket has at most one part. A ticket that changes only shared paths, or the whole repo, such as a walking skeleton, has no part label. Set the label with `craft ticket create --label "part:<name>"`, or on an existing ticket with `craft label "<key>" "part:<name>"`. Both refuse a name that `Parts` does not hold, and a second part.
+- **Ticket platforms.** The platforms on which a `ui` ticket is designed, built, and reviewed: the platforms of the ticket's part, or all of `Platforms` in `design/README.md` for a ticket without a part label. A `ui` ticket never has the label of a part without platforms.
 
 ## Flow
 

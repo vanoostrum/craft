@@ -30,7 +30,7 @@ The first review of a plan or a PR is a full review, and so is the first review 
 - in the build review only, a project rule change that no acceptance criterion of the ticket asks for: a `spec` finding, as **Project rule change** says;
 - in the build review only, for a ticket with the label `audit` or `reviewer case`, a finding, file, or project code from its evidence in the PR text or diff, as **Audit data stays in Linear.** in `craft:rules` says: a `spec` finding;
 - missing or wrong app evidence;
-- for a `ui` ticket, a platform without screenshots, or a difference from the gallery;
+- for a `ui` ticket, a ticket platform without screenshots, as **Ticket platforms** in `craft:rules` says, or a difference from the gallery;
 - a change to `design/`, apart from the files that the design step put on the ticket's branch. The newest `agent` entry of the ticket in the Decision log that starts with `design pages at <commit sha>:` names them. A named file counts as the design step's only when it is the same at that commit and at the PR head, as `git diff <commit sha> <head sha> -- <path>` shows.
 
 **Non-blocking**

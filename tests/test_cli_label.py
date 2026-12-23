@@ -9,7 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import CLI_PROJECT, CLI_TEAM, FakeLinear, run_craft
+from tests.cli_fakes import (
+    CLI_PARTS,
+    CLI_PROJECT,
+    CLI_TEAM,
+    FakeLinear,
+    run_craft,
+    write_parts,
+)
 
 type Board = tuple[FakeLinear, str]
 
@@ -118,3 +125,56 @@ def test_label_refuses_and_writes_nothing(
     assert line.startswith("craft: ")
     assert fake.mutations == []
     assert fake.issues[KEY]["labels"] == []
+
+
+@pytest.mark.parametrize("held", ["ui", "part:web", "Part:web"])
+def test_label_adds_a_part_that_the_config_holds(
+    craft_checkout: Path, board: Board, held: str
+) -> None:
+    """A ticket gets its one part, and the same part again gets no write."""
+    fake, url = board
+    write_parts(craft_checkout, CLI_PARTS)
+    ticket(fake, labels=(held,))
+    code, stdout, stderr = label(craft_checkout, url, name="part:web")
+    assert (code, stdout) == (0, f"{KEY}: part:web\n"), stderr
+    labels = fake.issues[KEY]["labels"]
+    assert labels == (["ui", "part:web"] if held == "ui" else [held])
+
+
+@pytest.mark.parametrize(
+    ("parts", "name"),
+    [
+        (CLI_PARTS, "part:android"),
+        (CLI_PARTS, "part:"),
+        (CLI_PARTS, "Part:ios"),
+        ("none", "part:ios"),
+    ],
+    ids=["unknown part", "no name", "other case", "no parts"],
+)
+def test_label_refuses_an_unknown_part_and_writes_nothing(
+    craft_checkout: Path, board: Board, parts: str, name: str
+) -> None:
+    """A part that `Parts` does not hold exits 1, and the line names the label."""
+    fake, url = board
+    write_parts(craft_checkout, parts)
+    ticket(fake, labels=("ui",))
+    code, stdout, stderr = label(craft_checkout, url, name=name)
+    assert (code, stdout) == (1, "")
+    assert f"`Parts` has no {name}" in stderr
+    assert fake.mutations == []
+    assert fake.issues[KEY]["labels"] == ["ui"]
+
+
+@pytest.mark.parametrize("held", ["part:web", "Part:web"])
+def test_label_refuses_a_second_part_and_writes_nothing(
+    craft_checkout: Path, board: Board, held: str
+) -> None:
+    """A ticket with a part gets no other one, and the line names the held one."""
+    fake, url = board
+    write_parts(craft_checkout, CLI_PARTS)
+    ticket(fake, labels=(held,))
+    code, stdout, stderr = label(craft_checkout, url, name="part:ios")
+    assert (code, stdout) == (1, "")
+    assert held in stderr
+    assert fake.mutations == []
+    assert fake.issues[KEY]["labels"] == [held]

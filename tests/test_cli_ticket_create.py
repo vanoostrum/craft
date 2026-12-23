@@ -10,12 +10,14 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import (
+    CLI_PARTS,
     CLI_PROJECT,
     CLI_TEAM,
     TICKET_BODY,
     Board,
     FakeLinear,
     run_craft,
+    write_parts,
 )
 from tests.helpers import COMPLEXITY_LIMIT
 
@@ -260,6 +262,56 @@ def test_create_refuses_and_writes_nothing(
     assert stderr.startswith("craft: ")
     assert fake.mutations == []
     assert set(fake.issues) == keys
+
+
+def test_create_adds_a_part_that_the_config_holds(
+    craft_checkout: Path, board: Board
+) -> None:
+    """The part's label is created and added, also when it is given twice."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    code, _, stderr = create(
+        craft_checkout, url, *full_args("ui", "part:ios", "part:ios")
+    )
+    assert code == 0, stderr
+    assert fake.issues[NEW]["labels"] == ["ui", "part:ios"]
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [("part:android",), ("ui", "part:ios", "part:web")],
+    ids=["unknown part", "two parts"],
+)
+def test_create_refuses_a_wrong_part_and_writes_nothing(
+    craft_checkout: Path, board: Board, labels: tuple[str, ...]
+) -> None:
+    """An unknown part and a second part exit 1 before the ticket exists."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    code, stdout, stderr = create(craft_checkout, url, *full_args(*labels))
+    assert (code, stdout) == (1, "")
+    assert labels[-1] in stderr
+    assert fake.mutations == []
+    assert NEW not in fake.issues
+
+
+def test_create_again_refuses_a_second_part_of_the_sub_issue(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A sub-issue of the same title that has another part gets no write."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    held = ("part:web",)
+    fake.add_issue(
+        NEW, "Show the version", project=CLI_PROJECT, parent=PLAN, labels=held
+    )
+    code, stdout, stderr = create(craft_checkout, url, *full_args("part:ios"))
+    assert (code, stdout) == (1, "")
+    assert "part:web" in stderr
+    assert fake.mutations == []
 
 
 def test_create_refuses_an_unreadable_body_file(
