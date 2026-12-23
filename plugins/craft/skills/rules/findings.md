@@ -30,7 +30,7 @@ The first review of a plan or a PR is a full review, and so is the first review 
 - in the build review only, a project rule change that no acceptance criterion of the ticket asks for: a `spec` finding, as **Project rule change** says;
 - in the build review only, for a ticket with the label `audit` or `reviewer case`, a finding, file, or project code from its evidence in the PR text or diff, as **Audit data stays in Linear.** in `craft:rules` says: a `spec` finding;
 - missing or wrong app evidence;
-- for a `ui` ticket, a platform without screenshots, or a difference from the gallery;
+- for a `ui` ticket, a ticket platform without screenshots, as **Ticket platforms** in `craft:rules` says, or a difference from the gallery;
 - a change to `design/`.
 
 **Non-blocking**
