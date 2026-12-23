@@ -14,14 +14,16 @@ import pytest
 
 from tests.cli_fakes import (
     CLI_CONFIG,
+    CLI_PARTS,
     CLI_PROJECT,
     NO_LEVELS,
     FakeLinear,
     Json,
     run_craft,
+    write_parts,
 )
 from tests.cli_fakes import log_entry as entry
-from tests.github_fakes import Call, FakeGitHub
+from tests.github_fakes import BASE_TIP, Call, FakeGitHub
 from tests.helpers import FOOTER
 
 type Board = tuple[FakeLinear, str]
@@ -402,6 +404,175 @@ def test_the_base_check_fails_when_the_base_moved(ready: Merge) -> None:
     ready.gh.behind[HEAD] = 1
     code, _, err = ready.run()
     assert (code, err) == (1, ["craft: base: dev has 1 commit(s) that the head lacks"])
+
+
+MOVED = "craft: base: dev has 2 commit(s) that the head lacks"
+# GitHub lists at most this many files of a compare.
+FILE_LIMIT = 300
+
+
+def files(*paths: str) -> list[Json]:
+    """Return changed files as a compare of GitHub lists them."""
+    return [{"filename": p, "status": "modified"} for p in paths]
+
+
+def renamed(old: str, new: str) -> list[Json]:
+    """Return one renamed file as a compare of GitHub lists it."""
+    return [{"filename": new, "previous_filename": old, "status": "renamed"}]
+
+
+def moved(
+    ready: Merge, pr: list[Json], base: list[Json], parts: str = CLI_PARTS
+) -> Merge:
+    """Move the base 2 commits, in a project with parts, with these changed files."""
+    write_parts(ready.checkout, parts)
+    ready.gh.behind[HEAD] = 2
+    ready.gh.changed = {HEAD: pr, BASE_TIP: base}
+    return ready
+
+
+@pytest.mark.parametrize(
+    ("pr", "base"),
+    [
+        (files("ios/App.swift"), files("web/page.ts", "services/api/main.py")),
+        (files("ios/App.swift", "web/page.ts"), files("services/api/main.py")),
+        (renamed("ios/A.swift", "ios/B.swift"), renamed("web/a.ts", "web/b.ts")),
+    ],
+    ids=["one part", "two parts", "renames inside a part"],
+)
+def test_a_base_that_moved_only_in_other_parts_merges(
+    ready: Merge, pr: list[Json], base: list[Json]
+) -> None:
+    """A head that lacks only commits of other parts merges as it is."""
+    code, out, err = moved(ready, pr, base).run()
+    assert (code, out) == (0, MERGED), err
+    [merge] = ready.merges()
+    assert merge.body["sha"] == HEAD
+
+
+def test_the_other_checks_still_hold_when_only_other_parts_moved(ready: Merge) -> None:
+    """Checks, review, and approval stay unmet, and only the base line is gone."""
+    ready.gh.check_runs[HEAD].pop(1)
+    ready.gh.comments[1] = []
+    ready.linear.documents.clear()
+    moved(ready, files("ios/App.swift"), files("web/page.ts"))
+    code, _, err = ready.run()
+    assert (code, err) == (1, UNMET_ALL[:3])
+    assert ready.merges() == []
+
+
+@pytest.mark.parametrize(
+    ("pr", "base", "why"),
+    [
+        (
+            files("ios/App.swift"),
+            files("web/page.ts", "ios/Other.swift"),
+            "both changed the part ios",
+        ),
+        (
+            files("ios/App.swift", "web/page.ts"),
+            files("web/other.ts", "ios/Other.swift"),
+            "both changed the parts ios, web",
+        ),
+        (
+            files("ios/App.swift"),
+            files("web/page.ts", "openapi.yaml"),
+            "dev changed openapi.yaml, which is in no part",
+        ),
+        (
+            files("ios/App.swift", "openapi.yaml"),
+            files("web/page.ts"),
+            "the PR changed openapi.yaml, which is in no part",
+        ),
+        (
+            files("ios/App.swift"),
+            files("iosapp/a.txt"),
+            "dev changed iosapp/a.txt, which is in no part",
+        ),
+        (
+            files("ios/App.swift", "openapi.yaml"),
+            files("ios/Other.swift"),
+            (
+                "the PR changed openapi.yaml, which is in no part; "
+                "both changed the part ios"
+            ),
+        ),
+        (
+            renamed("ios/a.txt", "web/a.txt"),
+            files("ios/Other.swift"),
+            "both changed the part ios",
+        ),
+        (
+            files("ios/App.swift"),
+            renamed("ios/a.txt", "web/a.txt"),
+            "both changed the part ios",
+        ),
+        (
+            files("ios/App.swift"),
+            renamed("shared/a.txt", "web/a.txt"),
+            "dev changed shared/a.txt, which is in no part",
+        ),
+    ],
+    ids=[
+        "own part",
+        "two own parts",
+        "shared path in the base",
+        "shared path in the PR",
+        "a folder whose name starts with a part's",
+        "a shared path and the own part",
+        "the PR renamed a file out of the part",
+        "the base renamed a file out of the part",
+        "the base renamed a shared path into a part",
+    ],
+)
+def test_a_base_that_moved_in_the_own_part_or_a_shared_path_fails_base(
+    ready: Merge, pr: list[Json], base: list[Json], why: str
+) -> None:
+    """The `base` line names the part, or one path that no part holds."""
+    code, out, err = moved(ready, pr, base).run()
+    assert (code, out, err) == (1, "", [f"{MOVED}, and {why}"])
+    assert ready.merges() == []
+
+
+@pytest.mark.parametrize(
+    ("base", "expected"),
+    [("app/web/page.ts", 0), ("app/main.py", 1)],
+    ids=["the inner part", "the outer part"],
+)
+def test_a_file_belongs_to_the_part_with_the_longest_path(
+    ready: Merge, base: str, expected: int
+) -> None:
+    """A part inside another part's folder holds its own files."""
+    parts = "`app/` → `app`, `app/web/` → `web`"
+    moved(ready, files("app/other.py"), files(base), parts)
+    assert ready.run()[0] == expected
+
+
+@pytest.mark.parametrize("side", [HEAD, BASE_TIP], ids=["the PR", "the base"])
+@pytest.mark.parametrize("count", [FILE_LIMIT - 1, FILE_LIMIT])
+def test_a_compare_at_github_s_file_limit_fails_base(
+    ready: Merge, side: str, count: int
+) -> None:
+    """300 listed files may not be all, so the base merge is needed; 299 are all."""
+    moved(ready, files("ios/App.swift"), files("web/page.ts"))
+    folder = "ios" if side == HEAD else "web"
+    ready.gh.changed[side] = files(*(f"{folder}/{n}" for n in range(count)))
+    code, _, err = ready.run()
+    if count < FILE_LIMIT:
+        assert (code, err) == (0, [])
+    else:
+        why = "GitHub lists 300 files or more, so some may be missing"
+        assert (code, err) == (1, [f"{MOVED}, and {why}"])
+
+
+def test_a_head_with_the_latest_base_passes_whatever_the_pr_changes(
+    ready: Merge,
+) -> None:
+    """With no commit behind, a shared path in the PR does not matter."""
+    moved(ready, files("openapi.yaml", "ios/App.swift"), [])
+    ready.gh.behind.clear()
+    code, out, err = ready.run()
+    assert (code, out) == (0, MERGED), err
 
 
 def test_a_refused_merge_tries_no_other_way(ready: Merge) -> None:

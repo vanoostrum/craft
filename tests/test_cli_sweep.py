@@ -14,7 +14,18 @@ from typing import Any
 
 import pytest
 
-from tests.cli_fakes import CLI_PROJECT, NO_LEVELS, OLD, FakeLinear, read_log, run_craft
+from tests.cli_fakes import (
+    CLI_BASE,
+    CLI_PARTS,
+    CLI_PROJECT,
+    NO_LEVELS,
+    OLD,
+    FakeLinear,
+    Json,
+    read_log,
+    run_craft,
+    write_parts,
+)
 from tests.cli_fakes import log_entry as entry
 from tests.github_fakes import REPO, FakeGitHub
 
@@ -211,3 +222,117 @@ def test_a_github_error_exits_1(sweep: Sweep) -> None:
     assert code == 1
     assert stderr == "craft: GitHub refused: Server Error\n"
     assert "· open ·" in sweep.linear.log("Findings log")
+
+
+def run_url(number: int) -> str:
+    """Return the URL of a workflow run of the fake repo."""
+    return f"https://github.com/{REPO}/actions/runs/{number}"
+
+
+def ci(
+    sweep: Sweep,
+    *runs: dict[str, str | None],
+    branch: str = CLI_BASE,
+    event: str = "push",
+    workflow: str = "CI",
+) -> None:
+    """Add workflow runs, newest first, each with its jobs and their conclusions."""
+    write_parts(sweep.checkout, CLI_PARTS)
+    for jobs in runs:
+        number = len(sweep.gh.runs) + 1
+        sweep.gh.runs.append(
+            {
+                "id": number,
+                "name": workflow,
+                "workflow_id": workflow,
+                "head_branch": branch,
+                "event": event,
+                "html_url": run_url(number),
+            }
+        )
+        sweep.gh.jobs[number] = [
+            {"name": name, "conclusion": conclusion}
+            for name, conclusion in jobs.items()
+        ]
+
+
+def base_ci(sweep: Sweep) -> Json:
+    """Run `craft sweep`, and return its `base_ci`."""
+    code, data, stderr = sweep.run()
+    assert code == 0, stderr
+    return data["base_ci"]
+
+
+def failed(job: str, number: int, workflow: str = "CI") -> Json:
+    """Return a failed job as `craft sweep` prints it."""
+    return {"workflow": workflow, "job": job, "url": run_url(number)}
+
+
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([], []),
+        ([{"ios": "success"}, {"ios": "failure"}], []),
+        ([{"ios": "failure"}, {"ios": "success"}], [failed("ios", 1)]),
+        ([{"ios": "timed_out"}], [failed("ios", 1)]),
+        (
+            [
+                {"ios": "skipped", "api": "success"},
+                {"ios": "failure", "api": "failure"},
+            ],
+            [failed("ios", 2)],
+        ),
+        ([{"ios": None}, {"ios": "failure"}], [failed("ios", 2)]),
+        ([{"ios": "cancelled"}, {"ios": "failure"}], [failed("ios", 2)]),
+        ([{"ios": "skipped"}], []),
+    ],
+    ids=[
+        "no runs",
+        "green again",
+        "red now",
+        "timed out",
+        "skipped since the failure",
+        "running since the failure",
+        "cancelled since the failure",
+        "only skipped",
+    ],
+)
+def test_the_sweep_names_each_job_whose_latest_result_on_the_base_is_a_failure(
+    sweep: Sweep, runs: list[dict[str, str | None]], expected: list[Json]
+) -> None:
+    """The newest result of a job counts; a skipped or unfinished job has none."""
+    ci(sweep, *runs)
+    assert base_ci(sweep) == {"failed": expected}
+
+
+def test_two_workflows_may_have_a_job_of_the_same_name(sweep: Sweep) -> None:
+    """A green job of one workflow does not hide a red one of another."""
+    ci(sweep, {"build": "success"})
+    ci(sweep, {"build": "failure"}, workflow="Nightly")
+    assert base_ci(sweep) == {"failed": [failed("build", 2, "Nightly")]}
+
+
+def test_only_pushes_to_the_base_branch_count(sweep: Sweep) -> None:
+    """A red job on another branch, or of a pull request, is not named."""
+    ci(sweep, {"ios": "failure"}, branch="abc-1/open")
+    ci(sweep, {"ios": "failure"}, event="pull_request")
+    assert base_ci(sweep) == {"failed": []}
+
+
+def test_a_failed_call_for_the_runs_does_not_stop_the_sweep(sweep: Sweep) -> None:
+    """The marks stay, and `base_ci` holds GitHub's message."""
+    ci(sweep)
+    sweep.findings(finding(1, pull_url(2)))
+    sweep.gh.runs_refusal = (HTTPStatus.FORBIDDEN, "Resource not accessible")
+    code, data, stderr = sweep.run()
+    assert code == 0, stderr
+    assert data["base_ci"] == {"error": "Resource not accessible"}
+    assert [m["n"] for m in data["marked"]] == [1]
+
+
+def test_a_project_without_parts_reads_no_runs(sweep: Sweep) -> None:
+    """With no `Parts`, the output has no `base_ci`, and no call goes out for runs."""
+    code, data, stderr = sweep.run()
+    assert code == 0, stderr
+    assert "base_ci" not in data
+    assert sweep.gh.calls == []

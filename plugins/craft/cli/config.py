@@ -89,6 +89,12 @@ def parts(config: Config) -> list[Part]:
     return cast("list[Part]", config["Parts"])
 
 
+def part_of(path: str, parts: list[Part]) -> str | None:
+    """Return the name of the part with the longest path that holds a file, or None."""
+    holding = [p for p in parts if path.startswith(p["path"])]
+    return max(holding, key=lambda p: len(p["path"]))["name"] if holding else None
+
+
 def root() -> Path:
     """Return the root of the git checkout that holds the working directory."""
     try:
