@@ -130,23 +130,31 @@ def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
     return teams[0], projects[0]
 
 
-def check_part(cfg: config.Config, ticket: Issue | None, given: list[str]) -> None:
+def label_names(ticket: Issue) -> list[str]:
+    """Return the name of each label of the ticket."""
+    return [label["name"] for label in ticket["labels"]["nodes"]]
+
+
+def part_labels(names: list[str]) -> list[str]:
+    """Return the label names that name a part, in any case."""
+    return [n for n in names if n.casefold().startswith(PART_LABEL)]
+
+
+def check_part(cfg: config.Config, held: list[str], given: list[str]) -> None:
     """Refuse a label of an unknown part, or of a second part of the ticket.
 
-    `ticket` is None for a ticket that does not exist yet.
+    `held` holds the names of the labels that the ticket has already.
     """
-    asked = [n for n in given if n.casefold().startswith(PART_LABEL)]
-    if not asked:
-        return
-    names = [PART_LABEL + part["name"] for part in config.parts(cfg)]
-    for name in asked:
-        if name not in names:
-            message = f"`Parts` has no {name}, only {', '.join(names) or 'none'}"
-            raise CliError(message)
-    held = [] if ticket is None else [x["name"] for x in ticket["labels"]["nodes"]]
-    labels = asked + [n for n in held if n.casefold().startswith(PART_LABEL)]
-    other = next((n for n in labels if not same_name(n, asked[0])), None)
-    if other is not None:
+    asked = part_labels(given)
+    known_parts = [PART_LABEL + part["name"] for part in config.parts(cfg)]
+    unknown = next((n for n in asked if n not in known_parts), None)
+    if unknown is not None:
+        listed = ", ".join(known_parts) or "none"
+        message = f"`Parts` has no {unknown}, only {listed}"
+        raise CliError(message)
+    labels = asked + part_labels(held)
+    other = next((n for n in labels if not same_name(n, labels[0])), None)
+    if asked and other is not None:
         message = f"a ticket has one part, not both {asked[0]} and {other}"
         raise CliError(message)
 
@@ -254,7 +262,7 @@ def add_blockers(ticket: Issue, new: NewTicket) -> None:
 
 def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
     """Add the labels and the milestone that the ticket does not have yet."""
-    held = {label["name"] for label in ticket["labels"]["nodes"]}
+    held = label_names(ticket)
     change: dict[str, Any] = {}
     missing = [label_id(new.team, n) for n in new.labels if n not in held]
     if missing:
@@ -273,7 +281,7 @@ def cmd_ticket_create(args: argparse.Namespace) -> None:
     children = [] if new.parent is None else new.parent["children"]["nodes"]
     same = next((c for c in children if c["title"] == new.title), None)
     ticket = None if same is None else gql(CHILD_QUERY, {"id": same["id"]})["issue"]
-    check_part(cfg, ticket, new.labels)
+    check_part(cfg, [] if ticket is None else label_names(ticket), new.labels)
     if ticket is None:
         ticket = create_issue(new)
     add_blockers(ticket, new)
@@ -333,7 +341,7 @@ def cmd_label(args: argparse.Namespace) -> None:
     reason = elsewhere(ticket, project)
     if reason is not None:
         raise CliError(reason)
-    check_part(cfg, ticket, [name])
+    check_part(cfg, label_names(ticket), [name])
     if not has_label(ticket, name):
         team = ticket_place(team_key, project)[0]
         labels = team["labels"]["nodes"]
