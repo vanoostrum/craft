@@ -12,8 +12,10 @@ from typing import Any
 
 import config
 from command import (
+    BACKLOG,
     CANCELED_TYPE,
     DONE_TYPE,
+    TODO,
     WAITING_LABEL,
     WAITS,
     CliError,
@@ -35,8 +37,6 @@ from command import (
 )
 from linear import gql
 
-BACKLOG = "Backlog"
-TODO = "Todo"
 ASKED = "🤖 ok: asked"
 # The state types of a ticket that nobody will build.
 DROPPED_TYPES = (CANCELED_TYPE, "duplicate")

@@ -13,12 +13,11 @@ from tests.cli_fakes import (
     CLI_PROJECT,
     CLI_TEAM,
     TICKET_BODY,
+    Board,
     FakeLinear,
     run_craft,
 )
 from tests.helpers import COMPLEXITY_LIMIT
-
-type Board = tuple[FakeLinear, str]
 
 BODY = TICKET_BODY
 PLAN = "ABC-1"

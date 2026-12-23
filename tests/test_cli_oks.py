@@ -11,10 +11,8 @@ from typing import Any
 
 import pytest
 
-from tests.cli_fakes import CLI_PROJECT, LOST_REPLY, FakeLinear, run_craft
+from tests.cli_fakes import CLI_PROJECT, LOST_REPLY, Board, FakeLinear, run_craft
 from tests.helpers import COMPLEXITY_LIMIT
-
-type Board = tuple[FakeLinear, str]
 
 LABEL = "waits-for-ok"
 MILESTONE = "App: Search"

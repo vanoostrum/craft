@@ -32,6 +32,9 @@ COMMENTS = (
     "pageInfo { hasNextPage endCursor } } } }"
 )
 COMMENT_PAGE = 100
+# The Linear states of a ticket that is planned, and of one that is ready to build.
+BACKLOG = "Backlog"
+TODO = "Todo"
 # The Linear state type of Done.
 DONE_TYPE = "completed"
 # The Linear state type of Canceled.

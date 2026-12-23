@@ -12,6 +12,7 @@ from typing import Any
 
 import config
 from command import (
+    BACKLOG,
     RELATIONS,
     CliError,
     Issue,
@@ -32,7 +33,6 @@ from command import (
 )
 from linear import gql
 
-BACKLOG = "Backlog"
 SAVED = "🤖 plan: old description"
 SETUP = (
     "query TicketSetup($team: String!, $project: String!) { "

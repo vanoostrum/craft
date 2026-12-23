@@ -15,11 +15,10 @@ from tests.cli_fakes import (
     CRAFT_2_TICKET,
     LOST_REPLY,
     TICKET_BODY,
+    Board,
     FakeLinear,
     run_craft,
 )
-
-type Board = tuple[FakeLinear, str]
 
 KEY = "ABC-7"
 URL_LINE = f"{KEY} https://linear.example/issue/{KEY}\n"

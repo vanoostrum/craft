@@ -711,8 +711,12 @@ def linear() -> Iterator[tuple[FakeLinear, str]]:
         yield fake, f"{url}/graphql"
 
 
+# What the `board` fixture returns: the fake Linear, and the URL that it serves.
+type Board = tuple[FakeLinear, str]
+
+
 @pytest.fixture
-def board(linear: tuple[FakeLinear, str]) -> tuple[FakeLinear, str]:
+def board(linear: Board) -> Board:
     """Return a fake Linear with the craft team, its project, and another project."""
     fake, url = linear
     team = fake.add_team(CLI_TEAM, list(CRAFT_STATES.items()))

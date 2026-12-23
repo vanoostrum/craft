@@ -26,6 +26,7 @@ import tickets
 import uploads
 from command import (
     RELATIONS,
+    TODO,
     WAITING_LABEL,
     WAITS,
     CliError,
@@ -53,7 +54,6 @@ from command import (
 from linear import LinearError
 from repo import GitError, git, has_ref
 
-TODO = "Todo"
 BUILDING = "Building"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
