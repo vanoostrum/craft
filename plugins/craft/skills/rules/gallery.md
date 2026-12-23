@@ -41,10 +41,10 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 - Static HTML with realistic data, not lorem ipsum. Real copy where the ticket settled it.
 - Styles come only from `design/gallery.css`, linked with a relative path. No other CSS, no external fonts or scripts, so a page renders from a file without a server.
 - One file per state that the app can reach. The file name is the state: `default`, `empty`, `error`, `loading`, and so on.
-- A page covers the ticket platforms of each ticket that uses it, as **Ticket platforms** in `craft:rules` says. Web platforms share one page: it adapts to the window with media queries in `design/gallery.css`. Native platforms share one page while the iOS and Android screens are the same. Where they differ, the page splits into `<state>.ios.html` and `<state>.android.html`. A ticket changes a page on its ticket platforms only: on another platform that the page covers, the page keeps its look, so a shared native page splits.
+- A page covers the ticket platforms of each ticket that uses it, as **Ticket platforms** in `craft:rules` says. Web platforms share one page: it adapts to the window with media queries in `design/gallery.css`. Native platforms share one page while the iOS and Android screens are the same. Where they differ, the page splits into `<state>.ios.html` and `<state>.android.html`. A ticket changes a page on its ticket platforms only: on another platform that the page covers, the page keeps its look, so a shared native page splits. A run after the owner's OK is the exception: it changes the page on every platform that the page covers, as **Ticket mode after an OK** in `craft:design` says.
 - Each page has at most one primary action, and it stands out when there is one. A page where the user has a task has one. A page where the user has nothing to do, such as an empty or read-only state, may have none.
 - Acceptance criteria cite pages by path, for example "GET /search with no results matches `design/pages/search/empty.html`".
-- Take screenshots with `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>`, once for each ticket platform.
+- Take screenshots with `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>`, once for each ticket platform, and after the owner's OK also for each other platform that the page covers.
 
 ## Who changes the gallery
 
