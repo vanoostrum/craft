@@ -61,6 +61,11 @@ def git(repo: Path, *args: str, date: str | None = None) -> str:
     ).stdout.strip()
 
 
+def tracked(*patterns: str) -> list[str]:
+    """Return the tracked files of the repo that match the git pathspecs."""
+    return git(ROOT, "ls-files", "--", *patterns).splitlines()
+
+
 def run_python(  # noqa: PLR0913 - one argument per option of `subprocess.run`.
     script: Path,
     *args: str,

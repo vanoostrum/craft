@@ -28,7 +28,7 @@ This repository is a plugin marketplace with two plugins: `craft`, and `pstack` 
 
 Install craft as an account plugin: in claude.ai, add the plugins to your account from GitHub, `vanoostrum/craft`. Project threads load account plugins. Your account runs the craft on `main`, which holds only releases. Work goes into `dev` (`docs/adr/0004`).
 
-To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `storage.googleapis.com`. See `plugins/craft/hooks/upload_transcripts.py`.
+To upload transcripts and release metrics to Google Cloud Storage, set `CRAFT_GCS_BUCKET` in the cloud environment, and add a "GCP access token" network secret for `www.googleapis.com`. Allow `storage.googleapis.com` in the environment's network access, but put no secret on it: Linear takes screenshot uploads there at signed URLs, and an added token makes them fail. See `plugins/craft/hooks/upload_transcripts.py`.
 
 In a cloud project thread, Claude Code writes no transcript file. There the upload hook keeps its own record of the session's prompts and Skill calls, and uploads that. Its segments have the step, the ticket, and the times. For their tokens and model, turn on Claude Code's OpenTelemetry export to a receiver that the hook starts in the container at the session's start. Add these variables in the cloud environment's settings, then start a new thread:
 

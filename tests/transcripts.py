@@ -38,6 +38,11 @@ if [ -n "$FAKE_GCLOUD_FAIL" ]; then
     echo "ERROR: (gcloud) fake failure" >&2; exit 1 ;;
   esac
 fi
+# The bucket answers only on the host where the cloud proxy adds its token.
+case "$1 $CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGE" in
+"storage https://www.googleapis.com/"*) ;;
+storage*) echo "ERROR: (gcloud) 401: wrong bucket host" >&2; exit 1 ;;
+esac
 root="$FAKE_BUCKET_ROOT"
 case "$1 $2" in
 "storage rsync")

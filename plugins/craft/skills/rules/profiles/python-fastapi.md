@@ -10,7 +10,7 @@ The engineering rules for a Python web app built with FastAPI.
 - **Shared clients through Depends.** A route gets a shared client from a dependency function, as an `Annotated[<type>, Depends(<function>)]` parameter, so a test can swap it with `app.dependency_overrides`. Source: FastAPI Dependencies.
 - **Settings read once.** One settings object reads the environment at startup and goes into `create_app()`. No other code reads `os.environ`, except the entry point of a command-line tool, which may read it once at its start. Source: FastAPI Settings and Environment Variables.
 - **No blocking call in async def.** An `async def` function awaits all of its I/O. A route that calls blocking code, such as sync SQLAlchemy, a sync HTTP client, or a file read, is a plain `def`, so FastAPI runs it in its thread pool. Source: FastAPI Concurrency and async / await.
-- **Fakes through the app factory.** A test passes fakes into `create_app()` or `app.dependency_overrides`, and drives the app with `TestClient`. It does not `patch()` a module path of the app. Source: FastAPI Testing; FastAPI Testing Dependencies with Overrides.
+- **Fakes through the app factory.** A test passes fakes for boundary dependencies, such as an outside client, into `create_app()` or `app.dependency_overrides`, and drives the app with `TestClient`. It does not fake the app's own code, and it does not `patch()` a module path of the app. Source: FastAPI Testing; FastAPI Testing Dependencies with Overrides.
 
 ## Naming
 
