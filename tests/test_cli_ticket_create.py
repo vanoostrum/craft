@@ -170,6 +170,34 @@ def test_create_twice_adds_nothing_the_second_time(
     assert fake.issues[NEW]["blocked_by"] == list(BLOCKERS)
 
 
+def test_create_blocks_existing_tickets(craft_checkout: Path, board: Board) -> None:
+    """Each `--blocks` ticket is blocked by the new one, and keeps its blockers."""
+    fake, url = board
+    plan_board(fake)
+    fake.issues[BLOCKERS[0]]["blocked_by"] = [PLAN]
+    args = ["--title", "T", *(a for key in BLOCKERS for a in ("--blocks", key))]
+    code, _, stderr = create(craft_checkout, url, *args)
+    assert code == 0, stderr
+    assert fake.issues[BLOCKERS[0]]["blocked_by"] == [PLAN, NEW]
+    assert fake.issues[BLOCKERS[1]]["blocked_by"] == [NEW]
+    assert fake.issues[NEW]["blocked_by"] == []
+
+
+def test_create_again_adds_no_second_blocks_relation(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A rerun, and a key given twice in another case, add the relation once."""
+    fake, url = board
+    plan_board(fake)
+    blocked = BLOCKERS[0]
+    args = ["--title", "T", "--parent", PLAN, "--blocks", blocked]
+    assert create(craft_checkout, url, *args, "--blocks", blocked.lower())[0] == 0
+    code, stdout, stderr = create(craft_checkout, url, *args)
+    assert code == 0, stderr
+    assert stdout.startswith(f"{NEW} ")
+    assert fake.issues[blocked]["blocked_by"] == [NEW]
+
+
 def test_create_accepts_a_subheading(craft_checkout: Path, board: Board) -> None:
     """A `###` line inside a section is part of the body."""
     fake, url = board
@@ -199,6 +227,7 @@ CRITERIA = "## Acceptance criteria\n\n1. It works.\n"
         (("--title", " "), BODY),
         (("--title", "T"), " \n"),
         (("--title", "T", "--blocked-by", "ABC-99"), BODY),
+        (("--title", "T", "--blocks", "ABC-99"), BODY),
         (("--title", "T", "--parent", "ABC-99"), BODY),
         (("--title", "T", "--priority", "Highest"), BODY),
     ],
@@ -215,6 +244,7 @@ CRITERIA = "## Acceptance criteria\n\n1. It works.\n"
         "empty title",
         "empty body",
         "unknown blocker",
+        "unknown blocked ticket",
         "unknown parent",
         "unknown priority",
     ],

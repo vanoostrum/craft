@@ -12,7 +12,6 @@ from typing import Any
 
 import config
 from command import (
-    ISSUE,
     RELATIONS,
     CliError,
     Issue,
@@ -20,6 +19,8 @@ from command import (
     comments,
     elsewhere,
     has_label,
+    known,
+    milestone,
     misplaced,
     one_line,
     out,
@@ -29,7 +30,7 @@ from command import (
     update_issue,
     where,
 )
-from linear import LinearError, gql
+from linear import gql
 
 BACKLOG = "Backlog"
 SAVED = "🤖 plan: old description"
@@ -70,6 +71,7 @@ class NewTicket:
     team: Issue
     project: Issue
     blockers: list[Issue]
+    blocked: list[Issue]
     parent: Issue | None
 
 
@@ -101,17 +103,6 @@ def has_criteria(description: str | None) -> bool:
     return any(line.rstrip() == CRITERIA_HEADING for line in lines)
 
 
-def known(key: str, role: str, query: str = ISSUE) -> Issue:
-    """Return a ticket by key, or refuse an unknown key."""
-    try:
-        return gql(query, {"id": key})["issue"]
-    except LinearError as error:
-        if "not found" not in str(error).lower():
-            raise
-        message = f"unknown {role} {key}"
-        raise CliError(message) from error
-
-
 def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
     """Return the team and the project of the config, with their parts."""
     teams = gql(SETUP, {"team": team_key, "project": project})["teams"]["nodes"]
@@ -128,27 +119,37 @@ def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
     return teams[0], projects[0]
 
 
+def checked_milestone(name: str | None) -> str | None:
+    """Return the milestone name of `--milestone`, or refuse a bad one."""
+    return None if name is None else one_line("--milestone", name)
+
+
+def all_known(keys: list[str], role: str) -> list[Issue]:
+    """Return the ticket of each key once, or refuse an unknown key."""
+    return [known(k, role) for k in dict.fromkeys(k.upper() for k in keys)]
+
+
 def new_ticket(args: argparse.Namespace) -> NewTicket:
     """Check every value of `craft ticket create`, and return them."""
     title = one_line("--title", args.title)
     body = checked_body(args.body_file)
     priority = choice("priority", args.priority or "No priority", tuple(PRIORITIES))
     labels = [one_line("--label", n) for n in dict.fromkeys(args.label)]
-    milestone = (
-        None if args.milestone is None else one_line("--milestone", args.milestone)
-    )
+    target = checked_milestone(args.milestone)
     team, project = ticket_place(*where(config.read()))
-    blockers = [known(k, "blocker") for k in dict.fromkeys(args.blocked_by)]
+    blockers = all_known(args.blocked_by, "blocker")
+    blocked = all_known(args.blocks, "blocked ticket")
     parent = None if args.parent is None else known(args.parent, "parent", PARENT)
     return NewTicket(
         title,
         body,
         PRIORITIES[priority],
         labels,
-        milestone,
+        target,
         team,
         project,
         blockers,
+        blocked,
         parent,
     )
 
@@ -193,40 +194,44 @@ def label_id(team: Issue, name: str) -> str:
     return str(data["issueLabelCreate"]["issueLabel"]["id"])
 
 
-def milestone_id(new: NewTicket, name: str) -> str:
+def milestone_id(project: Issue, name: str) -> str:
     """Return the id of a project milestone, created when the project has none."""
-    for milestone in new.project["projectMilestones"]["nodes"]:
-        if milestone["name"] == name:
-            return str(milestone["id"])
+    for found in project["projectMilestones"]["nodes"]:
+        if found["name"] == name:
+            return str(found["id"])
     data = gql(
         "mutation CreateMilestone($input: ProjectMilestoneCreateInput!) "
         "{ projectMilestoneCreate(input: $input) { projectMilestone { id } } }",
-        {"input": {"projectId": new.project["id"], "name": name}},
+        {"input": {"projectId": project["id"], "name": name}},
     )
     return str(data["projectMilestoneCreate"]["projectMilestone"]["id"])
 
 
-def add_blockers(ticket: Issue, new: NewTicket) -> None:
-    """Add each "blocked by" relation that the ticket does not have yet."""
-    held = {
-        r["issue"]["identifier"]
-        for r in ticket["inverseRelations"]["nodes"]
-        if r["type"] == "blocks"
-    }
-    for blocker in new.blockers:
-        if blocker["identifier"] in held:
-            continue
-        gql(
-            "mutation CreateRelation($input: IssueRelationCreateInput!) "
-            "{ issueRelationCreate(input: $input) { success } }",
-            {
-                "input": {
-                    "issueId": blocker["id"],
-                    "relatedIssueId": ticket["id"],
-                    "type": "blocks",
-                }
-            },
-        )
+def relate(blocker: Issue, blocked: Issue) -> None:
+    """Make a ticket block another one, unless it does already."""
+    if any(
+        r["type"] == "blocks" and r["issue"]["identifier"] == blocker["identifier"]
+        for r in blocked["inverseRelations"]["nodes"]
+    ):
+        return
+    gql(
+        "mutation CreateRelation($input: IssueRelationCreateInput!) "
+        "{ issueRelationCreate(input: $input) { success } }",
+        {
+            "input": {
+                "issueId": blocker["id"],
+                "relatedIssueId": blocked["id"],
+                "type": "blocks",
+            }
+        },
+    )
+
+
+def milestone_change(ticket: Issue, project: Issue, name: str | None) -> dict[str, str]:
+    """Return the change that puts a ticket in the named milestone, if it needs one."""
+    if name is None or milestone(ticket) == name:
+        return {}
+    return {"projectMilestoneId": milestone_id(project, name)}
 
 
 def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
@@ -236,9 +241,7 @@ def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
     missing = [label_id(new.team, n) for n in new.labels if n not in held]
     if missing:
         change["addedLabelIds"] = missing
-    current = (ticket["projectMilestone"] or {}).get("name")
-    if new.milestone is not None and current != new.milestone:
-        change["projectMilestoneId"] = milestone_id(new, new.milestone)
+    change |= milestone_change(ticket, new.project, new.milestone)
     if change:
         update_issue(ticket, change)
 
@@ -252,7 +255,10 @@ def cmd_ticket_create(args: argparse.Namespace) -> None:
         ticket = create_issue(new)
     else:
         ticket = gql(CHILD_QUERY, {"id": same["id"]})["issue"]
-    add_blockers(ticket, new)
+    for blocker in new.blockers:
+        relate(blocker, ticket)
+    for blocked in new.blocked:
+        relate(ticket, blocked)
     add_labels_and_milestone(ticket, new)
     out(f"{ticket['identifier']} {ticket['url']}")
 
@@ -266,10 +272,10 @@ def checked_body(path: str) -> str:
     return body
 
 
-def rewritable(key: str) -> Issue:
+def rewritable(key: str, project: str) -> Issue:
     """Return a Backlog ticket of the project, or refuse it."""
     ticket = known(key, "ticket")
-    reason = misplaced(ticket, BACKLOG, where(config.read())[1])
+    reason = misplaced(ticket, BACKLOG, project)
     if reason is not None:
         raise CliError(reason)
     return ticket
@@ -287,12 +293,28 @@ def save_old_description(ticket: Issue) -> None:
 
 
 def cmd_ticket_update(args: argparse.Namespace) -> None:
-    """Rewrite the text of a Backlog ticket, after saving a craft 2 description."""
+    """Rewrite the text of a Backlog ticket, after saving a craft 2 description.
+
+    It also sets the milestone, and makes the ticket block others, when given.
+    """
     body = checked_body(args.body_file)
-    ticket = rewritable(args.key)
+    target = checked_milestone(args.milestone)
+    team_key, project = where(config.read())
+    ticket = rewritable(args.key, project)
+    blocked = all_known(args.blocks, "blocked ticket")
+    if any(b["identifier"] == ticket["identifier"] for b in blocked):
+        message = f"{ticket['identifier']} cannot block itself"
+        raise CliError(message)
     if ticket["description"] != body:
         save_old_description(ticket)
         update_issue(ticket, {"description": body})
+    if target is not None:
+        place = ticket_place(team_key, project)[1]
+        change = milestone_change(ticket, place, target)
+        if change:
+            update_issue(ticket, change)
+    for other in blocked:
+        relate(ticket, other)
     out(f"{ticket['identifier']} {ticket['url']}")
 
 

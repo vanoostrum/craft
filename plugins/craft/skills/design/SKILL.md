@@ -16,6 +16,7 @@ One of:
 
 - **Project mode:** called by `craft:plan`, with the plan's flows, the plan ticket key, and the brief's **Look** section, if the plan came from a brief.
 - **Ticket mode:** called by `craft:plan`, after project mode, for each planned ticket with the `ui` label, with the ticket's row and text from the plan document and the plan ticket key. The **Ad hoc route** of `craft:plan` calls it with the ticket's text and the ticket's own key. That key then stands for the plan ticket key in this skill: for `## Steering`, the branch, and the screenshots. For the **Ad hoc route**, `design-variants` comes from the `craft:plan` argument, else from `## Steering` on the ticket, such as on a craft 2 ticket, else it is `1`.
+- **Ticket mode after an OK:** called as `waiting.md` from `craft:rules` says, when the screens that shipped differ from a page that a waiting ticket uses. The input and the branch are those of the **Ad hoc route**. The shipped screens are the settled look: change the page to match them, for the platforms that the page covers. Run step 4 with the owner only when a screen needs a new choice, such as a control that a platform does not have.
 
 ## Steps
 
@@ -32,7 +33,7 @@ One of:
    - Stop when the owner says the screens are right. Do not reopen identity decisions in ticket mode unless the owner asks.
 5. **Freeze into the gallery.** Write the result as static HTML in `design/pages/`, as `gallery.md` describes. One file per screen state, covering every platform. Use only `design/gallery.css` for styles. A page that the ticket changes must show the change; a page that it does not touch stays as it is.
 6. **Take screenshots.** Run `<rules>/scripts/gallery-shot <page> <platform> <evidence dir>` for each new or changed page, on each platform, with an evidence folder outside the repo, such as a temporary folder. Open each image and compare it with the prototype. Fix the HTML until they match.
-7. **Commit** to the plan ticket's branch with the `Craft-Issue` trailer. Push. Attach the screenshots to the plan ticket. When an upload fails, follow **Screenshots on a ticket** in `craft:rules`. For the **Ad hoc route**, the branch is the ticket's own, named as **Git** in `craft:rules` says, so `craft start` checks it out later.
+7. **Commit** to the plan ticket's branch with the `Craft-Issue` trailer. Push. Attach the screenshots to the plan ticket. When an upload fails, follow **Screenshots on a ticket** in `craft:rules`. For the **Ad hoc route**, the branch is the ticket's own, named as **Git** in `craft:rules` says, so `craft start` checks it out later. On that branch, after the push, run `craft log decision --ticket "<key>" --kind agent --decision "design pages at <commit sha>: <path>, <path>" --confidence high --stakes low`, with each file in `design/` that the step added or changed, so `craft:review` accepts them. When a later run changes the pages again, log a new entry: the newest one counts.
 8. **Return** to the calling step: the platforms, the list of gallery pages with one line each, any gaps found in project mode, and the `Screenshots not attached:` line when an upload failed.
 
 ## Rollout

@@ -17,9 +17,8 @@ from typing import Any
 import config
 import github
 import logs
-from command import DONE_TYPE, issue, show, where
+from command import CANCELED_TYPE, DONE_TYPE, issue, show, where
 
-CANCELED_TYPE = "canceled"
 # The PR of a source: a GitHub PR URL, anywhere in the field.
 PULL_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 

@@ -93,4 +93,5 @@
 | Leading part | The part that is built first for a feature. The owner tries the feature there. The scenario names it. |
 | Following part | A part that is built after the leading part, from its example, once the owner says OK. |
 | Waiting ticket | A Backlog ticket with the label `waits-for-ok`. It waits until the owner has tried other tickets of its milestone and says OK. Craft then updates and starts it. Avoid: held ticket, which is a ticket that another run holds. |
+| OK question | The message that asks the owner to try what the tickets to try of a milestone delivered, and to say OK or what must change. The ticket run that merges the last ticket to try sends it, and the sweep repeats it every night until the owner answers. A `🤖 ok: asked` comment on the first waiting ticket records it. Avoid: gate, which is the plan gate. |
 | Ticket to try | A ticket that blocks a waiting ticket of the same milestone and has no `waits-for-ok` label itself. Craft asks for the owner's OK when every ticket to try of the milestone is merged. |

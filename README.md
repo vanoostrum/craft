@@ -20,6 +20,8 @@ Run `craft:plan` on a brief, a project spec, a sentence, or a ticket. The plan w
 
 A ticket with the `hard-gate` label waits at its merge until you name its PR in your own words. Craft sets the label on a ticket that sets up or changes staging, production, or the release path, starts a release, adds a paid service, or removes, renames, or retypes stored data. When a ticket needs you, craft moves it to **Needs human** and tells you at once.
 
+A plan can let tickets wait until you have tried other tickets, such as an Android version that waits until you like the iOS version. Each waiting ticket has the label `waits-for-ok`. Craft tells you when there is something to try, and reminds you every night. Your "OK" or 👍 starts the waiting tickets, after craft has updated them to match what shipped. Feedback becomes a new ticket, and craft asks again when it is merged. `craft oks` lists the groups that wait.
+
 Each project has two Linear documents. The `Decision log` holds your answers, each decision that the agent took on its own, and each merge approval. The `Findings log` holds the non-blocking findings and the rule candidates of each review (`docs/adr/0020`). `craft:sweep` runs nightly from a scheduled task: it weighs the open findings and fixes up to 8 of them through the ad hoc route.
 
 ## Install

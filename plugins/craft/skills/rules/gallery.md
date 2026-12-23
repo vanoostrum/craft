@@ -48,8 +48,8 @@ A project without a gallery has no `design/README.md` yet. `craft:design` create
 
 ## Who changes the gallery
 
-- `craft:design` adds and changes pages, with the owner, before the plan gate, or before the question message of the **Ad hoc route**.
-- `craft:build` does not change the gallery.
+- `craft:design` adds and changes pages, with the owner, before the plan gate, before the question message of the **Ad hoc route**, or after the owner's OK, as `waiting.md` says.
+- `craft:build` does not change the gallery. In the **Ad hoc route** and after an OK, the pages are already on the ticket's branch when the build starts, so the ticket's PR holds them.
 - Feedback that changes the design, not only polishes it, goes back to `craft:design`.
 
 ## Rollout stages
