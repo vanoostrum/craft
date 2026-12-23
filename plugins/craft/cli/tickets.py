@@ -54,6 +54,8 @@ PARENT = (
 CHILD_QUERY = f"query Child($id: String!) {{ issue(id: $id) {{ {CHILD} }} }}"
 # Linear's priority numbers, by the names that Linear shows.
 PRIORITIES = {"No priority": 0, "Urgent": 1, "High": 2, "Medium": 3, "Low": 4}
+# The label `part:<name>` names the one part that a ticket changes.
+PART_LABEL = "part:"
 CRITERIA_HEADING = "## Acceptance criteria"
 TICKET_HEADINGS = ["## Intent", CRITERIA_HEADING]
 
@@ -128,7 +130,28 @@ def ticket_place(team_key: str, project: str) -> tuple[Issue, Issue]:
     return teams[0], projects[0]
 
 
-def new_ticket(args: argparse.Namespace) -> NewTicket:
+def check_part(cfg: config.Config, ticket: Issue | None, given: list[str]) -> None:
+    """Refuse a label of an unknown part, or of a second part of the ticket.
+
+    `ticket` is None for a ticket that does not exist yet.
+    """
+    asked = [n for n in given if n.casefold().startswith(PART_LABEL)]
+    if not asked:
+        return
+    names = [PART_LABEL + part["name"] for part in config.parts(cfg)]
+    for name in asked:
+        if name not in names:
+            message = f"`Parts` has no {name}, only {', '.join(names) or 'none'}"
+            raise CliError(message)
+    held = [] if ticket is None else [x["name"] for x in ticket["labels"]["nodes"]]
+    labels = asked + [n for n in held if n.casefold().startswith(PART_LABEL)]
+    other = next((n for n in labels if not same_name(n, asked[0])), None)
+    if other is not None:
+        message = f"a ticket has one part, not both {asked[0]} and {other}"
+        raise CliError(message)
+
+
+def new_ticket(args: argparse.Namespace, cfg: config.Config) -> NewTicket:
     """Check every value of `craft ticket create`, and return them."""
     title = one_line("--title", args.title)
     body = checked_body(args.body_file)
@@ -137,7 +160,7 @@ def new_ticket(args: argparse.Namespace) -> NewTicket:
     milestone = (
         None if args.milestone is None else one_line("--milestone", args.milestone)
     )
-    team, project = ticket_place(*where(config.read()))
+    team, project = ticket_place(*where(cfg))
     blockers = [known(k, "blocker") for k in dict.fromkeys(args.blocked_by)]
     parent = None if args.parent is None else known(args.parent, "parent", PARENT)
     return NewTicket(
@@ -245,13 +268,14 @@ def add_labels_and_milestone(ticket: Issue, new: NewTicket) -> None:
 
 def cmd_ticket_create(args: argparse.Namespace) -> None:
     """Create a ticket in Backlog, or complete the sub-issue of the same title."""
-    new = new_ticket(args)
+    cfg = config.read()
+    new = new_ticket(args, cfg)
     children = [] if new.parent is None else new.parent["children"]["nodes"]
     same = next((c for c in children if c["title"] == new.title), None)
-    if same is None:
+    ticket = None if same is None else gql(CHILD_QUERY, {"id": same["id"]})["issue"]
+    check_part(cfg, ticket, new.labels)
+    if ticket is None:
         ticket = create_issue(new)
-    else:
-        ticket = gql(CHILD_QUERY, {"id": same["id"]})["issue"]
     add_blockers(ticket, new)
     add_labels_and_milestone(ticket, new)
     out(f"{ticket['identifier']} {ticket['url']}")
@@ -304,10 +328,12 @@ def cmd_label(args: argparse.Namespace) -> None:
     """
     name = one_line("<name>", args.name)
     ticket = known(args.key, "ticket")
-    team_key, project = where(config.read())
+    cfg = config.read()
+    team_key, project = where(cfg)
     reason = elsewhere(ticket, project)
     if reason is not None:
         raise CliError(reason)
+    check_part(cfg, ticket, [name])
     if not has_label(ticket, name):
         team = ticket_place(team_key, project)[0]
         labels = team["labels"]["nodes"]
