@@ -1,6 +1,6 @@
 # Craft 3 runs ticket runs in parallel
 
-Narrowed by `docs/adr/0024`: in a project with parts, a ticket run does not merge the base branch when it moved only in other parts.
+Narrowed by `docs/adr/0024`: in a project with parts, a ticket run does not merge the base branch when it moved only in other parts and the PR changes no shared path.
 
 Changed by CRAFT-326: the owner's own words also clear a hold, as a reply in the run's thread or a new `Run craft:build on <key>.`. The new run first checks with `craft merge` for a merged PR. When there is none, it moves the ticket back to **Todo** and claims it with `craft start`.
 

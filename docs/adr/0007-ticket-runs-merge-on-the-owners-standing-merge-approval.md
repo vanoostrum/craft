@@ -1,6 +1,6 @@
 # Ticket runs merge on the owner's standing merge approval
 
-Narrowed by `docs/adr/0024`: in a project with parts, a base branch that moved only in parts that the PR does not change counts as not moved.
+Narrowed by `docs/adr/0024`: in a project with parts, a base branch that moved only in parts that the PR does not change counts as not moved, when the PR changes no shared path.
 
 Changed by CRAFT-329: a ticket with the `hard-gate` label does not merge on the standing merge approval. Its merge needs the owner's own message that names the PR, logged as a `merge approval` entry for the ticket. A bare "approve" or 👍 names no PR.
 
