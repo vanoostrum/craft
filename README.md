@@ -75,7 +75,7 @@ When it is done, a project gives craft these things:
    Notes that apply to every ticket.
    ```
 
-   A project with several codebases in its repository, such as an iOS app and a backend, also has a `Parts` row. It names each part's folder, its name, and the platforms of its app, such as `` | Parts | `ios/` → `ios` (ios), `services/api/` → `api` | ``. A ticket that changes one part gets the label `part:<name>`, and craft designs, builds, and reviews its screens on that part's platforms only (`docs/adr/0023`).
+   A project with several codebases in its repository, such as an iOS app and a backend, also has a `Parts` row. It names each part's folder, its name, and the platforms of its app, such as `` | Parts | `ios/` → `ios` (ios), `services/api/` → `api` | ``. A ticket that changes one part gets the label `part:<name>`, and craft designs, builds, and reviews its screens on that part's platforms only (`docs/adr/0023`). After your OK on a group of tickets that waits, the design step can also update a shared page on its other platforms.
 
 2. **A verify skill** in `.claude/skills/`: install, lint, type check, and test, as the required CI checks do.
 3. **An app driver skill** in `.claude/skills/`: launch the app, drive each entry point, save evidence and screenshots, and clean up, with a feature map.
