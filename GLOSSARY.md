@@ -92,5 +92,5 @@
 | Scenario | A file in the craft plugin that describes one kind of project setup: its parts, their build order, and what setup must settle. A project names its scenario in `.claude/craft.md` (`docs/adr/0023`). |
 | Leading part | The part that is built first for a feature. The owner tries the feature there. The scenario names it. |
 | Following part | A part that is built after the leading part, from its example, once the owner says OK. |
-| OK ticket | A Backlog ticket with the label `owner-ok` that stands for the owner's OK on a group of features. The tickets that the owner must try block it, and it blocks the waiting tickets. No ticket run builds it. |
-| Waiting ticket | A Backlog ticket that an OK ticket blocks. Craft updates and starts it after the owner's OK. Avoid: held ticket, which is a ticket that another run holds. |
+| Waiting ticket | A Backlog ticket with the label `waits-for-ok`. It waits until the owner has tried other tickets of its milestone and says OK. Craft then updates and starts it. Avoid: held ticket, which is a ticket that another run holds. |
+| Ticket to try | A ticket that blocks a waiting ticket of the same milestone and has no `waits-for-ok` label itself. Craft asks for the owner's OK when every ticket to try of the milestone is merged. |
