@@ -92,12 +92,17 @@ def asked_since(waiting: list[Issue], since: str) -> bool:
     )
 
 
+def to_try(waiting: list[Issue]) -> list[Issue]:
+    """Return the tickets to try of a group, by number."""
+    held = {b["identifier"]: b for t in waiting for b in blockers(t).values()}
+    return sorted((b for b in held.values() if not waits(b)), key=by_number)
+
+
 def group(name: str | None, waiting: list[Issue]) -> dict[str, Any]:
     """Return what `craft oks` prints for the waiting tickets of a milestone."""
-    held = {b["identifier"]: b for t in waiting for b in blockers(t).values()}
-    to_try = sorted((b for b in held.values() if not waits(b)), key=by_number)
-    waits_for = [b for b in to_try if b["state"]["type"] not in CLOSED_TYPES]
-    tried = [b for b in to_try if b["state"]["type"] == DONE_TYPE]
+    held = to_try(waiting)
+    waits_for = [b for b in held if b["state"]["type"] not in CLOSED_TYPES]
+    tried = [b for b in held if b["state"]["type"] == DONE_TYPE]
     since = max((b["completedAt"] for b in tried), default=None)
     return {
         "milestone": name,
