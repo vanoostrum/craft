@@ -1,5 +1,7 @@
 # Ticket runs merge on the owner's standing merge approval
 
+Narrowed by `docs/adr/0024`: in a project with parts, a base branch that moved only in parts that the PR does not change counts as not moved.
+
 Changed by CRAFT-329: a ticket with the `hard-gate` label does not merge on the standing merge approval. Its merge needs the owner's own message that names the PR, logged as a `merge approval` entry for the ticket. A bare "approve" or 👍 names no PR.
 
 A craft 3 ticket run merges its PR without the owner. Two checks refuse a merge that only another Claude asked for: the project thread's own rule, and the auto mode block on merging a PR that no human approved. Both clear on the owner's own words that name the merge and its target. A bare "approve" clears neither.

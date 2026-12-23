@@ -1,5 +1,7 @@
 # Craft 3 runs ticket runs in parallel
 
+Narrowed by `docs/adr/0024`: in a project with parts, a ticket run does not merge the base branch when it moved only in other parts.
+
 Changed by CRAFT-326: the owner's own words also clear a hold, as a reply in the run's thread or a new `Run craft:build on <key>.`. The new run first checks with `craft merge` for a merged PR. When there is none, it moves the ticket back to **Todo** and claims it with `craft start`.
 
 The owner wants builds to run in parallel as much as possible (2026-12-16). In craft 3, `craft next` prints every ticket that is ready to build: it is in **Todo**, and every ticket that blocks it is **Done**. A ticket in any other state, such as **Backlog** or **Canceled**, is never printed. A ticket run starts for each one at once, with no limit per project. `craft start` moves a ticket to **Building**, and refuses a ticket that is not in **Todo**, so **Building** is the hold that keeps a second run off it. A hold that a dead run left behind is the owner's to clear, by moving the ticket back to **Todo**. The plan sets a "blocked by" relation only where a ticket consumes what another produces.
