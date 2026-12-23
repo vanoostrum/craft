@@ -43,6 +43,9 @@ NO_RESULT = (None, "skipped", "cancelled")
 FAILED = ("failure", "timed_out")
 
 type Pull = dict[str, Any]
+# Each CI job, by workflow id and name, with its latest result and the run of it, or
+# None with no result yet.
+type Results = dict[tuple[int, str], tuple[str, dict[str, Any]] | None]
 
 
 class GitHubError(Exception):
@@ -246,6 +249,12 @@ def unmet_base(repo: str, base: str, sha: str, parts: list[Part]) -> str | None:
     return f"{why}, and {reason}" if reason else None
 
 
+def settled(latest: Results, workflow: int) -> bool:
+    """Return whether jobs of the workflow are known, and each has a result."""
+    seen = [result for (w, _), result in latest.items() if w == workflow]
+    return bool(seen) and None not in seen
+
+
 def failed_jobs(repo: str, branch: str) -> list[dict[str, str]]:
     """Return each CI job whose latest result on a push to the branch is a failure.
 
@@ -253,12 +262,10 @@ def failed_jobs(repo: str, branch: str) -> list[dict[str, str]]:
     skips a workflow once each job that it saw of it has a result.
     """
     query = f"branch={quote(branch, safe='')}&event=push&per_page={PAGE_SIZE}"
-    # Each job with its latest result and the run of it, or None with no result yet.
-    latest: dict[tuple[int, str], tuple[str, dict[str, Any]] | None] = {}
+    latest: Results = {}
     for run in api("GET", f"repos/{repo}/actions/runs?{query}")["workflow_runs"]:
         workflow = run["workflow_id"]
-        seen = [result for (w, _), result in latest.items() if w == workflow]
-        if seen and None not in seen:
+        if settled(latest, workflow):
             continue
         for job in pages(f"repos/{repo}/actions/runs/{run['id']}/jobs", "jobs"):
             key = (workflow, job["name"])
