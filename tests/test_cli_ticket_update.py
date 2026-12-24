@@ -15,11 +15,10 @@ from tests.cli_fakes import (
     CRAFT_2_TICKET,
     LOST_REPLY,
     TICKET_BODY,
+    Board,
     FakeLinear,
     run_craft,
 )
-
-type Board = tuple[FakeLinear, str]
 
 KEY = "ABC-7"
 URL_LINE = f"{KEY} https://linear.example/issue/{KEY}\n"
@@ -40,10 +39,10 @@ def ticket(
 
 
 def update(
-    craft_checkout: Path, url: str, body: str = TICKET_BODY, key: str = KEY
+    craft_checkout: Path, url: str, body: str = TICKET_BODY, key: str = KEY, *args: str
 ) -> tuple[int, str, str]:
     """Run `craft ticket update` with the body on stdin; return code and output."""
-    command = ("ticket", "update", key, "--body-file", "-")
+    command = ("ticket", "update", key, "--body-file", "-", *args)
     result = run_craft(url, *command, cwd=craft_checkout, input=body)
     return result.returncode, result.stdout, result.stderr
 
@@ -108,6 +107,47 @@ def test_update_twice_writes_nothing_the_second_time(
     assert (code, stdout) == (0, URL_LINE), stderr
     assert len(fake.mutations) == writes
     assert bodies(fake) == [f"{SAVED}\n\n{CRAFT_2_TICKET}"]
+
+
+WAITING = ("ABC-8", "ABC-9")
+GROUP_ARGS = ("--milestone", "App: Search", "--blocks", "ABC-8", "--blocks", "ABC-9")
+
+
+def test_update_adds_a_ticket_to_a_group_that_waits(
+    craft_checkout: Path, board: Board
+) -> None:
+    """The ticket gets the milestone and blocks each ticket; a rerun writes nothing."""
+    fake, url = board
+    ticket(fake)
+    for key in WAITING:
+        fake.add_issue(key, "Waits", state="Backlog", project=CLI_PROJECT)
+    fake.milestones[CLI_PROJECT] = ["App: Search"]
+    code, stdout, stderr = update(craft_checkout, url, TICKET_BODY, KEY, *GROUP_ARGS)
+    assert (code, stdout) == (0, URL_LINE), stderr
+    assert fake.issues[KEY]["milestone"] == "App: Search"
+    assert fake.milestones == {CLI_PROJECT: ["App: Search"]}
+    assert [fake.issues[key]["blocked_by"] for key in WAITING] == [[KEY], [KEY]]
+    assert fake.issues[KEY]["description"] == TICKET_BODY.rstrip("\n")
+    writes = list(fake.mutations)
+    assert update(craft_checkout, url, TICKET_BODY, KEY, *GROUP_ARGS)[0] == 0
+    assert fake.mutations == writes
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("--blocks", "ABC-99"), ("--blocks", KEY.lower()), ("--milestone", " ")],
+    ids=["unknown key", "itself", "empty milestone"],
+)
+def test_update_refuses_a_bad_group_option_and_writes_nothing(
+    craft_checkout: Path, board: Board, args: tuple[str, ...]
+) -> None:
+    """An unknown key, the ticket itself, or an empty milestone exits 1 unwritten."""
+    fake, url = board
+    ticket(fake)
+    code, stdout, stderr = update(craft_checkout, url, TICKET_BODY, KEY, *args)
+    assert (code, stdout) == (1, "")
+    assert stderr.startswith("craft: ")
+    assert fake.mutations == []
 
 
 def test_a_rerun_after_a_failed_write_posts_no_second_comment(

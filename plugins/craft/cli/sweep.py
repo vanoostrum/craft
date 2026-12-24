@@ -8,6 +8,9 @@ entry in the Decision log. It skips an entry whose fix ticket or source PR is
 still open, and returns the rest for the skill to weigh. It also says whether a
 project merge approval is in force. A rerun finds the marked entries closed,
 so it marks and logs nothing twice.
+
+In a project with parts, a CI job can run on a push to the base branch only
+(`docs/adr/0024`), so it also names each CI job that is red there.
 """
 
 import argparse
@@ -17,9 +20,8 @@ from typing import Any
 import config
 import github
 import logs
-from command import DONE_TYPE, issue, show, where
+from command import CANCELED_TYPE, DONE_TYPE, github_place, issue, show, where
 
-CANCELED_TYPE = "canceled"
 # The PR of a source: a GitHub PR URL, anywhere in the field.
 PULL_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 
@@ -61,9 +63,18 @@ def drop_decision(n: int, reason: str) -> dict[str, str]:
     }
 
 
+def base_ci(cfg: config.Config) -> dict[str, Any]:
+    """Return the CI jobs that are red on the base branch, or GitHub's refusal."""
+    try:
+        return {"failed": github.failed_jobs(*github_place(cfg))}
+    except github.GitHubError as error:
+        return {"error": str(error)}
+
+
 def cmd_sweep(_: argparse.Namespace) -> None:
     """Mark the entries with a known fate; print them, the skips, and the rest."""
-    place = where(config.read())
+    cfg = config.read()
+    place = where(cfg)
     found: dict[str, Any] = {
         "merge_approval": logs.project_approved(place),
         "marked": [],
@@ -86,4 +97,6 @@ def cmd_sweep(_: argparse.Namespace) -> None:
         if status == "dropped":
             logs.append(place, logs.DECISION, drop_decision(n, reason))
         found["marked"].append({"n": n, "status": status, "reason": reason})
+    if config.parts(cfg):
+        found["base_ci"] = base_ci(cfg)
     show(found)

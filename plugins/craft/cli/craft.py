@@ -19,15 +19,19 @@ from collections.abc import Callable
 import config
 import github
 import logs
+import oks
 import shipped
 import sweep
 import tickets
 import uploads
 from command import (
-    DONE_TYPE,
     RELATIONS,
+    TODO,
+    WAITING_LABEL,
+    WAITS,
     CliError,
     Issue,
+    by_number,
     choice,
     comments,
     elsewhere,
@@ -36,18 +40,20 @@ from command import (
     issue,
     misplaced,
     one_line,
+    open_blockers,
     out,
     post_comment,
     read_body,
     read_pages,
     show,
+    state_id,
     update_issue,
+    waits,
     where,
 )
 from linear import LinearError
 from repo import GitError, git, has_ref
 
-TODO = "Todo"
 BUILDING = "Building"
 NO_PRIORITY = 0
 SLUG_LENGTH = 50
@@ -57,9 +63,9 @@ READY = (
     "filter: { team: { key: { eq: $team } }, "
     "project: { name: { eq: $project } }, state: { name: { eq: $state } } }) "
     "{ nodes { identifier title description url priority priorityLabel "
-    f"{RELATIONS} }} pageInfo {{ hasNextPage endCursor }} }} }}"
+    f"{WAITS} {RELATIONS} }} pageInfo {{ hasNextPage endCursor }} }} }}"
 )
-# Tickets per page of `Ready`: one page of 50 costs 8582 of Linear's complexity limit
+# Tickets per page of `Ready`: one page of 50 costs 8637 of Linear's complexity limit
 # of 10,000.
 READY_PAGE = 50
 
@@ -81,23 +87,9 @@ class UnmetChecksError(Exception):
         self.lines = lines
 
 
-def open_blockers(ticket: Issue) -> list[str]:
-    """Return each ticket that blocks this one and is not Done, with its state."""
-    return [
-        f"{r['issue']['identifier']} ({r['issue']['state']['name']})"
-        for r in ticket["inverseRelations"]["nodes"]
-        if r["type"] == "blocks" and r["issue"]["state"]["type"] != DONE_TYPE
-    ]
-
-
 def move(ticket: Issue, state: str) -> None:
     """Move a ticket to a state of its team, by the state's exact name."""
-    states = {s["name"]: s["id"] for s in ticket["team"]["states"]["nodes"]}
-    if state not in states:
-        names = ", ".join(sorted(states))
-        message = f"team {ticket['team']['key']} has no state {state!r}: {names}"
-        raise CliError(message)
-    update_issue(ticket, {"stateId": states[state]})
+    update_issue(ticket, {"stateId": state_id(ticket, state)})
 
 
 def slug(title: str) -> str:
@@ -125,15 +117,15 @@ def cmd_config(_: argparse.Namespace) -> None:
 def priority_order(ticket: Issue) -> tuple[int, int]:
     """Sort by priority, Urgent first and No priority last, then by number."""
     rank = int(ticket["priority"]) or 5
-    return rank, int(ticket["identifier"].rsplit("-", 1)[1])
+    return rank, by_number(ticket)
 
 
 def cmd_next(_: argparse.Namespace) -> None:
-    """Print the Todo tickets of the project whose blockers are all Done."""
+    """Print the Todo tickets that wait for no blocker and not for the owner's OK."""
     team, project = where(config.read())
     variables = {"team": team, "project": project, "state": TODO}
     todo = read_pages(READY, variables, READY_PAGE, ("issues",))
-    ready = sorted((t for t in todo if not open_blockers(t)), key=priority_order)
+    ready = [t for t in todo if not waits(t) and not open_blockers(t)]
     show(
         [
             {
@@ -143,13 +135,16 @@ def cmd_next(_: argparse.Namespace) -> None:
                 "url": t["url"],
                 "criteria": tickets.has_criteria(t["description"]),
             }
-            for t in ready
+            for t in sorted(ready, key=priority_order)
         ]
     )
 
 
 def refusal(ticket: Issue, project: str) -> str | None:
     """Return why `craft start` refuses a ticket, or None."""
+    if waits(ticket):
+        key = ticket["identifier"]
+        return f"{key} has the {WAITING_LABEL} label: it waits for the owner's OK"
     reason = misplaced(ticket, TODO, project)
     if reason is not None:
         return reason
@@ -432,7 +427,7 @@ def unmet(cfg: config.Config, key: str, pull: github.Pull) -> list[str]:
         found["hard gate"] = unmet_hard_gate(cfg, key)
     else:
         found["approval"] = unmet_approval(cfg)
-    found["base"] = github.unmet_base(repo, base, sha)
+    found["base"] = github.unmet_base(repo, base, sha, config.parts(cfg))
     return [f"{k}: {why}" for k, why in found.items() if why is not None]
 
 
@@ -468,13 +463,15 @@ def add_ticket_commands(top: argparse.ArgumentParser) -> None:
     create.add_argument("--parent")
     create.add_argument("--blocked-by", action="append", default=[])
     create.add_argument("--label", action="append", default=[])
-    create.add_argument("--milestone")
     create.add_argument("--priority")
     create.set_defaults(run=tickets.cmd_ticket_create)
     rewrite = ticket.add_parser("update")
     rewrite.add_argument("key")
     rewrite.add_argument("--body-file", required=True)
     rewrite.set_defaults(run=tickets.cmd_ticket_update)
+    for command in (create, rewrite):
+        command.add_argument("--blocks", action="append", default=[])
+        command.add_argument("--milestone")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -483,6 +480,10 @@ def parser() -> argparse.ArgumentParser:
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("config").set_defaults(run=cmd_config)
     commands.add_parser("next").set_defaults(run=cmd_next)
+    commands.add_parser("oks").set_defaults(run=oks.cmd_oks)
+    unwait = commands.add_parser("unwait")
+    unwait.add_argument("key")
+    unwait.set_defaults(run=oks.cmd_unwait)
     commands.add_parser("sweep").set_defaults(run=sweep.cmd_sweep)
     check = commands.add_parser("uploads").add_subparsers(
         dest="uploads_command", required=True

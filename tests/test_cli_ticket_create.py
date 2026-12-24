@@ -10,15 +10,16 @@ from pathlib import Path
 import pytest
 
 from tests.cli_fakes import (
+    CLI_PARTS,
     CLI_PROJECT,
     CLI_TEAM,
     TICKET_BODY,
+    Board,
     FakeLinear,
     run_craft,
+    write_parts,
 )
 from tests.helpers import COMPLEXITY_LIMIT
-
-type Board = tuple[FakeLinear, str]
 
 BODY = TICKET_BODY
 PLAN = "ABC-1"
@@ -170,6 +171,34 @@ def test_create_twice_adds_nothing_the_second_time(
     assert fake.issues[NEW]["blocked_by"] == list(BLOCKERS)
 
 
+def test_create_blocks_existing_tickets(craft_checkout: Path, board: Board) -> None:
+    """Each `--blocks` ticket is blocked by the new one, and keeps its blockers."""
+    fake, url = board
+    plan_board(fake)
+    fake.issues[BLOCKERS[0]]["blocked_by"] = [PLAN]
+    args = ["--title", "T", *(a for key in BLOCKERS for a in ("--blocks", key))]
+    code, _, stderr = create(craft_checkout, url, *args)
+    assert code == 0, stderr
+    assert fake.issues[BLOCKERS[0]]["blocked_by"] == [PLAN, NEW]
+    assert fake.issues[BLOCKERS[1]]["blocked_by"] == [NEW]
+    assert fake.issues[NEW]["blocked_by"] == []
+
+
+def test_create_again_adds_no_second_blocks_relation(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A rerun, and a key given twice in another case, add the relation once."""
+    fake, url = board
+    plan_board(fake)
+    blocked = BLOCKERS[0]
+    args = ["--title", "T", "--parent", PLAN, "--blocks", blocked]
+    assert create(craft_checkout, url, *args, "--blocks", blocked.lower())[0] == 0
+    code, stdout, stderr = create(craft_checkout, url, *args)
+    assert code == 0, stderr
+    assert stdout.startswith(f"{NEW} ")
+    assert fake.issues[blocked]["blocked_by"] == [NEW]
+
+
 def test_create_accepts_a_subheading(craft_checkout: Path, board: Board) -> None:
     """A `###` line inside a section is part of the body."""
     fake, url = board
@@ -199,6 +228,7 @@ CRITERIA = "## Acceptance criteria\n\n1. It works.\n"
         (("--title", " "), BODY),
         (("--title", "T"), " \n"),
         (("--title", "T", "--blocked-by", "ABC-99"), BODY),
+        (("--title", "T", "--blocks", "ABC-99"), BODY),
         (("--title", "T", "--parent", "ABC-99"), BODY),
         (("--title", "T", "--priority", "Highest"), BODY),
     ],
@@ -215,6 +245,7 @@ CRITERIA = "## Acceptance criteria\n\n1. It works.\n"
         "empty title",
         "empty body",
         "unknown blocker",
+        "unknown blocked ticket",
         "unknown parent",
         "unknown priority",
     ],
@@ -231,6 +262,56 @@ def test_create_refuses_and_writes_nothing(
     assert stderr.startswith("craft: ")
     assert fake.mutations == []
     assert set(fake.issues) == keys
+
+
+def test_create_adds_a_part_that_the_config_holds(
+    craft_checkout: Path, board: Board
+) -> None:
+    """The part's label is created and added, also when it is given twice."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    code, _, stderr = create(
+        craft_checkout, url, *full_args("ui", "part:ios", "part:ios")
+    )
+    assert code == 0, stderr
+    assert fake.issues[NEW]["labels"] == ["ui", "part:ios"]
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [("part:android",), ("ui", "part:ios", "part:web")],
+    ids=["unknown part", "two parts"],
+)
+def test_create_refuses_a_wrong_part_and_writes_nothing(
+    craft_checkout: Path, board: Board, labels: tuple[str, ...]
+) -> None:
+    """An unknown part and a second part exit 1 before the ticket exists."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    code, stdout, stderr = create(craft_checkout, url, *full_args(*labels))
+    assert (code, stdout) == (1, "")
+    assert labels[-1] in stderr
+    assert fake.mutations == []
+    assert NEW not in fake.issues
+
+
+def test_create_again_refuses_a_second_part_of_the_sub_issue(
+    craft_checkout: Path, board: Board
+) -> None:
+    """A sub-issue of the same title that has another part gets no write."""
+    fake, url = board
+    plan_board(fake)
+    write_parts(craft_checkout, CLI_PARTS)
+    held = ("part:web",)
+    fake.add_issue(
+        NEW, "Show the version", project=CLI_PROJECT, parent=PLAN, labels=held
+    )
+    code, stdout, stderr = create(craft_checkout, url, *full_args("part:ios"))
+    assert (code, stdout) == (1, "")
+    assert "part:web" in stderr
+    assert fake.mutations == []
 
 
 def test_create_refuses_an_unreadable_body_file(

@@ -20,6 +20,8 @@ Run `craft:plan` on a brief, a project spec, a sentence, or a ticket. The plan w
 
 A ticket with the `hard-gate` label waits at its merge until you name its PR in your own words. Craft sets the label on a ticket that sets up or changes staging, production, or the release path, starts a release, adds a paid service, or removes, renames, or retypes stored data. When a ticket needs you, craft moves it to **Needs human** and tells you at once.
 
+A plan can let tickets wait until you have tried other tickets, such as an Android version that waits until you like the iOS version. Each waiting ticket has the label `waits-for-ok`. Craft tells you when there is something to try, and reminds you every night. Your "OK" or 👍 starts the waiting tickets, after craft has updated them to match what shipped. Feedback becomes a new ticket, and craft asks again when it is merged. `craft oks` lists the groups that wait.
+
 Each project has two Linear documents. The `Decision log` holds your answers, each decision that the agent took on its own, and each merge approval. The `Findings log` holds the non-blocking findings and the rule candidates of each review (`docs/adr/0020`). `craft:sweep` runs nightly from a scheduled task: it weighs the open findings and fixes up to 8 of them through the ad hoc route.
 
 ## Install
@@ -72,6 +74,12 @@ When it is done, a project gives craft these things:
 
    Notes that apply to every ticket.
    ```
+
+   A project with several codebases in its repository, such as an iOS app and a backend, also has a `Parts` row. It names each part's folder, its name, and the platforms of its app, such as `` | Parts | `ios/` → `ios` (ios), `services/api/` → `api` | ``. A ticket that changes one part gets the label `part:<name>`, and craft designs, builds, and reviews its screens on that part's platforms only (`docs/adr/0023`). After your OK on a group of tickets that waits, the design step can also update a shared page on its other platforms.
+
+   A **scenario** describes one kind of project setup: its parts, the order in which craft builds them, what setup must settle, and how you try a feature. `craft:setup dev` matches your project to a scenario and asks you to confirm it. The plan then writes the row `| Scenario | <name> |`, next to `Parts`. The one scenario now is `mobile-monorepo`, for an iOS app, an Android app, and a backend in one repository. Craft builds the backend and iOS first, asks you to try each milestone, and builds Android after your OK. A standing note can name another leading part, such as "Android is the leading part." After the OK, a later change to the iOS app that users can see gets an Android ticket at once.
+
+   To use a scenario in a project that craft runs already, run `craft:setup dev` again. To add a scenario, add one file to `plugins/craft/skills/rules/scenarios/`, with the sections that **Scenario** in `plugins/craft/skills/rules/SKILL.md` lists. No step changes.
 
 2. **A verify skill** in `.claude/skills/`: install, lint, type check, and test, as the required CI checks do.
 3. **An app driver skill** in `.claude/skills/`: launch the app, drive each entry point, save evidence and screenshots, and clean up, with a feature map.

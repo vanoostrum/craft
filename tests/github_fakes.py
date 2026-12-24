@@ -1,10 +1,10 @@
 # Copyright (C) 2026 Theo van Oostrum
 """The fake GitHub and its server, for the `craft` CLI tests.
 
-The fake GitHub keeps PRs, check runs, comments, activity records, and compares in
-memory. Its `gh` shim is a script on `PATH` that sends each `gh api` call to the
-fake GitHub's server. Its `github` fixture returns the fake and the environment
-that points `gh` at it.
+The fake GitHub keeps PRs, check runs, comments, activity records, compares, and
+workflow runs in memory. Its `gh` shim is a script on `PATH` that sends each
+`gh api` call to the fake GitHub's server. Its `github` fixture returns the fake and
+the environment that points `gh` at it.
 """
 
 import base64
@@ -45,6 +45,10 @@ except urllib.error.HTTPError as error:
     sys.exit(1)
 """
 PAGE = 30
+# The commit at the tip of the base branch.
+BASE_TIP = "base999"
+# The query of a list of workflow runs, with the field that each part filters.
+RUN_FILTERS = {"branch": "head_branch", "event": "event"}
 
 type Answer = tuple[int, object]
 type Query = dict[str, str]
@@ -71,6 +75,12 @@ class FakeGitHub:
     pushes: dict[str, list[Json]] = field(default_factory=dict)
     # The commits that the base has and each head lacks, by head sha.
     behind: dict[str, int] = field(default_factory=dict)
+    # The files that a compare lists, by the sha on its right side: a PR head for the
+    # PR's files, and `BASE_TIP` for the files that the base changed.
+    changed: dict[str, list[Json]] = field(default_factory=dict)
+    # The workflow runs, newest first, and the jobs of each run, by run id.
+    runs: list[Json] = field(default_factory=list)
+    jobs: dict[int, list[Json]] = field(default_factory=dict)
     # The text of a file at a commit, by path and sha.
     files: dict[tuple[str, str], str] = field(default_factory=dict)
     calls: list[Call] = field(default_factory=list)
@@ -78,6 +88,8 @@ class FakeGitHub:
     merge_refusal: tuple[int, str] | None = None
     # The status and message of every call, when GitHub is down.
     down: tuple[int, str] | None = None
+    # The status and message of a refused list of workflow runs, when it is set.
+    runs_refusal: tuple[int, str] | None = None
 
     def add_pull(  # noqa: PLR0913 - one argument per field a test sets.
         self,
@@ -138,6 +150,8 @@ class FakeGitHub:
             ("GET", f"repos/{repo}/activity", self.activity),
             ("GET", f"repos/{repo}/compare/(.+)\\.\\.\\.(\\w+)", self.compare),
             ("GET", f"repos/{repo}/contents/(.+)", self.contents),
+            ("GET", f"repos/{repo}/actions/runs", self.list_workflow_runs),
+            ("GET", f"repos/{repo}/actions/runs/(\\d+)/jobs", self.list_jobs),
         ]
 
     @staticmethod
@@ -211,8 +225,28 @@ class FakeGitHub:
         return HTTPStatus.OK, self.page(held, query)
 
     def compare(self, match: re.Match[str], _: Query, __: object) -> Answer:
-        """Compare a base with a head sha."""
-        return HTTPStatus.OK, {"behind_by": self.behind.get(match[2], 0)}
+        """Compare the left side with the right one: a branch, or a sha."""
+        return HTTPStatus.OK, {
+            "behind_by": self.behind.get(match[2], 0),
+            "base_commit": {"sha": BASE_TIP},
+            "files": self.changed.get(match[2], []),
+        }
+
+    def list_workflow_runs(self, _: re.Match[str], query: Query, __: object) -> Answer:
+        """List the workflow runs of an event on a branch, or refuse."""
+        if self.runs_refusal is not None:
+            status, message = self.runs_refusal
+            return status, {"message": message}
+        held = [
+            r
+            for r in self.runs
+            if all(r[k] == query.get(q, r[k]) for q, k in RUN_FILTERS.items())
+        ]
+        return HTTPStatus.OK, {"workflow_runs": self.page(held, query)}
+
+    def list_jobs(self, match: re.Match[str], query: Query, _: object) -> Answer:
+        """List the jobs of a workflow run."""
+        return HTTPStatus.OK, {"jobs": self.page(self.jobs[int(match[1])], query)}
 
     def contents(self, match: re.Match[str], query: Query, _: object) -> Answer:
         """Return a file at a commit, in base64, as GitHub does."""
