@@ -12,10 +12,15 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli_fakes import CLI_BASE, CLI_PROJECT, CRAFT_2_TICKET, FakeLinear, run_craft
+from tests.cli_fakes import (
+    CLI_BASE,
+    CLI_PROJECT,
+    CRAFT_2_TICKET,
+    Board,
+    FakeLinear,
+    run_craft,
+)
 from tests.helpers import git
-
-type Board = tuple[FakeLinear, str]
 
 LONG_TITLE = "Fix: `craft next` — sort (again)! " * 3
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -153,6 +158,19 @@ def test_a_ticket_moved_back_to_todo_is_ready_again(
     assert [t["key"] for t in json.loads(result.stdout)] == ["ABC-1"]
 
 
+@pytest.mark.parametrize("name", ["waits-for-ok", "Waits-for-OK"])
+def test_next_leaves_out_a_ticket_that_waits_for_the_owner(
+    craft_checkout: Path, board: Board, name: str
+) -> None:
+    """A Todo ticket with the label is not printed, also when nothing blocks it."""
+    fake, url = board
+    fake.add_issue("ABC-1", "Waits", project=CLI_PROJECT, labels=("ui", name))
+    fake.add_issue("ABC-2", "Ready", project=CLI_PROJECT, labels=("ui",))
+    result = run_craft(url, "next", cwd=craft_checkout)
+    assert result.returncode == 0, result.stderr
+    assert [t["key"] for t in json.loads(result.stdout)] == ["ABC-2"]
+
+
 @pytest.mark.parametrize(
     ("status", "message"),
     [
@@ -267,6 +285,25 @@ def test_start_refuses_a_ticket_that_is_not_ready(
     assert result.returncode == 1
     assert f"ABC-7 {reason}" in result.stderr
     assert fake.issue_state("ABC-7") == state
+    assert fake.mutations == []
+    assert head(craft_checkout) == before
+
+
+@pytest.mark.parametrize("state", ["Backlog", "Todo", "Building"])
+def test_start_refuses_a_ticket_that_waits_for_the_owner(
+    craft_checkout: Path, board: Board, state: str
+) -> None:
+    """The label refuses the start in any state, and names the owner's OK."""
+    fake, url = board
+    fake.add_issue(
+        "ABC-7", "Waits", state=state, project=CLI_PROJECT, labels=("waits-for-ok",)
+    )
+    before = head(craft_checkout)
+    result = run_craft(url, "start", "ABC-7", cwd=craft_checkout)
+    assert result.returncode == 1
+    assert result.stderr == (
+        "craft: ABC-7 has the waits-for-ok label: it waits for the owner's OK\n"
+    )
     assert fake.mutations == []
     assert head(craft_checkout) == before
 

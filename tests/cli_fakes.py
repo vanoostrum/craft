@@ -181,8 +181,13 @@ class FakeLinear:
         parent: str | None = None,
         description: str = "",
         labels: tuple[str, ...] = (),
+        milestone: str | None = None,
+        completed: str | None = None,
     ) -> Json:
-        """Add an issue `<TEAM>-<n>` of an existing team, in the named state."""
+        """Add an issue `<TEAM>-<n>` of an existing team, in the named state.
+
+        `completed` is the ISO time when a Done issue was done.
+        """
         team = self.team(key.split("-", maxsplit=1)[0])
         issue = {
             "id": self.new_id(),
@@ -196,7 +201,8 @@ class FakeLinear:
             "parent": parent,
             "description": description,
             "labels": list(labels),
-            "milestone": None,
+            "milestone": milestone,
+            "completedAt": completed,
         }
         self.issues[key] = issue
         return issue
@@ -267,7 +273,7 @@ class FakeLinear:
 
     def handle(self, operation: str, variables: Json) -> Reply:
         """Run one named operation and return its GraphQL response."""
-        if operation.startswith(("Create", "Update")):
+        if operation.startswith(("Create", "Update", "Delete")):
             self.mutations.append(operation)
         handler = getattr(self, f"op_{operation}", None)
         if handler is None:
@@ -442,41 +448,43 @@ class FakeLinear:
     def issue_node(self, issue: Json) -> Json:
         """Return an issue as Linear's `Issue` and `Ready` operations give it."""
         team = self.teams[issue["team"]]
-        state = self.state(issue["state"])
         blockers = [self.issues[key] for key in issue["blocked_by"]]
         relations = [
             {
+                "id": f"relation {b['identifier']} {issue['identifier']}",
                 "type": "blocks",
-                "issue": {
-                    "identifier": b["identifier"],
-                    "state": {
-                        "name": self.state(b["state"])["name"],
-                        "type": self.state(b["state"])["type"],
-                    },
-                },
+                "issue": self.summary(b),
             }
             for b in blockers
         ]
         states = [{"id": s["id"], "name": s["name"]} for s in team["states"]]
         return {
+            **self.summary(issue),
             "id": issue["id"],
-            "identifier": issue["identifier"],
-            "title": issue["title"],
             "description": issue["description"],
-            "url": self.url(issue["identifier"]),
             "priority": issue["priority"],
             "priorityLabel": PRIORITY_LABELS[issue["priority"]],
-            "state": {"name": state["name"], "type": state["type"]},
             "team": {
                 "key": team["key"],
                 "states": {"nodes": states},
             },
             "project": {"name": issue["project"]} if issue["project"] else None,
-            "projectMilestone": (
-                {"name": issue["milestone"]} if issue["milestone"] else None
-            ),
-            "labels": {"nodes": [{"name": n} for n in issue["labels"]]},
             "inverseRelations": {"nodes": relations},
+        }
+
+    def summary(self, issue: Json) -> Json:
+        """Return the fields that an issue and the blocker of an issue both have."""
+        state = self.state(issue["state"])
+        labels = [{"id": f"label-{n}", "name": n} for n in issue["labels"]]
+        milestone = issue["milestone"]
+        return {
+            "identifier": issue["identifier"],
+            "title": issue["title"],
+            "url": self.url(issue["identifier"]),
+            "completedAt": issue["completedAt"],
+            "state": {"name": state["name"], "type": state["type"]},
+            "projectMilestone": {"name": milestone} if milestone else None,
+            "labels": {"nodes": labels},
         }
 
     def op_Issue(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
@@ -500,6 +508,28 @@ class FakeLinear:
             and self.state(issue["state"])["name"] == variables["state"]
         ]
         return {"data": {"issues": self.page(nodes, variables)}}
+
+    def op_Waiting(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return a page of a project's issues with a label, not in a closed state."""
+        nodes = [
+            self.issue_node(issue)
+            for issue in self.issues.values()
+            if self.teams[issue["team"]]["key"] == variables["team"]
+            and issue["project"] == variables["project"]
+            and variables["label"].casefold() in map(str.casefold, issue["labels"])
+            and self.state(issue["state"])["type"] not in variables["closed"]
+        ]
+        return {"data": {"issues": self.page(nodes, variables)}}
+
+    def op_WaitingTicket(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Return one issue by its key, as `Issue` does."""
+        return self.op_Issue(variables)
+
+    def op_DeleteRelation(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
+        """Remove a relation by its id, `relation <blocker> <blocked>`."""
+        _, blocker, blocked = variables["id"].split(" ")
+        self.issues[blocked]["blocked_by"].remove(blocker)
+        return {"data": {"issueRelationDelete": {"success": True}}}
 
     def op_BuildRuns(self, variables: Json) -> Reply:  # noqa: N802 - named after the GraphQL operation.
         """Return a page of a team's issues with a matching comment in a time span."""
@@ -543,6 +573,8 @@ class FakeLinear:
             issue["description"] = given["description"]
         for label_id in given.get("addedLabelIds", []):
             issue["labels"].append(label_id.removeprefix("label-"))
+        for label_id in given.get("removedLabelIds", []):
+            issue["labels"].remove(label_id.removeprefix("label-"))
         if "projectMilestoneId" in given:
             issue["milestone"] = given["projectMilestoneId"].removeprefix("milestone-")
         return {"data": {"issueUpdate": {"success": True}}}
@@ -683,8 +715,12 @@ def linear() -> Iterator[tuple[FakeLinear, str]]:
         yield fake, f"{url}/graphql"
 
 
+# What the `board` fixture returns: the fake Linear, and the URL that it serves.
+type Board = tuple[FakeLinear, str]
+
+
 @pytest.fixture
-def board(linear: tuple[FakeLinear, str]) -> tuple[FakeLinear, str]:
+def board(linear: Board) -> Board:
     """Return a fake Linear with the craft team, its project, and another project."""
     fake, url = linear
     team = fake.add_team(CLI_TEAM, list(CRAFT_STATES.items()))

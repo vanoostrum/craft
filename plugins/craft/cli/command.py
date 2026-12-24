@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import config
-from linear import gql
+from linear import LinearError, gql
 
 RELATIONS = (
     "inverseRelations(first: 50) { nodes { type issue { identifier "
@@ -22,7 +22,8 @@ RELATIONS = (
 ISSUE = (
     "query Issue($id: String!) { issue(id: $id) { id identifier title description url "
     "state { name type } team { key states(first: 50) { nodes { id name } } } "
-    "project { name } labels(first: 50) { nodes { name } } "
+    "project { name } projectMilestone { name } "
+    "labels(first: 50) { nodes { name } } "
     f"{RELATIONS} }} }}"
 )
 COMMENTS = (
@@ -31,8 +32,20 @@ COMMENTS = (
     "pageInfo { hasNextPage endCursor } } } }"
 )
 COMMENT_PAGE = 100
+# The Linear states of a ticket that is planned, and of one that is ready to build.
+BACKLOG = "Backlog"
+TODO = "Todo"
 # The Linear state type of Done.
 DONE_TYPE = "completed"
+# The Linear state type of Canceled.
+CANCELED_TYPE = "canceled"
+# The label of a ticket that waits for the owner's OK.
+WAITING_LABEL = "waits-for-ok"
+# The part of a query that reads only this label of a ticket, for `waits()`.
+WAITS = (
+    f'labels(first: 1, filter: {{ name: {{ eqIgnoreCase: "{WAITING_LABEL}" }} }}) '
+    "{ nodes { id name } }"
+)
 
 type Issue = dict[str, Any]
 
@@ -67,6 +80,41 @@ def read_body(path: str) -> str:
 def issue(key: str) -> Issue:
     """Return a ticket with its state, team states, project, labels, and blockers."""
     return gql(ISSUE, {"id": key})["issue"]
+
+
+def known(key: str, role: str, query: str = ISSUE) -> Issue:
+    """Return a ticket by key, or refuse an unknown key."""
+    try:
+        return gql(query, {"id": key})["issue"]
+    except LinearError as error:
+        if "not found" not in str(error).lower():
+            raise
+        message = f"unknown {role} {key}"
+        raise CliError(message) from error
+
+
+def by_number(ticket: Issue) -> int:
+    """Return the number of a ticket's key, to sort by."""
+    return int(ticket["identifier"].rsplit("-", 1)[1])
+
+
+def open_blockers(ticket: Issue) -> list[str]:
+    """Return each ticket that blocks this one and is not Done, with its state."""
+    return [
+        f"{r['issue']['identifier']} ({r['issue']['state']['name']})"
+        for r in ticket["inverseRelations"]["nodes"]
+        if r["type"] == "blocks" and r["issue"]["state"]["type"] != DONE_TYPE
+    ]
+
+
+def state_id(ticket: Issue, state: str) -> str:
+    """Return the id of a state of the ticket's team, by its exact name."""
+    states = {s["name"]: s["id"] for s in ticket["team"]["states"]["nodes"]}
+    if state not in states:
+        names = ", ".join(sorted(states))
+        message = f"team {ticket['team']['key']} has no state {state!r}: {names}"
+        raise CliError(message)
+    return str(states[state])
 
 
 def read_pages(
@@ -121,9 +169,20 @@ def elsewhere(ticket: Issue, project: str) -> str | None:
     return None
 
 
+def milestone(ticket: Issue) -> str | None:
+    """Return the name of a ticket's milestone, or None."""
+    held = ticket["projectMilestone"]
+    return None if held is None else str(held["name"])
+
+
 def has_label(ticket: Issue, name: str) -> bool:
     """Return whether the ticket holds the label, the names compared without case."""
     return any(same_name(label["name"], name) for label in ticket["labels"]["nodes"])
+
+
+def waits(ticket: Issue) -> bool:
+    """Return whether the ticket has the label of a ticket that waits for an OK."""
+    return has_label(ticket, WAITING_LABEL)
 
 
 def same_name(one: str, other: str) -> bool:
