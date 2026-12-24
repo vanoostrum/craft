@@ -108,6 +108,14 @@ def test_config_prints_the_parts_in_the_order_of_the_row(craft_checkout: Path) -
     assert config(craft_checkout) == {**EXPECTED, "Parts": parts}
 
 
+def test_config_prints_the_scenario(craft_checkout: Path) -> None:
+    """A step reads the name of the project's scenario file from the config."""
+    stacks = "| Stacks | none |\n"
+    text = NO_NOTES.replace(stacks, f"{stacks}| Scenario | mobile-monorepo |\n")
+    write_config(craft_checkout, text)
+    assert config(craft_checkout)["Scenario"] == "mobile-monorepo"
+
+
 def test_parts_none_is_an_empty_list(craft_checkout: Path) -> None:
     """`Parts` `none` reads as a config without the row."""
     write_parts(craft_checkout, "none")
