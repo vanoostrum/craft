@@ -137,7 +137,7 @@ A scenario is a file that describes one kind of project setup: its parts, their 
   | `## Try it` | How the owner tries what was merged. | `craft:build`, `craft:sweep`, and `craft:plan`, for the owner's OK, as `waiting.md` says |
 
 - **The example.** A ticket of a following part links the matching tickets of the leading part. The last line of its `## Intent` is `Example: <KEY>, <KEY>`. When no ticket of the leading part does the same work, it has no such line.
-- **A missing file.** When the row names a scenario without a file, do not ask the owner. Go on as without a scenario, and write `scenario <name> missing` in the step comment, or in the end message of a step without one.
+- **A missing file.** When the row names a scenario without a file, do not ask the owner. Go on as without a scenario. Write `scenario <name> missing` in the step comment, or in the end message of a step without one.
 
 ## Flow
 

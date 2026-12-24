@@ -46,24 +46,24 @@ The row for a product with one service is `` | Parts | `ios/` → `ios` (ios), `
 
 | Part | In a cloud session | In CI |
 |---|---|---|
-| A service | Start it with its backing services, and call each route that changed. | Lint, type check, and tests through its routes. |
-| iOS | Lint, and the tests of the packages that build on Linux. A cloud agent has no iOS simulator. | Build on a macOS runner, run the UI tests in a simulator, and save a screenshot of each screen. |
-| Android | Lint, build, and unit tests, when the cloud environment has the Android SDK. | Run the UI tests in an emulator, and save a screenshot of each screen. |
+| A service | Start it with its backing services. Then call each route that changed. | Lint, type check, and tests through its routes. |
+| iOS | Lint, and the tests of the packages that build on Linux. A cloud agent has no iOS simulator. | A build on a macOS runner, and UI tests in a simulator that save a screenshot of each screen. |
+| Android | Lint, build, and unit tests, when the cloud environment has the Android SDK. | UI tests in an emulator that save a screenshot of each screen. |
 
 - **Both apps prove their screens in CI.** The app driver skill downloads the screenshots from the CI run of the pull request's head.
 - **Test data.** The UI tests of an app run on test data that follows the API definition, not on a real service. So they read only their own part and shared paths.
 - **Only the changed parts.** The verify skill and the app driver skill run only the parts that changed. They use the same script as the first CI job.
-- **Runner cost.** macOS runners cost more than Linux runners in a private repository. Read the current price, and settle it with the owner.
+- **Runner cost.** macOS runners cost more than Linux runners in a private repository. Read the current price. Then settle it with the owner.
 
 ## Build
 
-A run on an Android ticket first reads the iOS tickets that its `Example:` line links. For each one, it reads:
+A run on a ticket of the following part first reads the tickets that its `Example:` line links. So a run on an Android ticket first reads the iOS tickets, and with Android as the leading part, a run on an iOS ticket first reads the Android tickets. For each one, it reads:
 
 - the pull request, with its description and its diff;
-- the tests, which name the behavior that Android must have too;
+- the tests, which name the behavior that the following part must have too;
 - the screenshots.
 
-Android gets the same behavior, states, and copy, in Android's own conventions. The gallery page of the Android ticket decides how a screen looks.
+The following part gets the same behavior, states, and copy, in the conventions of its own platform. The gallery page of the ticket decides how a screen looks.
 
 ## Try it
 
@@ -72,8 +72,14 @@ Android gets the same behavior, states, and copy, in Android's own conventions. 
 1. Pull the base branch.
 2. Start each service that the feature uses, with the command in the project's `CLAUDE.md`.
 3. Open the Xcode project in `ios/`. When the project generates it, run the command in `CLAUDE.md` first.
-4. Pick an iPhone simulator, and run the app.
+4. Pick an iPhone simulator.
+5. Run the app.
 
-**On a phone**, only when the project has a release workflow for the app: start that workflow on the base branch, as the project's `CLAUDE.md` describes, and install the build from TestFlight. Without a release workflow, say that there is no phone build yet.
+**On a phone**, only when the project has a release workflow for the app:
+
+1. Start that workflow on the base branch, as the project's `CLAUDE.md` describes.
+2. Install the build from TestFlight.
+
+Without a release workflow, say that there is no phone build yet.
 
 When Android is the leading part, use Android Studio and an emulator in place of Xcode and the simulator, and the test track of the release workflow in place of TestFlight.
