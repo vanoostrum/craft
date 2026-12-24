@@ -109,9 +109,9 @@ Run items 8 to 12 of **Build** for what the fix changes, so tests, verify, app e
 
 ## Base merge
 
-Before each `craft merge`, check that the PR head holds the latest base branch: `git fetch origin <base branch>`, then `git merge-base --is-ancestor origin/<base branch> HEAD`. When it does not:
+A base merge runs only when `craft merge` prints a `craft: base:` line. Do not check first whether the base branch moved: `craft merge` decides whether the move matters (`docs/adr/0024`).
 
-1. Run `git merge --no-edit origin/<base branch>`. Settle each conflict so that both sides keep their meaning, and the tests of both pass. When you cannot settle a conflict, run `git merge --abort`, move the ticket to **Needs human**, run `craft comment <key> build escalated "merge conflict: <files>"`, and send the Needs human notice. This is not a failed attempt.
+1. Run `git fetch origin <base branch>`. Then run `git merge --no-edit origin/<base branch>`. Settle each conflict so that both sides keep their meaning, and the tests of both pass. When you cannot settle a conflict, run `git merge --abort`, move the ticket to **Needs human**, run `craft comment <key> build escalated "merge conflict: <files>"`, and send the Needs human notice. This is not a failed attempt.
 2. Run the verify skill on the merge commit in the verify subagent, push, and run **Wait for CI**. Update `## Metrics`, as item 11 of **Build** says.
 3. Post a base merge summary on the PR: the base commit that it merged, each file of the PR's diff that the base merge changed, and each conflict with how you resolved it. Say `no file of the PR's diff changed` when none did.
 4. Load `craft:review` again with the Skill tool, with the ticket key in the arguments. Its follow-up review reads the base merge summary as a fix summary, and posts a verdict line newer than the new head, which `craft merge` needs. After its PASS, the run comes back to **Merge**.
@@ -121,10 +121,10 @@ A base merge that the run repeats because the base moved again is not a failed a
 ## Merge
 
 1. **Open refusal.** When the ticket has a `🤖 build: escalated — merge refused` comment, and after the newest one the run's thread has no owner's "merge", "fixed", "resume", or own `Run craft:build on <key>.`, do not call `craft merge`. Move the ticket to **Needs human**, run `craft comment <key> build escalated "merge refused: waits for the owner's merge"`, and send the Needs human notice with the PR link and a line that asks the owner to reply "merge". This is not a failed attempt.
-2. Run **Base merge** when the base branch has moved past the PR head. When the PR's diff is a hard gate case and the ticket has no `hard-gate` label, flag it, as **Hard gate** says.
-3. Run `craft merge <key>`. It checks the required checks on the head, a PASS verdict newer than the head, the standing merge approval in the Decision log, or for a ticket with the `hard-gate` label the owner's merge approval for that ticket, and a base branch that has not moved, and then squash-merges. Exit 0 prints the merge commit: go on with **After the merge**.
+2. When the PR's diff is a hard gate case and the ticket has no `hard-gate` label, flag it, as **Hard gate** says.
+3. Run `craft merge <key>`. It checks the required checks on the head, a PASS verdict newer than the head, the standing merge approval in the Decision log, or for a ticket with the `hard-gate` label the owner's merge approval for that ticket, and the base branch, and then squash-merges. The base check passes when the head holds the latest base branch. In a project with parts, as **Parts** in `craft:rules` says, it also passes when the base branch moved only in parts that the PR does not change, and neither side changed a shared path. Exit 0 prints the merge commit: go on with **After the merge**.
 4. On exit 1, answer each stderr line. When it prints more than one, answer them in this order: `base`, `checks`, `review`, `approval`, `hard gate`.
-   - `craft: base:` runs **Base merge** again. It is not a failed attempt, and gets no retry comment.
+   - `craft: base:` runs **Base merge**. It is not a failed attempt, and gets no retry comment.
    - `craft: checks:` runs **Wait for CI**, then **Merge** again.
    - `craft: review:` loads `craft:review` again with the Skill tool, for a follow-up review. When it comes right after this run posted a PASS, with no push since, do not review again: move the ticket to **Needs human**, and send the Needs human notice with the CLI line. That is not a failed attempt.
    - `craft: approval:` means that no standing merge approval is in force. Move the ticket to **Needs human**, run `craft comment <key> build escalated "no merge approval"`, and send the Needs human notice. It holds the PR link and the standing merge approval sentence from **Merge approval** in `craft:plan`, filled and ready to copy.

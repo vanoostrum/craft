@@ -427,7 +427,7 @@ def unmet(cfg: config.Config, key: str, pull: github.Pull) -> list[str]:
         found["hard gate"] = unmet_hard_gate(cfg, key)
     else:
         found["approval"] = unmet_approval(cfg)
-    found["base"] = github.unmet_base(repo, base, sha)
+    found["base"] = github.unmet_base(repo, base, sha, config.parts(cfg))
     return [f"{k}: {why}" for k, why in found.items() if why is not None]
 
 
