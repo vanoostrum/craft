@@ -32,6 +32,7 @@ Read `.claude/craft.md` in the project first. It holds these keys:
 | Verify skill | The project skill that installs, lints, type-checks, and tests, as the required checks do. |
 | App driver skill | The project skill that launches the app, drives each entry point, and saves evidence and screenshots. |
 | Parts | Optional: the parts of a project with several codebases in its repository, as **Parts** below says. |
+| Scenario | Optional: the kind of setup that the project has, as **Scenario** below says. |
 
 A project new to craft has no `.claude/craft.md` yet. `craft:setup` asks the owner for the Linear team, the Linear project, and the GitHub repo, and `craft:plan` takes all values from the **Craft wiring** of the `Brief: Dev environment`, and writes `.claude/craft.md` with its `Stacks` row, and `docs/engineering.md`, in its PR.
 
@@ -65,6 +66,7 @@ Craft's own files sit next to this skill, in its base directory. The steps write
 | `gallery.md` | The gallery rules: platforms, page rules, who changes the gallery, and the rollout stages. |
 | `scripts/gallery-shot` | Takes a screenshot of a gallery page for one platform. |
 | `engineering.md` | The shared rules: the engineering rules for every project. |
+| `scenarios/` | The scenario files, one `<name>.md` per kind of project setup. |
 | `profiles/` | The stack profiles, one `<stack>.md` per stack, and the template `_template.md`. |
 
 A project skill is a skill in the project's `.claude/skills/`, such as the verify skill. If the Skill tool does not know it, read `.claude/skills/<name>/SKILL.md` and follow it.
@@ -117,6 +119,25 @@ A project can have several codebases in its one repository, such as an iOS app, 
 - **Shared path.** A path that no part holds, such as an API definition or a CI workflow. When the base branch moved, `craft merge` asks for no base merge if neither the PR nor the base branch changed a shared path, and they changed no part in common (`docs/adr/0024`).
 - **Part label.** A ticket that changes one part has the label `part:<name>`, also when it changes a shared path with it. A ticket has at most one part. A ticket that changes only shared paths, or the whole repo, such as a walking skeleton, has no part label. Set the label with `craft ticket create --label "part:<name>"`, or on an existing ticket with `craft label "<key>" "part:<name>"`. Both refuse a name that `Parts` does not hold, and a second part.
 - **Ticket platforms.** The platforms on which a `ui` ticket is designed, built, and reviewed: the platforms of the ticket's part, or all of `Platforms` in `design/README.md` for a ticket without a part label. The design step after the owner's OK also draws the other platforms that a page covers, as **Ticket mode after an OK** in `craft:design` says; the build and the review stay on the ticket platforms. A `ui` ticket never has the label of a part without platforms.
+
+## Scenario
+
+A scenario is a file that describes one kind of project setup: its parts, their build order, and what setup must settle (`docs/adr/0023`). The steps read it, and hold no scenario detail themselves. So a new kind of setup needs one new file in `<rules>/scenarios/`, and no change to a step.
+
+- **The `Scenario` row.** The optional key `Scenario` in `.claude/craft.md` names the project's scenario, as one table row `| Scenario | <name> |`. The file is `<rules>/scenarios/<name>.md`. Without the row, or with `none`, the project has no scenario, and each step skips what it says about one.
+- **The sections.** Each scenario file has these sections, in this order. A step reads its sections with the Read tool.
+
+  | Section | What | Read by |
+  |---|---|---|
+  | The first paragraph | Which projects the scenario fits. | `craft:setup` |
+  | `## Parts` | The folder, the name, and the platforms of each part. | `craft:setup`, `craft:plan` |
+  | `## Order` | The leading part, the following parts, the order in which the parts are built, and which tickets wait for the owner's OK. | `craft:plan` |
+  | `## Setup` | What the dev environment must settle and hold. | `craft:setup`, `craft:plan` for a `Brief: Dev environment` |
+  | `## Build` | What a ticket run reads before it builds a ticket of a part. | `craft:build`, `craft:plan` |
+  | `## Try it` | How the owner tries what was merged. | `craft:build`, `craft:sweep`, and `craft:plan`, for the owner's OK, as `waiting.md` says |
+
+- **The example.** A ticket of a following part links the matching tickets of the leading part. The last line of its `## Intent` is `Example: <KEY>, <KEY>`. When no ticket of the leading part does the same work, it has no such line.
+- **A missing file.** When the row names a scenario without a file, do not ask the owner. Go on as without a scenario, and write `scenario <name> missing` in the step comment, or in the end message of a step without one.
 
 ## Flow
 

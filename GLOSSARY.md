@@ -91,7 +91,7 @@
 | Ticket platforms | The platforms on which a `ui` ticket is designed, built, and reviewed: those of its part, or all of `Platforms` in `design/README.md` for a ticket without a part. The design step after the owner's OK also draws the other platforms that a page covers. |
 | Scenario | A file in the craft plugin that describes one kind of project setup: its parts, their build order, and what setup must settle. A project names its scenario in `.claude/craft.md` (`docs/adr/0023`). |
 | Leading part | The part that is built first for a feature. The owner tries the feature there. The scenario names it. |
-| Following part | A part that is built after the leading part, from its example, once the owner says OK. |
+| Following part | A part that is built after the leading part, from its example, once the owner says OK. A later ad hoc change to the leading part gets a ticket for each following part at once, with no new OK. |
 | Waiting ticket | A Backlog ticket with the label `waits-for-ok`. It waits until the owner has tried other tickets of its milestone and says OK. Craft then updates and starts it. Avoid: held ticket, which is a ticket that another run holds. |
 | OK question | The message that asks the owner to try what the tickets to try of a milestone delivered, and to say OK or what must change. The ticket run that merges the last ticket to try sends it, and the sweep repeats it every night until the owner answers. A `🤖 ok: asked` comment on the first waiting ticket records it. Avoid: gate, which is the plan gate. |
 | Ticket to try | A ticket that blocks a waiting ticket of the same milestone and has no `waits-for-ok` label itself. Craft asks for the owner's OK when every ticket to try of the milestone is merged. |
